@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/out
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+.git
+apps/api
+apps/e2e
+packages/database
+packages/email
+docs
+scripts

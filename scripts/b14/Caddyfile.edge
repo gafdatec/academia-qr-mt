@@ -1,0 +1,16 @@
+# B14 · Imitation of Railway's public edge for verify-b14.sh: TLS termination and client-IP
+# headers OVERWRITTEN with the real peer (callers cannot choose them), like Railway does.
+{
+	local_certs
+	skip_install_trust
+	admin off
+}
+
+https://localhost:{$B14_EDGE_PORT} {
+	tls internal
+	reverse_proxy web:3000 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto https
+	}
+}

@@ -1,0 +1,101 @@
+# B14 · Production-like stack for scripts/verify-b14.sh ONLY (throwaway secrets, nothing persisted).
+# Mirrors Railway: private network aliases *.railway.internal, API without published port, an
+# HTTPS "edge" (Caddy) that OVERWRITES X-Real-IP / X-Forwarded-For like Railway's edge, an
+# S3-compatible bucket server with TLS (RustFS behind Caddy) and PostgreSQL 18 / Redis 8.2.
+name: alq-b14
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "4000"
+  APP_URL: https://localhost:${B14_EDGE_PORT:-8443}
+  CLIENT_IP_HEADER: x-real-ip
+  DATABASE_URL: postgresql://alq_app:${B14_APP_DB_PASSWORD}@postgres:5432/railway
+  DIRECT_URL: postgresql://postgres:${B14_PG_PASSWORD}@postgres:5432/railway
+  APP_DB_PASSWORD: ${B14_APP_DB_PASSWORD}
+  REDIS_URL: redis://default:${B14_REDIS_PASSWORD}@redis.railway.internal:6379
+  JWT_ACCESS_SECRET: ${B14_JWT_SECRET}
+  CRON_SECRET: ${B14_CRON_SECRET}
+  QR_SIGNING_PRIVATE_KEY: ${B14_QR_KEY}
+  STORAGE_DRIVER: s3
+  S3_ENDPOINT: https://storage:9000
+  S3_BUCKET: student-photos
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY_ID: ${B14_S3_KEY}
+  S3_SECRET_ACCESS_KEY: ${B14_S3_SECRET}
+  S3_URL_STYLE: path
+  NODE_EXTRA_CA_CERTS: /certs/ca.crt
+  MAIL_PROVIDER: mailtrap
+  MAILTRAP_API_TOKEN: verify-b14-fake-token-0000000000
+  MAIL_FROM: Academia Demo <support@academia.example.com>
+  MAIL_AUTO_DISPATCH: "false"
+  SEED_ADMIN_EMAIL: admin@academia.example.com
+  SEED_ADMIN_PASSWORD: ${B14_ADMIN_PASSWORD}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${B14_PG_PASSWORD}
+      POSTGRES_DB: railway
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d railway"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.2-alpine
+    command: ["redis-server", "--requirepass", "${B14_REDIS_PASSWORD}"]
+    networks:
+      default:
+        aliases: [redis.railway.internal]
+    healthcheck:
+      test: ["CMD-SHELL", 'redis-cli -a "$$REDISCLI_AUTH" ping | grep -q PONG']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    environment:
+      REDISCLI_AUTH: ${B14_REDIS_PASSWORD}
+
+  # S3-compatible server (MinIO's images were removed from Docker Hub in Sep-2026): RustFS checks
+  # SigV4 signatures and presigned URLs. TLS is terminated by `storage` (Caddy) with the test CA,
+  # like Railway Buckets are served over https. Buckets are created by verify-b14.sh with rclone.
+  rustfs:
+    image: rustfs/rustfs:1.0.0
+    environment:
+      RUSTFS_ACCESS_KEY: ${B14_S3_KEY}
+      RUSTFS_SECRET_KEY: ${B14_S3_SECRET}
+
+  storage:
+    image: caddy:2.11-alpine
+    volumes:
+      - ./Caddyfile.storage:/etc/caddy/Caddyfile:ro
+      - ${B14_CERTS}:/certs:ro
+    depends_on: [rustfs]
+
+  api:
+    image: alq-api:b14
+    environment: *api-env
+    volumes:
+      - ${B14_CERTS}/ca.crt:/certs/ca.crt:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks:
+      default:
+        aliases: [api.railway.internal]
+
+  web:
+    image: alq-web:b14
+    depends_on: [api]
+
+  edge:
+    image: caddy:2.11-alpine
+    environment:
+      B14_EDGE_PORT: ${B14_EDGE_PORT:-8443}
+    volumes:
+      - ./Caddyfile.edge:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:${B14_EDGE_PORT:-8443}:${B14_EDGE_PORT:-8443}"
+    depends_on: [web]

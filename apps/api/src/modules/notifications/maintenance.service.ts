@@ -1,0 +1,67 @@
+import { AUTH_POLICY, type MaintenanceRunResultDto } from '@alq/shared';
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { DeletedPhotoPurger } from '../students/deleted-photo-purger.js';
+
+/** Retention (ARQUITECTURA §7.4, B11). */
+export const RETENTION = {
+  /** Expired sessions (refresh tokens) are useless after their expiry. */
+  sessionsDaysAfterExpiry: 1,
+  resetTokensDaysAfterExpiry: 1,
+  /** SENT / FAILED / CANCELLED outbox rows. */
+  emailsDays: 90,
+  readNotificationsDays: 180,
+  unreadNotificationsDays: 365,
+} as const;
+
+/**
+ * Daily housekeeping (`POST /cron/maintenance`): reset links never stay in the outbox after the
+ * email left (or its link expired), expired sessions and reset tokens are purged, and old
+ * outbox rows and notifications are deleted. B16: photos of deleted students are removed from
+ * the bucket (retries a failed removal after a delete and catches older rows).
+ */
+@Injectable()
+export class MaintenanceService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly photos: DeletedPhotoPurger,
+  ) {}
+
+  async run(): Promise<MaintenanceRunResultDto> {
+    const db = this.prisma.client;
+    const ttl = AUTH_POLICY.passwordResetTtlMinutes;
+    // A reset email still waiting after its link expired is pointless: cancel it.
+    await db.$executeRaw`
+      UPDATE email_outbox SET status = 'CANCELLED', last_error = 'LINK_EXPIRED', updated_at = now()
+       WHERE template = 'PASSWORD_RESET' AND status = 'PENDING'
+         AND created_at < now() - make_interval(mins => ${ttl}::int)`;
+    const resetLinksCleared = await db.$executeRaw`
+      UPDATE email_outbox SET payload = payload - 'resetUrl', updated_at = now()
+       WHERE template = 'PASSWORD_RESET' AND status IN ('SENT', 'FAILED', 'CANCELLED')
+         AND payload->>'resetUrl' IS NOT NULL`;
+    const sessionsDeleted = await db.$executeRaw`
+      DELETE FROM sessions
+       WHERE expires_at < now() - make_interval(days => ${RETENTION.sessionsDaysAfterExpiry}::int)`;
+    const resetTokensDeleted = await db.$executeRaw`
+      DELETE FROM password_reset_tokens
+       WHERE expires_at < now() - make_interval(days => ${RETENTION.resetTokensDaysAfterExpiry}::int)`;
+    const emailsDeleted = await db.$executeRaw`
+      DELETE FROM email_outbox
+       WHERE status IN ('SENT', 'FAILED', 'CANCELLED')
+         AND created_at < now() - make_interval(days => ${RETENTION.emailsDays}::int)`;
+    const notificationsDeleted = await db.$executeRaw`
+      DELETE FROM notifications
+       WHERE (read_at IS NOT NULL
+              AND read_at < now() - make_interval(days => ${RETENTION.readNotificationsDays}::int))
+          OR created_at < now() - make_interval(days => ${RETENTION.unreadNotificationsDays}::int)`;
+    const deletedStudentPhotosRemoved = await this.photos.purge();
+    return {
+      resetLinksCleared,
+      sessionsDeleted,
+      resetTokensDeleted,
+      emailsDeleted,
+      notificationsDeleted,
+      deletedStudentPhotosRemoved,
+    };
+  }
+}

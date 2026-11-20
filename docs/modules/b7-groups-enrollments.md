@@ -1,0 +1,21 @@
+# B7 — Groups, schedules, fee plans, enrollments (`apps/api`, `packages/shared`)
+
+**Status: implemented, pending verify-b7 + security audit.**
+
+**Groups (`/api/v1/groups`, resource `groups`):** `GET /groups` (staff in site scope; `q` name/category/coach, `status`, `weekday`, `includeDeleted` SYSTEM only) · `GET /groups/:id` (schedules + `openEnrollments`) · `POST /groups` (SYSTEM/SITE_ADMIN; `siteId` = body or active site; site must be ACTIVE; name unique per site, case-insensitive, deleted groups included → 409 `GROUP_NAME_TAKEN`; optional `schedules[]`) · `PATCH /groups/:id` (site never changes; `capacity` below open enrollments → 409 `GROUP_FULL`) · `DELETE /groups/:id` (soft, INACTIVE; 409 `GROUP_HAS_ACTIVE_ENROLLMENTS`) · `POST /groups/:id/restore` (SYSTEM; comes back INACTIVE).
+**Schedules:** `POST /groups/:id/schedules` · `PATCH|DELETE /groups/:id/schedules/:scheduleId`. Wall-clock `HH:MM` (Lima) stored as `time(0)`; 15–360 min; no overlap inside a group (touching ends allowed) → 409 `SCHEDULE_OVERLAP` (+ `conflictingScheduleId`); max 14 → 409 `SCHEDULE_LIMIT_REACHED`. Deleting a slot keeps past attendances (`group_schedule_id` → NULL).
+**Fee plans (`/api/v1/fee-plans`):** list (`state=active|inactive|all`) · get · `POST` · `PATCH` (no DELETE: `isActive:false` archives). Money = **string** with ≤ 2 decimals (`"120.5"` → `"120.50"`), never a JSON number. Billing fields must match the mode (`billingRuleErrors`, same as the SQL CHECKs): CALENDAR_MONTH → `dueDay` 1–28 and no `cycleDays`; ENROLLMENT_CYCLE → `cycleDays` (default 30); SESSION_PACKAGE → `sessionsPerCycle`. With open enrollments: mode cannot change and amount cannot drop below their largest discount (409 `FEE_PLAN_IN_USE`).
+**Enrollments (`/api/v1/enrollments`):** list (`studentId`, `groupId`, `status=OPEN|ALL|ACTIVE|PAUSED|ENDED`, default OPEN) · get · `POST` (student ACTIVE + group ACTIVE + plan active, all of the SAME site → 409 `ENROLLMENT_SITE_MISMATCH`; one open enrollment per student+group → `ENROLLMENT_ALREADY_EXISTS`; capacity counts ACTIVE+PAUSED → `GROUP_FULL`; birth year outside the category → `STUDENT_OUT_OF_CATEGORY` unless `allowOutOfCategory` (audited); discount ≤ plan amount, needs plan + reason; `startDate` ≥ student enrollment date, ≤ today + 60) · `PATCH` (plan, discount, ACTIVE ↔ PAUSED; resume needs ACTIVE student and group) · `POST /:id/end` (ENDED is terminal → `ENROLLMENT_ENDED`; changing group = end + new).
+**Student schedule:** `GET /students/:id/schedule` — staff in scope, the student's guardians (with plan/discount) and the student (fees null).
+
+**Decisions:** OPEN = ACTIVE + PAUSED: holds a place and blocks deleting, moving or WITHDRAWING the student (`assertNoActiveEnrollments`). Lock order student → group → fee plan (FOR UPDATE / FOR SHARE): enrolling serializes with student delete/move (B6 triage T01), capacity and plan changes. Families get 403 on `/groups`, `/fee-plans`, `/enrollments` (`scopeWhere`). Charge generation stays in B10 (client rule pending).
+**B6 triage done here:** `guardians.manage` (new matrix action, SYSTEM/SITE_ADMIN) on the staff-only `/guardians/:id` writes and accounts; `lookup` declares `search.read` (all staff, never families) · `POST /students/:id/guardians` rate limited (60/15 min per user).
+
+**DB:** migration `20261110000000_b7_groups_enrollments`: partial unique `enrollments_open_student_group_key` (ACTIVE/PAUSED, replaces the B2 ACTIVE-only index) · `fee_plans` billing-mode CHECKs, currency PEN, max amount/cycle/sessions · `group_schedules` duration 15 min–6 h · `groups` birth years 1950–2100, capacity ≤ 500 · `enrollments`: ENDED ⇔ `end_date`, discount needs reason + plan. No schema.prisma change.
+
+**Gotchas**
+1. A single-site SITE_ADMIN always has an active site: a different body `siteId` → 400.
+2. `time(0)` round-trips as UTC 1970-01-01 (`toDbTime`/`fromDbTime`); DB sessions are UTC (B4).
+3. Archived plans may stay on existing enrollments but are never newly chosen (`FEE_PLAN_NOT_ACTIVE`).
+4. B8 must treat PAUSED enrollments as "no class" for attendance; B10 clamps discount to the amount at charge time.
+5. e2e helpers in `test/support/catalog.ts`; `cleanupCatalog` ends open enrollments and soft-deletes the file's groups.

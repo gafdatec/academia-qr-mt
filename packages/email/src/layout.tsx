@@ -1,0 +1,107 @@
+import { BRAND as ACADEMY, brandPalette } from '@alq/shared';
+import { Body } from '@react-email/body';
+import { Container } from '@react-email/container';
+import { Head } from '@react-email/head';
+import { Heading } from '@react-email/heading';
+import { Hr } from '@react-email/hr';
+import { Html } from '@react-email/html';
+import { Preview } from '@react-email/preview';
+import { Section } from '@react-email/section';
+import { Text } from '@react-email/text';
+import type { ReactNode } from 'react';
+
+/** WHITE-LABEL: name and color of the academy (packages/shared/src/brand.ts). */
+export const BRAND = ACADEMY.name;
+const BRAND_COLOR = brandPalette(ACADEMY.primaryColor).scale['brand-900'] ?? '#121669';
+
+export const styles = {
+  text: { color: '#1f2937', fontSize: '15px', lineHeight: '24px', margin: '0 0 12px' },
+  muted: { color: '#6b7280', fontSize: '13px', lineHeight: '20px', margin: '0' },
+  button: {
+    backgroundColor: BRAND_COLOR,
+    borderRadius: '6px',
+    color: '#ffffff',
+    display: 'inline-block',
+    fontSize: '15px',
+    fontWeight: 600,
+    padding: '12px 20px',
+    textDecoration: 'none',
+  },
+  alert: {
+    backgroundColor: '#fff7ed',
+    border: '1px solid #fdba74',
+    borderRadius: '6px',
+    padding: '12px 16px',
+    margin: '8px 0 16px',
+  },
+  alertText: { color: '#9a3412', fontSize: '14px', lineHeight: '22px', margin: '0' },
+  table: { width: '100%', borderCollapse: 'collapse' as const, margin: '0 0 16px' },
+  cellLabel: { color: '#6b7280', fontSize: '14px', padding: '4px 12px 4px 0', width: '40%' },
+  cellValue: { color: '#111827', fontSize: '14px', fontWeight: 600, padding: '4px 0' },
+} as const;
+
+/** Shared frame of every email: brand header, content and the "do not reply" footer. */
+export function Layout({
+  preview,
+  title,
+  children,
+}: {
+  preview: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <Html lang="es">
+      <Head />
+      <Preview>{preview}</Preview>
+      <Body style={{ backgroundColor: '#f3f4f6', fontFamily: 'Arial, Helvetica, sans-serif' }}>
+        <Container style={{ maxWidth: '560px', margin: '0 auto', padding: '24px 12px' }}>
+          <Section
+            style={{
+              backgroundColor: BRAND_COLOR,
+              borderRadius: '8px 8px 0 0',
+              padding: '16px 24px',
+            }}
+          >
+            <Text style={{ color: '#ffffff', fontSize: '16px', fontWeight: 700, margin: '0' }}>
+              {BRAND}
+            </Text>
+          </Section>
+          <Section
+            style={{ backgroundColor: '#ffffff', borderRadius: '0 0 8px 8px', padding: '24px' }}
+          >
+            <Heading as="h1" style={{ color: '#111827', fontSize: '20px', margin: '0 0 16px' }}>
+              {title}
+            </Heading>
+            {children}
+            <Hr style={{ borderColor: '#e5e7eb', margin: '24px 0 12px' }} />
+            <Text style={styles.muted}>
+              Este es un correo automático de {BRAND}. Por favor, no respondas a este mensaje.
+            </Text>
+          </Section>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/** Two-column detail rows (label / value). */
+export function Details({ rows }: { rows: Array<[string, string]> }) {
+  return (
+    <table style={styles.table} role="presentation">
+      <tbody>
+        {rows.map(([label, value]) => (
+          <tr key={label}>
+            <td style={styles.cellLabel}>{label}</td>
+            <td style={styles.cellValue}>{value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function ddmmyyyy(date: string): string {
+  const [y, m, d] = date.split('-');
+  return `${d}/${m}/${y}`;
+}

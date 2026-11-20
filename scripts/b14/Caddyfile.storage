@@ -1,0 +1,11 @@
+# B14 · TLS in front of the test S3 server (RustFS) for verify-b14.sh, with the throwaway CA the
+# script generates. Caddy keeps the Host header, so SigV4 signatures (host = storage:9000) verify.
+{
+	admin off
+	auto_https off
+}
+
+https://storage:9000 {
+	tls /certs/public.crt /certs/private.key
+	reverse_proxy rustfs:9000
+}

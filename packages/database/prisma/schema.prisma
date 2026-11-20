@@ -1,0 +1,979 @@
+// =============================================================================
+// Academia Demo — Sistema de Asistencia QR
+// Prisma ORM 7 (pinned ^7 — DO NOT use `npx prisma` without @7, it installs v8 RC) · v1.3 (06-nov-2026, B2)
+// DB: PostgreSQL 17 (Supabase in prod, Docker in dev)
+//
+// Conventions:
+//   - PKs: UUID v7 (time-ordered) stored as native uuid
+//   - All timestamps: timestamptz(3), stored in UTC
+//   - Business dates (sessionDate, dueDate, periodStart/End, birthDate): `date`, computed in America/Lima
+//   - Money: Decimal(10,2), currency PEN
+//   - Tables/columns snake_case via @@map / @map; models PascalCase in code
+//   - Soft delete via `deletedAt` on master data; transactional data is never deleted
+//     (payments are VOIDED, charges CANCELLED, attendances corrected + audited)
+//   - pg_trgm/unaccent live in schema "extensions" (migration 20261106000000_extensions).
+//     Prisma introspects operator classes WITHOUT schema, so GIN indexes declare
+//     raw("gin_trgm_ops") and the SQL migration qualifies it (extensions.gin_trgm_ops).
+//     Raw-SQL-only objects (expression/partial indexes, CHECKs, triggers, RLS) live in
+//     migration 20261106000200_search_integrity_security — Prisma ignores them when diffing.
+// =============================================================================
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm" // whole monorepo is ESM (NestJS 12 ESM project)
+  importFileExtension = "js" // NodeNext requires explicit .js extensions in generated imports
+}
+
+datasource db {
+  provider = "postgresql"
+  // Prisma 7: connection URLs live in prisma.config.ts (CLI -> DIRECT_URL)
+  // and in the driver adapter at runtime (@prisma/adapter-pg -> DATABASE_URL, pooled)
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  SYSTEM_ADMIN // Administrador del sistema: todo, incluye locales y usuarios
+  GENERAL_ADMIN // Administrador general: lectura de todos los locales
+  SITE_ADMIN // Administrador de local: gestiona solo sus locales asignados
+  GUARDIAN // Apoderado
+  STUDENT // Alumno
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  LOCKED
+}
+
+enum SiteStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DocumentType {
+  DNI
+  CE // Carné de extranjería
+  PASSPORT
+  OTHER
+}
+
+enum StudentStatus {
+  ACTIVE
+  SUSPENDED
+  WITHDRAWN
+}
+
+enum GuardianRelationship {
+  FATHER
+  MOTHER
+  LEGAL_GUARDIAN
+  GRANDPARENT
+  SIBLING
+  OTHER
+}
+
+enum GroupStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum Weekday {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  EXCUSED
+  ABSENT
+}
+
+enum AttendanceMethod {
+  QR
+  MANUAL
+}
+
+/// How a fee plan generates charges. FINAL RULE PENDING CLIENT DEFINITION (see ARQUITECTURA §7.3).
+enum BillingMode {
+  CALENDAR_MONTH // 1 charge per calendar month, due on FeePlan.dueDay
+  ENROLLMENT_CYCLE // cycles of cycleDays starting on the enrollment date
+  SESSION_PACKAGE // a charge covers sessionsPerCycle classes (e.g. 12 = 3/week); next charge when used up
+}
+
+enum ChargeConcept {
+  MONTHLY_FEE // Mensualidad
+  ENROLLMENT_FEE // Matrícula
+  UNIFORM
+  TOURNAMENT
+  OTHER
+}
+
+enum ChargeStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  WAIVED // Exonerado
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  YAPE
+  PLIN
+  BANK_TRANSFER
+  CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  VALID
+  VOIDED
+}
+
+enum NotificationType {
+  ATTENDANCE_RECORDED
+  PAYMENT_DUE_SOON
+  PAYMENT_OVERDUE
+  PAYMENT_RECEIVED
+  SYSTEM
+  CLASS_CANCELLED
+}
+
+enum EmailTemplate {
+  ATTENDANCE_CONFIRMATION
+  PAYMENT_REMINDER
+  PAYMENT_OVERDUE
+  PAYMENT_RECEIPT
+  PASSWORD_RESET
+  ACCOUNT_WELCOME
+  CLASS_CANCELLED
+}
+
+enum EmailStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  RESTORE
+  LOGIN
+  LOGIN_FAILED
+  LOGOUT
+  PASSWORD_RESET
+  QR_ROTATED
+  ATTENDANCE_OVERRIDE
+  PAYMENT_VOIDED
+  EXPORT
+  OFFLINE_SYNC
+  DEVICE_REVOKED
+  CHARGE_WAIVED
+  CLASS_CANCELLED
+  CHARGE_PLAN_SET
+  UNIFORM_DELIVERED
+  LEAVE_REGISTERED
+  DEBT_REMINDER_SENT
+  IMPORT
+}
+
+// -----------------------------------------------------------------------------
+// IDENTITY & ACCESS
+// -----------------------------------------------------------------------------
+
+model User {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  /// Login identifier. Staff/guardians: email (lowercased). Students: document number.
+  username           String     @unique @db.VarChar(120)
+  /// Always stored lowercased (normalized in the app layer)
+  email              String?    @unique @db.VarChar(160)
+  passwordHash       String     @map("password_hash") // argon2id
+  role               UserRole
+  status             UserStatus @default(ACTIVE)
+  firstName          String     @map("first_name") @db.VarChar(80)
+  lastName           String     @map("last_name") @db.VarChar(80)
+  phone              String?    @db.VarChar(20)
+  mustChangePassword Boolean    @default(true) @map("must_change_password")
+  failedLoginCount   Int        @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  siteAssignments      UserSite[]
+  sessions             Session[]
+  devices              Device[]
+  passwordResetTokens  PasswordResetToken[]
+  guardian             Guardian?
+  student              Student?
+  notifications        Notification[]
+  recordedAttendances  Attendance[]         @relation("AttendanceRecorder")
+  registeredPayments   Payment[]            @relation("PaymentRegistrar")
+  voidedPayments       Payment[]            @relation("PaymentVoider")
+  createdCharges       Charge[]             @relation("ChargeCreator")
+  waivedCharges        Charge[]             @relation("ChargeWaiver")
+  classCancellations   ClassCancellation[]  @relation("CancellationCreator")
+  revokedCancellations ClassCancellation[]  @relation("CancellationRevoker")
+  plannedCharges       Charge[]             @relation("ChargePlanner")
+  uniformDeliveries    UniformDelivery[]    @relation("UniformDeliverer")
+  revokedDeliveries    UniformDelivery[]    @relation("UniformRevoker")
+  createdLeaves        EnrollmentLeave[]    @relation("LeaveCreator")
+  cancelledLeaves      EnrollmentLeave[]    @relation("LeaveCanceller")
+  importBatches        ImportBatch[]        @relation("ImportCreator")
+  auditLogs            AuditLog[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+/// Which sites a SITE_ADMIN manages (N:M — one admin may manage several sites in the future).
+model UserSite {
+  userId     String   @map("user_id") @db.Uuid
+  siteId     String   @map("site_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@id([userId, siteId])
+  @@index([siteId])
+  @@map("user_sites")
+}
+
+/// Refresh-token sessions with rotation + reuse detection (familyId).
+model Session {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash") // sha256 of opaque token
+  familyId         String    @map("family_id") @db.Uuid
+  userAgent        String?   @map("user_agent") @db.VarChar(300)
+  ip               String?   @db.VarChar(64)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  lastUsedAt       DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+/// A browser/phone that can work offline (scanner PWA). Offline work is synced with its id.
+/// Revoking a device rejects its pending offline batches (lost/stolen phone).
+model Device {
+  id         String    @id @default(uuid(7)) @db.Uuid // generated by the client on first registration
+  userId     String    @map("user_id") @db.Uuid
+  siteId     String?   @map("site_id") @db.Uuid
+  label      String    @db.VarChar(80) // "Celular admin Miraflores"
+  userAgent  String?   @map("user_agent") @db.VarChar(300)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  lastSyncAt DateTime? @map("last_sync_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site        Site?        @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  attendances Attendance[]
+  payments    Payment[]
+
+  @@index([userId])
+  @@index([siteId])
+  @@map("devices")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// -----------------------------------------------------------------------------
+// SITES (LOCALES)
+// -----------------------------------------------------------------------------
+
+model Site {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  code       String     @unique @db.VarChar(20) // e.g. LIM-01 (used in receipt numbers)
+  name       String     @db.VarChar(120)
+  // --- Location (ubicación) ---
+  address    String     @db.VarChar(200)
+  reference  String?    @db.VarChar(200) // "Frente al parque ..."
+  district   String     @db.VarChar(80) // San Borja, Miraflores, Lima...
+  province   String     @default("Lima") @db.VarChar(80)
+  department String     @default("Lima") @db.VarChar(80)
+  latitude   Decimal?   @db.Decimal(9, 6)
+  longitude  Decimal?   @db.Decimal(9, 6)
+  mapsUrl    String?    @map("maps_url") @db.VarChar(500)
+  phone      String?    @db.VarChar(20)
+  email      String?    @db.VarChar(160)
+  status     SiteStatus @default(ACTIVE)
+
+  // --- Per-site business settings (debt NEVER blocks attendance: alert only) ---
+  checkInOpensMinutesBefore Int     @default(30) @map("check_in_opens_minutes_before")
+  lateToleranceMinutes      Int     @default(15) @map("late_tolerance_minutes")
+  paymentGraceDays          Int     @default(0) @map("payment_grace_days")
+  dueSoonReminderDays       Int     @default(3) @map("due_soon_reminder_days")
+  sendAttendanceEmails      Boolean @default(true) @map("send_attendance_emails")
+  /// B10: days a makeup credit (class cancelled by the academy) stays usable
+  makeupCreditDays          Int     @default(30) @map("makeup_credit_days")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  admins      UserSite[]
+  students    Student[]
+  groups      Group[]
+  feePlans    FeePlan[]
+  attendances Attendance[]
+  charges     Charge[]
+  payments    Payment[]
+  sequences   Sequence[]
+  devices     Device[]
+
+  classCancellations ClassCancellation[]
+  makeupCredits      MakeupCredit[]
+  uniformDeliveries  UniformDelivery[]
+  enrollmentLeaves   EnrollmentLeave[]
+
+  @@index([status])
+  @@map("sites")
+}
+
+/// Gap-free per-site counters (receipt numbers, etc.). Incremented with UPDATE ... RETURNING inside the tx.
+model Sequence {
+  siteId String @map("site_id") @db.Uuid
+  name   String @db.VarChar(40) // e.g. "receipt"
+  value  Int    @default(0)
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@id([siteId, name])
+  @@map("sequences")
+}
+
+// -----------------------------------------------------------------------------
+// PEOPLE
+// -----------------------------------------------------------------------------
+
+model Student {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  userId         String?       @unique @map("user_id") @db.Uuid
+  siteId         String        @map("site_id") @db.Uuid
+  firstName      String        @map("first_name") @db.VarChar(80)
+  lastName       String        @map("last_name") @db.VarChar(80)
+  documentType   DocumentType  @default(DNI) @map("document_type")
+  documentNumber String        @map("document_number") @db.VarChar(20)
+  birthDate      DateTime      @map("birth_date") @db.Date
+  enrollmentDate DateTime      @map("enrollment_date") @db.Date // fecha de inscripción
+  photoPath      String?       @map("photo_path") @db.VarChar(300) // Supabase Storage (private bucket)
+  status         StudentStatus @default(ACTIVE)
+  /// Incremented to invalidate previously issued QR codes (lost phone, shared screenshot...).
+  /// QR = Ed25519-signed payload, verifiable offline with the public key (ARQUITECTURA §7.1)
+  qrVersion      Int           @default(1) @map("qr_version")
+  qrRotatedAt    DateTime?     @map("qr_rotated_at") @db.Timestamptz(3)
+  notes          String?       @db.VarChar(1000)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  site        Site              @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  guardians   StudentGuardian[]
+  enrollments Enrollment[]
+  attendances Attendance[]
+  charges     Charge[]
+  payments    Payment[]
+
+  makeupCredits     MakeupCredit[]
+  uniformDeliveries UniformDelivery[]
+  enrollmentLeaves  EnrollmentLeave[]
+
+  @@unique([documentType, documentNumber])
+  @@index([siteId, status])
+  @@index([lastName, firstName])
+  /// Smart search by partial DNI (pg_trgm, extension in schema "extensions")
+  @@index([documentNumber(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_document_trgm_idx")
+  @@map("students")
+}
+
+/// Guardians are NOT bound to a site: siblings may train at different sites.
+/// Site visibility is derived through their children.
+model Guardian {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  userId         String?      @unique @map("user_id") @db.Uuid
+  firstName      String       @map("first_name") @db.VarChar(80)
+  lastName       String       @map("last_name") @db.VarChar(80)
+  documentType   DocumentType @default(DNI) @map("document_type")
+  documentNumber String       @map("document_number") @db.VarChar(20)
+  phone          String       @db.VarChar(20)
+  email          String       @db.VarChar(160) // lowercased
+  address        String?      @db.VarChar(200)
+  notifyByEmail  Boolean      @default(true) @map("notify_by_email")
+  /// Ley 29733 (Perú): consentimiento del tratamiento de datos del menor
+  dataConsentAt  DateTime?    @map("data_consent_at") @db.Timestamptz(3)
+  /// Consentimiento para uso de la foto del menor
+  imageConsentAt DateTime?    @map("image_consent_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  user     User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  students StudentGuardian[]
+
+  @@unique([documentType, documentNumber])
+  @@index([email])
+  @@index([phone])
+  @@index([lastName, firstName])
+  /// Smart search by partial DNI / phone (pg_trgm, extension in schema "extensions")
+  @@index([documentNumber(ops: raw("gin_trgm_ops"))], type: Gin, map: "guardians_document_trgm_idx")
+  @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "guardians_phone_trgm_idx")
+  @@map("guardians")
+}
+
+model StudentGuardian {
+  studentId             String               @map("student_id") @db.Uuid
+  guardianId            String               @map("guardian_id") @db.Uuid
+  relationship          GuardianRelationship
+  isPrimary             Boolean              @default(false) @map("is_primary")
+  receivesNotifications Boolean              @default(true) @map("receives_notifications")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, guardianId])
+  @@index([guardianId])
+  @@map("student_guardians")
+}
+
+// -----------------------------------------------------------------------------
+// GROUPS & SCHEDULES (HORARIOS)
+// -----------------------------------------------------------------------------
+
+/// A training group/category at a site, e.g. "Sub-10 A". Students enroll into groups.
+model Group {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  siteId       String      @map("site_id") @db.Uuid
+  name         String      @db.VarChar(80)
+  category     String?     @db.VarChar(40) // e.g. "Sub-10"
+  minBirthYear Int?        @map("min_birth_year")
+  maxBirthYear Int?        @map("max_birth_year")
+  coachName    String?     @map("coach_name") @db.VarChar(120)
+  capacity     Int?
+  status       GroupStatus @default(ACTIVE)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  site        Site            @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  schedules   GroupSchedule[]
+  enrollments Enrollment[]
+  attendances Attendance[]
+
+  classCancellations ClassCancellation[]
+
+  @@unique([siteId, name])
+  @@index([siteId, status])
+  @@map("groups")
+}
+
+/// Weekly time slot of a group (local time, America/Lima).
+model GroupSchedule {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  groupId   String   @map("group_id") @db.Uuid
+  weekday   Weekday
+  startTime DateTime @map("start_time") @db.Time(0)
+  endTime   DateTime @map("end_time") @db.Time(0)
+  location  String?  @db.VarChar(80) // cancha / campo
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  group       Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  attendances Attendance[]
+
+  classCancellations ClassCancellation[]
+
+  @@unique([groupId, weekday, startTime])
+  @@map("group_schedules")
+}
+
+model FeePlan {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  siteId           String      @map("site_id") @db.Uuid
+  name             String      @db.VarChar(80) // "Mensualidad regular", "Beca 50%"
+  amount           Decimal     @db.Decimal(10, 2)
+  currency         String      @default("PEN") @db.Char(3)
+  description      String?     @db.VarChar(300)
+  billingMode      BillingMode @default(ENROLLMENT_CYCLE) @map("billing_mode")
+  /// CALENDAR_MONTH only: day of month the charge is due (1-28)
+  dueDay           Int?        @map("due_day")
+  /// SESSION_PACKAGE only (package expiry). ENROLLMENT_CYCLE is monthly (B10), CALENDAR_MONTH too.
+  cycleDays        Int?        @map("cycle_days")
+  /// SESSION_PACKAGE (and informative for others): classes covered per charge, e.g. 12
+  sessionsPerCycle Int?        @map("sessions_per_cycle")
+  isActive         Boolean     @default(true) @map("is_active")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site        Site         @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  enrollments Enrollment[]
+
+  @@unique([siteId, name])
+  @@map("fee_plans")
+}
+
+/// Student <-> Group membership with its fee plan. Source of truth for "horario del alumno"
+/// and for monthly charge generation.
+/// Raw-SQL migration adds: UNIQUE (student_id, group_id) WHERE status = 'ACTIVE'
+model Enrollment {
+  id                   String           @id @default(uuid(7)) @db.Uuid
+  studentId            String           @map("student_id") @db.Uuid
+  groupId              String           @map("group_id") @db.Uuid
+  feePlanId            String?          @map("fee_plan_id") @db.Uuid
+  discountAmount       Decimal          @default(0) @map("discount_amount") @db.Decimal(10, 2)
+  /// B10: percentage discount (20 = 20 %, 50 = media beca). Never together with discountAmount.
+  discountPercent      Int              @default(0) @map("discount_percent") @db.SmallInt
+  discountReason       String?          @map("discount_reason") @db.VarChar(200)
+  startDate            DateTime         @map("start_date") @db.Date
+  endDate              DateTime?        @map("end_date") @db.Date
+  status               EnrollmentStatus @default(ACTIVE)
+  /// B10: first day of monthly period 0; period k = [anchor + k months, anchor + k+1 months)
+  billingAnchorDate    DateTime         @map("billing_anchor_date") @db.Date
+  /// B10: periods already issued (period k is issued once; the next one is k = this value)
+  billingPeriodsIssued Int              @default(0) @map("billing_periods_issued")
+  /// B13: instant the enrollment was ended (offline captures taken before it still count)
+  endedAt              DateTime?        @map("ended_at") @db.Timestamptz(3)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  group   Group             @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  feePlan FeePlan?          @relation(fields: [feePlanId], references: [id], onDelete: SetNull)
+  charges Charge[]
+  leaves  EnrollmentLeave[]
+
+  @@index([studentId, status])
+  @@index([groupId, status])
+  @@map("enrollments")
+}
+
+// -----------------------------------------------------------------------------
+// ATTENDANCE
+// -----------------------------------------------------------------------------
+
+model Attendance {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  studentId       String           @map("student_id") @db.Uuid
+  siteId          String           @map("site_id") @db.Uuid
+  groupId         String           @map("group_id") @db.Uuid
+  groupScheduleId String?          @map("group_schedule_id") @db.Uuid
+  /// Local business date (America/Lima)
+  sessionDate     DateTime         @map("session_date") @db.Date
+  checkedInAt     DateTime         @map("checked_in_at") @db.Timestamptz(3)
+  status          AttendanceStatus @default(PRESENT)
+  method          AttendanceMethod @default(QR)
+  recordedById    String?          @map("recorded_by_id") @db.Uuid
+  /// Snapshot: did the student have overdue charges at check-in time? (alert only, never blocks)
+  hadOverdueDebt  Boolean          @default(false) @map("had_overdue_debt")
+  /// SESSION_PACKAGE billing: the charge whose class package this attendance consumed
+  chargeId        String?          @map("charge_id") @db.Uuid
+  // --- Offline support ---
+  /// Client-generated UUID v7 for the scan; idempotency key for offline sync
+  clientRef       String?          @unique @map("client_ref") @db.Uuid
+  deviceId        String?          @map("device_id") @db.Uuid
+  capturedOffline Boolean          @default(false) @map("captured_offline")
+  syncedAt        DateTime?        @map("synced_at") @db.Timestamptz(3)
+  notes           String?          @db.VarChar(500)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student       Student        @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  site          Site           @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  group         Group          @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  groupSchedule GroupSchedule? @relation(fields: [groupScheduleId], references: [id], onDelete: SetNull)
+  recordedBy    User?          @relation("AttendanceRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  charge        Charge?        @relation(fields: [chargeId], references: [id], onDelete: SetNull)
+  device        Device?        @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  makeupCredit  MakeupCredit?
+
+  /// Idempotency: one attendance per student, per group, per day (double scans are harmless)
+  @@unique([studentId, groupId, sessionDate])
+  @@index([siteId, sessionDate])
+  @@index([studentId, sessionDate(sort: Desc)])
+  @@map("attendances")
+}
+
+// -----------------------------------------------------------------------------
+// BILLING (CUOTAS Y PAGOS)
+// -----------------------------------------------------------------------------
+
+/// Anything a student owes. Fee charges are generated from active enrollments according to
+/// FeePlan.billingMode (rule pending client definition).
+/// "Overdue" is DERIVED: status IN (PENDING, PARTIALLY_PAID) AND due_date + grace < today(Lima).
+model Charge {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  studentId          String        @map("student_id") @db.Uuid
+  siteId             String        @map("site_id") @db.Uuid
+  enrollmentId       String?       @map("enrollment_id") @db.Uuid
+  concept            ChargeConcept @default(MONTHLY_FEE)
+  /// Covered period (fee charges). Calendar month, enrollment cycle, or package start.
+  periodStart        DateTime?     @map("period_start") @db.Date
+  periodEnd          DateTime?     @map("period_end") @db.Date
+  /// SESSION_PACKAGE: classes included / consumed (attendances linked via chargeId)
+  sessionsIncluded   Int?          @map("sessions_included")
+  sessionsUsed       Int           @default(0) @map("sessions_used")
+  description        String        @db.VarChar(200)
+  amount             Decimal       @db.Decimal(10, 2)
+  discount           Decimal       @default(0) @db.Decimal(10, 2)
+  /// Denormalized sum of valid allocations — updated in the same transaction as payments
+  amountPaid         Decimal       @default(0) @map("amount_paid") @db.Decimal(10, 2)
+  dueDate            DateTime      @map("due_date") @db.Date
+  status             ChargeStatus  @default(PENDING)
+  cancelledAt        DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  /// B10: staff member who created a manual charge (null = generated by the system)
+  createdById        String?       @map("created_by_id") @db.Uuid
+  /// B10: waiver (exoneración) of what was still owed; the reason is audited
+  waivedAt           DateTime?     @map("waived_at") @db.Timestamptz(3)
+  waivedById         String?       @map("waived_by_id") @db.Uuid
+  waivedReason       String?       @map("waived_reason") @db.VarChar(300)
+  /// B13: payment plan (pago a cuenta) agreed with the family: note, who set it and when
+  installmentNote    String?       @map("installment_note") @db.VarChar(200)
+  installmentSetById String?       @map("installment_set_by_id") @db.Uuid
+  installmentSetAt   DateTime?     @map("installment_set_at") @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student           Student             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  site              Site                @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  enrollment        Enrollment?         @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  createdBy         User?               @relation("ChargeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  waivedBy          User?               @relation("ChargeWaiver", fields: [waivedById], references: [id], onDelete: SetNull)
+  installmentSetBy  User?               @relation("ChargePlanner", fields: [installmentSetById], references: [id], onDelete: SetNull)
+  allocations       PaymentAllocation[]
+  attendances       Attendance[]
+  installments      ChargeInstallment[]
+  uniformDeliveries UniformDelivery[]
+
+  /// Prevents generating the same fee charge twice (generation job is idempotent)
+  @@unique([enrollmentId, concept, periodStart])
+  @@index([studentId, status, dueDate])
+  @@index([siteId, status, dueDate])
+  @@map("charges")
+}
+
+model Payment {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  studentId         String        @map("student_id") @db.Uuid
+  siteId            String        @map("site_id") @db.Uuid
+  /// Assigned by the server (also when an offline payment is synced): LIM-01-000123
+  receiptNumber     String        @unique @map("receipt_number") @db.VarChar(30)
+  /// Shown to the payer while offline, e.g. "P-7F3A-0004"; kept for traceability
+  provisionalNumber String?       @map("provisional_number") @db.VarChar(30)
+  clientRef         String?       @unique @map("client_ref") @db.Uuid
+  deviceId          String?       @map("device_id") @db.Uuid
+  capturedOffline   Boolean       @default(false) @map("captured_offline")
+  amount            Decimal       @db.Decimal(10, 2)
+  currency          String        @default("PEN") @db.Char(3)
+  method            PaymentMethod
+  operationNumber   String?       @map("operation_number") @db.VarChar(60) // Yape/Plin/transfer ref
+  paidAt            DateTime      @map("paid_at") @db.Timestamptz(3)
+  notes             String?       @db.VarChar(500)
+  status            PaymentStatus @default(VALID)
+  registeredById    String        @map("registered_by_id") @db.Uuid
+  voidedById        String?       @map("voided_by_id") @db.Uuid
+  voidedAt          DateTime?     @map("voided_at") @db.Timestamptz(3)
+  voidReason        String?       @map("void_reason") @db.VarChar(300)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student      Student             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  site         Site                @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  registeredBy User                @relation("PaymentRegistrar", fields: [registeredById], references: [id], onDelete: Restrict)
+  voidedBy     User?               @relation("PaymentVoider", fields: [voidedById], references: [id], onDelete: SetNull)
+  device       Device?             @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  allocations  PaymentAllocation[]
+
+  @@index([studentId, paidAt(sort: Desc)])
+  @@index([siteId, paidAt(sort: Desc)])
+  @@map("payments")
+}
+
+/// Splits a payment across one or more charges (partial and multi-month payments).
+model PaymentAllocation {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  paymentId String  @map("payment_id") @db.Uuid
+  chargeId  String  @map("charge_id") @db.Uuid
+  amount    Decimal @db.Decimal(10, 2)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  charge  Charge  @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, chargeId])
+  @@index([chargeId])
+  @@map("payment_allocations")
+}
+
+/// B13: one agreed part of a charge (pago a cuenta: 50 % today, 50 % in 15 days...). The
+/// charge keeps its own due date; with parts, only the parts already due count as overdue
+/// (SQL functions charge_overdue_amount / charge_next_due). Raw SQL: deferred constraint
+/// trigger (2-6 parts, numbered 1..n, ascending dates, sum = net amount of the charge).
+model ChargeInstallment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  chargeId  String   @map("charge_id") @db.Uuid
+  number    Int      @db.SmallInt
+  amount    Decimal  @db.Decimal(10, 2)
+  dueDate   DateTime @map("due_date") @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  charge Charge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+
+  @@unique([chargeId, number])
+  @@map("charge_installments")
+}
+
+/// B13: the uniform was handed to the student (optionally linked to its UNIFORM charge).
+/// Never deleted: a mistake is revoked with a reason. Raw SQL: one live delivery per charge.
+model UniformDelivery {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  studentId     String    @map("student_id") @db.Uuid
+  siteId        String    @map("site_id") @db.Uuid
+  chargeId      String?   @map("charge_id") @db.Uuid
+  /// Local business date (America/Lima)
+  deliveredOn   DateTime  @map("delivered_on") @db.Date
+  /// What was handed over, e.g. "Camiseta, short y medias · talla 12"
+  items         String    @db.VarChar(200)
+  /// Who picked it up (guardian, the student...)
+  receivedBy    String?   @map("received_by") @db.VarChar(120)
+  notes         String?   @db.VarChar(300)
+  deliveredById String?   @map("delivered_by_id") @db.Uuid
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedById   String?   @map("revoked_by_id") @db.Uuid
+  revokeReason  String?   @map("revoke_reason") @db.VarChar(300)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  site        Site    @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  charge      Charge? @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  deliveredBy User?   @relation("UniformDeliverer", fields: [deliveredById], references: [id], onDelete: SetNull)
+  revokedBy   User?   @relation("UniformRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId, deliveredOn])
+  @@index([siteId, deliveredOn])
+  @@map("uniform_deliveries")
+}
+
+/// B13: leave of a student (descanso por lesión u otro motivo), per enrollment. Both dates are
+/// inclusive Lima dates. On those days there is no class for the student (the QR answers
+/// STUDENT_ON_LEAVE) and the monthly cycle moved forward `shiftDays` days. Never deleted:
+/// cancelled with a reason. Raw SQL: no overlapping live leaves per enrollment.
+model EnrollmentLeave {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  enrollmentId  String    @map("enrollment_id") @db.Uuid
+  studentId     String    @map("student_id") @db.Uuid
+  siteId        String    @map("site_id") @db.Uuid
+  startDate     DateTime  @map("start_date") @db.Date
+  endDate       DateTime  @map("end_date") @db.Date
+  reason        String    @db.VarChar(300)
+  /// Days the billing cycle was actually moved (0 = plan without automatic shift)
+  shiftDays     Int       @default(0) @map("shift_days")
+  createdById   String?   @map("created_by_id") @db.Uuid
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelledById String?   @map("cancelled_by_id") @db.Uuid
+  cancelReason  String?   @map("cancel_reason") @db.VarChar(300)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  enrollment  Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  student     Student    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  site        Site       @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  createdBy   User?      @relation("LeaveCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  cancelledBy User?      @relation("LeaveCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
+
+  @@index([enrollmentId, startDate])
+  @@index([studentId, startDate])
+  @@map("enrollment_leaves")
+}
+
+/// B10: a session cancelled by the academy (bad weather...). The whole day (no schedule) or one
+/// slot. Each student with an ACTIVE enrollment in it gets a MakeupCredit. Never deleted:
+/// revoking it revokes the unused credits. Raw SQL: one live cancellation per group/day/slot.
+model ClassCancellation {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  siteId          String    @map("site_id") @db.Uuid
+  groupId         String    @map("group_id") @db.Uuid
+  groupScheduleId String?   @map("group_schedule_id") @db.Uuid
+  /// Local business date (America/Lima)
+  sessionDate     DateTime  @map("session_date") @db.Date
+  reason          String    @db.VarChar(300)
+  createdById     String?   @map("created_by_id") @db.Uuid
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedById     String?   @map("revoked_by_id") @db.Uuid
+  revokeReason    String?   @map("revoke_reason") @db.VarChar(300)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site          Site           @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  group         Group          @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  groupSchedule GroupSchedule? @relation(fields: [groupScheduleId], references: [id], onDelete: SetNull)
+  createdBy     User?          @relation("CancellationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  revokedBy     User?          @relation("CancellationRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  credits       MakeupCredit[]
+
+  @@index([siteId, sessionDate])
+  @@index([groupId, sessionDate])
+  @@map("class_cancellations")
+}
+
+/// B10: right to attend one extra class of the same site (clase de recuperación) because the
+/// academy cancelled a session. Used = linked to the attendance it produced.
+model MakeupCredit {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  studentId        String    @map("student_id") @db.Uuid
+  siteId           String    @map("site_id") @db.Uuid
+  cancellationId   String    @map("cancellation_id") @db.Uuid
+  /// Last day it can be used (America/Lima)
+  expiresOn        DateTime  @map("expires_on") @db.Date
+  usedAttendanceId String?   @unique @map("used_attendance_id") @db.Uuid
+  usedAt           DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student        Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  site           Site              @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  cancellation   ClassCancellation @relation(fields: [cancellationId], references: [id], onDelete: Restrict)
+  usedAttendance Attendance?       @relation(fields: [usedAttendanceId], references: [id], onDelete: Restrict)
+
+  @@unique([cancellationId, studentId])
+  @@index([studentId, expiresOn])
+  @@map("makeup_credits")
+}
+
+// -----------------------------------------------------------------------------
+// NOTIFICATIONS, EMAIL OUTBOX, AUDIT
+// -----------------------------------------------------------------------------
+
+/// In-app notifications (bell icon). One row per recipient user.
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  siteId    String?          @map("site_id") @db.Uuid
+  type      NotificationType
+  title     String           @db.VarChar(150)
+  body      String           @db.VarChar(1000)
+  data      Json?
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  /// B11: makes scheduled notices idempotent, e.g. "due-soon:<chargeId>:<userId>"
+  dedupeKey String?          @unique @map("dedupe_key") @db.VarChar(200)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([siteId, createdAt])
+  @@map("notifications")
+}
+
+/// Transactional outbox: rows are written in the SAME transaction as the business event,
+/// then delivered by the mail dispatcher (B11: after the commit in the API process + cron sweeper
+/// `POST /cron/email` with retries). Provider: Mailtrap (prod) or the log provider (dev/test).
+model EmailOutbox {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  template          EmailTemplate
+  toEmail           String        @map("to_email") @db.VarChar(160)
+  toName            String?       @map("to_name") @db.VarChar(160)
+  subject           String        @db.VarChar(200)
+  payload           Json
+  status            EmailStatus   @default(PENDING)
+  attempts          Int           @default(0)
+  maxAttempts       Int           @default(5) @map("max_attempts")
+  nextAttemptAt     DateTime      @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError         String?       @map("last_error") @db.VarChar(1000)
+  providerMessageId String?       @map("provider_message_id") @db.VarChar(100)
+  /// Unique per logical email, e.g. "attendance-day:<studentId>:<sessionDate>" (B11)
+  idempotencyKey    String        @unique @map("idempotency_key") @db.VarChar(200)
+  siteId            String?       @map("site_id") @db.Uuid
+  relatedEntity     String?       @map("related_entity") @db.VarChar(40)
+  relatedId         String?       @map("related_id") @db.Uuid
+  sentAt            DateTime?     @map("sent_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
+  @@index([status, sentAt])
+  @@map("email_outbox")
+}
+
+/// B15: one bulk load of the client's Excel (SYSTEM_ADMIN). `summary` = counts, the rows that
+/// were skipped (sheet, row, code: never personal data) and the ids created. The same file
+/// (sha256) is never applied twice. Raw SQL: sha256 format CHECK, RLS.
+model ImportBatch {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  fileName    String   @map("file_name") @db.VarChar(200)
+  sha256      String   @unique @db.Char(64)
+  createdById String?  @map("created_by_id") @db.Uuid
+  summary     Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  createdBy User? @relation("ImportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("import_batches")
+}
+
+/// Append-only audit trail. Never updated or deleted by the app.
+model AuditLog {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  actorId   String?     @map("actor_id") @db.Uuid
+  actorRole UserRole?   @map("actor_role")
+  siteId    String?     @map("site_id") @db.Uuid
+  action    AuditAction
+  entity    String      @db.VarChar(40)
+  entityId  String?     @map("entity_id") @db.VarChar(64)
+  before    Json?
+  after     Json?
+  ip        String?     @db.VarChar(64)
+  userAgent String?     @map("user_agent") @db.VarChar(300)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([siteId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}

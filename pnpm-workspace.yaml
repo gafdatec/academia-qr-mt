@@ -1,0 +1,23 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm 12: dependency build scripts must be explicitly allowed (onlyBuiltDependencies is ignored)
+allowBuilds:
+  "@prisma/engines": true
+  "@swc/core": true
+  esbuild: true
+  lefthook: true
+  prisma: true
+  "@nestjs/core": false
+  "@scarf/scarf": false # swagger-ui-dist telemetry
+  sharp: false
+  unrs-resolver: false
+
+# F7: @serwist/turbopack pins vulnerable versions of build-time helpers (pnpm audit --prod):
+# zod 4.6.5 (< 4.6.6) and glob 13 (minimatch < 11.0.1). Same majors the web already uses / the
+# first patched glob; the service worker build is checked by scripts/verify-f7.sh.
+overrides:
+  "@serwist/build>zod": 4.6.7
+  "@serwist/turbopack>zod": 4.6.7
+  "@serwist/build>glob": 14.0.4

@@ -1,0 +1,237 @@
+import { RENDERABLE_TEMPLATES } from '@alq/email';
+import { BRAND, DEFAULT_ENABLED_EMAIL_TEMPLATES, OFFLINE_MAX_AGE_HOURS_DEFAULT } from '@alq/shared';
+import { z } from 'zod';
+import { checkStorage, groupS3, isRailwayPrivateHost, storageEnvShape } from './env.storage.js';
+
+export { isRailwayPrivateHost } from './env.storage.js';
+
+const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+
+const booleanString = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((v) => v === 'true' || v === '1');
+
+/**
+ * Comma-separated email templates that are queued and sent (B11). `NONE` = no emails at all.
+ * Only templates with a renderer in @alq/email are accepted.
+ */
+const emailTemplateList = z
+  .string()
+  .transform((value) =>
+    value.trim().toUpperCase() === 'NONE'
+      ? []
+      : value
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+  )
+  .pipe(z.array(z.enum(RENDERABLE_TEMPLATES)))
+  .transform((list) => [...new Set(list)]);
+
+/**
+ * Sender: `no-responder@dominio.pe` or `Nombre <no-responder@dominio.pe>` (the format of the
+ * B1 `.env.example`). The display name, when present, wins over MAIL_FROM_NAME.
+ */
+const mailFrom = z
+  .string()
+  .trim()
+  .max(200)
+  .transform((value, ctx) => {
+    const match = /^"?([^"<>]*?)"?\s*<([^<>\s]+)>$/.exec(value);
+    const email = (match ? match[2] : value) ?? '';
+    const name = match?.[1]?.trim() || undefined;
+    if (!z.email().safeParse(email).success) {
+      ctx.addIssue({ code: 'custom', message: 'must be an email or "Name <email>"' });
+      return z.NEVER;
+    }
+    return { email, name };
+  });
+
+const urlWithProtocols = (protocols: readonly string[], label: string) =>
+  z
+    .url({ message: `must be a valid ${label} URL` })
+    .refine((value) => URL.canParse(value) && protocols.includes(new URL(value).protocol), {
+      message: `must use ${protocols.join(' or ')}`,
+    });
+
+/**
+ * Environment variables read by the API (B3 core + B4 auth).
+ * Each later task adds ONLY the keys it uses (JWT in B4, QR keys in B8, Resend in B11...).
+ * Unknown keys are ignored (stripped), never echoed.
+ */
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+    APP_URL: urlWithProtocols(['http:', 'https:'], 'http(s)'),
+    LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
+    DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'PostgreSQL'),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
+    REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'Redis'),
+    REDIS_KEY_PREFIX: z
+      .string()
+      .regex(/^[a-z0-9_-]{1,20}:$/, { message: 'must look like "alq:"' })
+      .default('alq:'),
+    /**
+     * Number of reverse-proxy hops to trust for client IPs (ignored when CLIENT_IP_HEADER is
+     * set). Railway uses CLIENT_IP_HEADER instead (B14).
+     */
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    /**
+     * B14 · Railway: `x-real-ip` = take the client IP from the header the Railway edge overwrites
+     * on every request (forwarded unchanged by the web rewrite). Unset = TRUST_PROXY hops.
+     */
+    CLIENT_IP_HEADER: z.enum(['x-real-ip']).optional(),
+    SWAGGER_ENABLED: booleanString.optional(),
+    // ---- B4 · auth ----
+    /** HMAC key for access JWTs (HS256). Generate with: openssl rand -base64 48 */
+    JWT_ACCESS_SECRET: z.string().min(32, { message: 'must have at least 32 characters' }),
+    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(3_600).default(900),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+    // ---- B6/B14 · private file storage (student photos): env.storage.ts ----
+    ...storageEnvShape,
+    // ---- B8 · signed QR ----
+    /**
+     * Ed25519 private key = 32 random bytes, base64url (43 chars). Generate with:
+     *   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+     * The public key is derived from it (GET /qr/public-key). Changing it invalidates every QR.
+     */
+    QR_SIGNING_PRIVATE_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{43}$/, { message: 'must be 32 bytes in base64url (43 characters)' }),
+    // ---- B9 · offline sync ----
+    /** Offline captures older than this (after the clock correction) are rejected. */
+    OFFLINE_MAX_AGE_HOURS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(168)
+      .default(OFFLINE_MAX_AGE_HOURS_DEFAULT),
+    // ---- B10 · scheduled jobs ----
+    /**
+     * Bearer secret of `POST /cron/*` (billing run), sent by the scheduler (Railway cron
+     * service). Unset = the cron endpoints answer 503. Generate with: openssl rand -base64 48
+     */
+    CRON_SECRET: z.string().min(32, { message: 'must have at least 32 characters' }).optional(),
+    // ---- B11 · email ----
+    /** `log` (development/tests: nothing leaves the API), `mailtrap` (production) or
+     * `mailtrap-sandbox` (development: emails land in a Mailtrap test inbox). */
+    MAIL_PROVIDER: z.enum(['log', 'mailtrap', 'mailtrap-sandbox']).default('log'),
+    /** Mailtrap API token (Sending or Sandbox scope). Server-only. */
+    MAILTRAP_API_TOKEN: z.string().min(20).max(200).optional(),
+    /** `mailtrap-sandbox` only: id of the test inbox. */
+    MAILTRAP_SANDBOX_INBOX_ID: z
+      .string()
+      .regex(/^\d{1,12}$/, { message: 'must be a number' })
+      .optional(),
+    /** Sender address on the verified domain (required unless MAIL_PROVIDER=log). */
+    MAIL_FROM: mailFrom.optional(),
+    MAIL_FROM_NAME: z.string().trim().min(2).max(80).default(BRAND.name),
+    MAIL_REPLY_TO: z.email().max(160).optional(),
+    EMAIL_ENABLED_TEMPLATES: emailTemplateList.prefault(DEFAULT_ENABLED_EMAIL_TEMPLATES.join(',')),
+    /** Send right after each commit and every 30 s in the API process (default: off in tests). */
+    MAIL_AUTO_DISPATCH: booleanString.optional(),
+  })
+  .superRefine((env, ctx) => {
+    checkStorage(env, ctx);
+    if (env.MAIL_PROVIDER !== 'log') {
+      for (const key of ['MAILTRAP_API_TOKEN', 'MAIL_FROM'] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `is required with MAIL_PROVIDER=${env.MAIL_PROVIDER}`,
+          });
+        }
+      }
+    }
+    if (env.MAIL_PROVIDER === 'mailtrap-sandbox' && !env.MAILTRAP_SANDBOX_INBOX_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAILTRAP_SANDBOX_INBOX_ID'],
+        message: 'is required with MAIL_PROVIDER=mailtrap-sandbox',
+      });
+    }
+    if (env.NODE_ENV !== 'production') return;
+    if (env.MAIL_PROVIDER !== 'mailtrap') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_PROVIDER'],
+        message: 'must be mailtrap in production',
+      });
+    }
+    if (!env.APP_URL.startsWith('https://')) {
+      ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'must use https in production' });
+    }
+    if (!env.REDIS_URL.startsWith('rediss://') && !isRailwayPrivateHost(env.REDIS_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REDIS_URL'],
+        message: 'must use TLS (rediss://) in production, except on the Railway private network',
+      });
+    }
+    if (
+      env.JWT_ACCESS_SECRET.length < 48 ||
+      /dev-only|change-me|example/i.test(env.JWT_ACCESS_SECRET)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'must be a random production secret (>= 48 characters, not a placeholder)',
+      });
+    }
+    if (!env.CRON_SECRET) {
+      ctx.addIssue({ code: 'custom', path: ['CRON_SECRET'], message: 'is required in production' });
+    }
+    if (env.SWAGGER_ENABLED === true) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SWAGGER_ENABLED'],
+        message: 'Swagger must not be enabled in production',
+      });
+    }
+  })
+  .transform((raw) => {
+    const { S3, rest: env } = groupS3(raw);
+    return {
+      ...env,
+      LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'production' ? 'info' : 'debug'),
+      SWAGGER_ENABLED: env.SWAGGER_ENABLED ?? env.NODE_ENV === 'development',
+      MAIL_AUTO_DISPATCH: env.MAIL_AUTO_DISPATCH ?? env.NODE_ENV !== 'test',
+      MAIL_FROM: env.MAIL_FROM?.email,
+      MAIL_FROM_NAME: env.MAIL_FROM?.name ?? env.MAIL_FROM_NAME,
+      /** Bucket settings, grouped (null unless STORAGE_DRIVER=s3); never logged. */
+      S3,
+    };
+  });
+
+export type AppConfig = Readonly<z.output<typeof envSchema>>;
+export type RawEnv = Record<string, string | undefined>;
+
+export class InvalidEnvironmentError extends Error {
+  constructor(readonly problems: string[]) {
+    super(`Invalid environment configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    this.name = 'InvalidEnvironmentError';
+  }
+}
+
+/**
+ * Validates the environment. Error messages list ONLY key names and rules, never values
+ * (values can be secrets such as database passwords).
+ */
+export function loadConfig(source: RawEnv = process.env): AppConfig {
+  // Treat empty strings as "not set" so `.env` placeholders like `KEY=` fall back to defaults.
+  const cleaned = Object.fromEntries(
+    Object.entries(source).filter(([, value]) => value !== undefined && value !== ''),
+  );
+  const result = envSchema.safeParse(cleaned);
+  if (!result.success) {
+    const problems = result.error.issues.map((issue) => {
+      const key = issue.path.join('.') || '(root)';
+      const message = issue.code === 'invalid_type' ? 'is required' : issue.message;
+      return `${key}: ${message}`;
+    });
+    throw new InvalidEnvironmentError(problems);
+  }
+  return Object.freeze(result.data);
+}

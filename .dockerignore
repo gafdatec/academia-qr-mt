@@ -1,0 +1,15 @@
+# B14 · Fallback for builders that ignore <Dockerfile>.dockerignore (each Dockerfile has its own).
+**/node_modules
+**/dist
+**/.next
+**/out
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/src/generated
+**/.storage
+**/.env
+**/.env.*
+**/*.log
+.git
+docs

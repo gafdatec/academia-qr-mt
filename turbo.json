@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["NODE_ENV"],
+  "globalPassThroughEnv": ["PRISMA_*"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "db:generate"],
+      "env": ["API_INTERNAL_URL", "NEXT_PUBLIC_*", "PHOTO_STORAGE_ORIGIN"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "out/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "db:generate"],
+      "env": ["API_INTERNAL_URL", "NEXT_PUBLIC_*", "PHOTO_STORAGE_ORIGIN"]
+    },
+    "test": {
+      "dependsOn": ["^build", "db:generate"],
+      "env": ["API_INTERNAL_URL", "NEXT_PUBLIC_*"]
+    },
+    "dev": {
+      "dependsOn": ["^build", "db:generate"],
+      "env": ["API_INTERNAL_URL", "NEXT_PUBLIC_*", "PHOTO_STORAGE_ORIGIN", "PORT"],
+      "cache": false,
+      "persistent": true
+    },
+    "db:generate": {
+      "cache": false,
+      "outputs": ["src/generated/**"]
+    }
+  }
+}

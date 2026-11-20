@@ -1,0 +1,32 @@
+'use client';
+
+import { SerwistProvider } from '@serwist/turbopack/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
+import { UpdateNotice } from '@/components/pwa/update-notice';
+import { makeQueryClient } from '@/lib/query-client';
+import { ThemeSync } from '@/lib/theme/use-theme';
+
+/** The service worker only exists in production builds (`next build && next start`). */
+const SW_DISABLED = process.env.NODE_ENV !== 'production';
+
+export function Providers({ children }: { children: ReactNode }) {
+  // One client per browser tab (useState keeps it stable across renders).
+  const [client] = useState(makeQueryClient);
+  return (
+    // F7: no reload when the connection comes back (it would interrupt the scanner) and no
+    // automatic caching of every visited URL (the offline shells are precached instead).
+    <SerwistProvider
+      swUrl="/serwist/sw.js"
+      disable={SW_DISABLED}
+      reloadOnOnline={false}
+      cacheOnNavigation={false}
+    >
+      <QueryClientProvider client={client}>
+        <ThemeSync />
+        {children}
+        <UpdateNotice />
+      </QueryClientProvider>
+    </SerwistProvider>
+  );
+}

@@ -1,0 +1,249 @@
+'use client';
+
+import { can, type GroupDto, type GroupStatusName, WEEKDAYS, type WeekdayName } from '@alq/shared';
+import { Plus, Search, Tags } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { FilterChips } from '@/components/filter-chips';
+import { Pagination } from '@/components/pagination';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { errorMessage } from '@/lib/api/errors';
+import { useSession } from '@/lib/auth/session-context';
+import { useGroupsList } from '@/lib/catalog/groups-api';
+import { WEEKDAY_LABELS } from '@/lib/catalog/labels';
+import { FEE_PLANS_HREF, groupRecordHref, WITHOUT_COACH_PARAM } from '@/lib/catalog/links';
+import {
+  enumParam,
+  flagParam,
+  type Param,
+  useClampPage,
+  useListParams,
+  useSessionText,
+} from '@/lib/layout/list-params';
+import { usePageSize } from '@/lib/layout/page-size';
+import { useActiveSite } from '@/lib/site/site-context';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { GroupCreateDialog } from './group-create-dialog';
+import { GroupRow } from './group-row';
+
+const STATUS_OPTIONS: readonly { value: GroupStatusName | 'ALL'; label: string }[] = [
+  { value: 'ACTIVE', label: 'Activos' },
+  { value: 'INACTIVE', label: 'Inactivos' },
+  { value: 'ALL', label: 'Todos' },
+];
+
+/** F16 · the dashboard notice opens the list on `?profesor=sin`. */
+const WITHOUT_COACH: Param<boolean> = {
+  name: WITHOUT_COACH_PARAM,
+  parse: (raw) => raw === 'sin',
+  format: (value) => (value ? 'sin' : null),
+};
+
+/** F19 · page and filters in the URL; the search text stays in this tab. */
+const LIST = {
+  status: enumParam(
+    'estado',
+    STATUS_OPTIONS.map((o) => o.value),
+    'ACTIVE',
+  ),
+  weekday: enumParam<WeekdayName | 'ALL'>('dia', ['ALL', ...WEEKDAYS], 'ALL'),
+  includeDeleted: flagParam('eliminados'),
+  withoutCoach: WITHOUT_COACH,
+};
+
+/** Groups (categories) of the active site with their weekly schedule (B7). */
+export function GroupsScreen() {
+  const me = useSession();
+  const canWrite = can(me.role, 'groups', 'write');
+  const isSystem = me.role === 'SYSTEM_ADMIN';
+  const { siteId, site, sites, fixed } = useActiveSite();
+
+  const [q, setQ] = useSessionText('grupos');
+  const params = useListParams(LIST);
+  const { status, weekday, includeDeleted, withoutCoach } = params.values;
+  const { page, setPage } = params;
+  const [pageSize, setPageSize] = usePageSize();
+  const search = useDebouncedValue(q, 300);
+  const list = useGroupsList({
+    q: search,
+    status,
+    weekday,
+    includeDeleted,
+    withoutCoach,
+    page,
+    pageSize,
+  });
+  useClampPage(page, list.data?.total, pageSize, setPage);
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<GroupDto | null>(null);
+
+  const filtered = search !== '' || status !== 'ALL' || weekday !== 'ALL' || withoutCoach;
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">
+            Grupos y horarios
+          </h1>
+          <p className="text-muted">
+            {site ? `Local ${site.code} · ${site.name}` : 'Todos los locales a tu cargo'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="secondary">
+            <Link href={FEE_PLANS_HREF}>
+              <Tags aria-hidden="true" />
+              Planes de cuota
+            </Link>
+          </Button>
+          {canWrite ? (
+            <Button
+              onClick={() => {
+                setCreated(null);
+                setCreating(true);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              Nuevo grupo
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      {created ? (
+        <Alert tone="success">
+          <p>
+            Se creó el grupo {created.name}.{' '}
+            <Link href={groupRecordHref(created.id)} className="font-semibold underline">
+              Abrir su ficha
+            </Link>{' '}
+            para ver sus horarios y alumnos.
+          </p>
+        </Alert>
+      ) : null}
+
+      <div className="space-y-3 xl:flex xl:flex-wrap xl:items-end xl:gap-x-6 xl:gap-y-3 xl:space-y-0">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="relative w-full max-w-md xl:w-96">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            />
+            <Input
+              type="search"
+              aria-label="Buscar grupo por nombre, categoría o profesor"
+              placeholder="Nombre, categoría o profesor"
+              value={q}
+              maxLength={80}
+              onChange={(event) => {
+                setQ(event.target.value);
+                params.resetPage();
+              }}
+              className="pl-9"
+            />
+          </div>
+          <div className="w-full sm:w-52">
+            <FormField id="groups-weekday" label="Día de clase">
+              {(c) => (
+                <Select
+                  {...c}
+                  value={weekday}
+                  onChange={(event) =>
+                    params.set({ weekday: event.target.value as WeekdayName | 'ALL' })
+                  }
+                >
+                  <option value="ALL">Todos los días</option>
+                  {WEEKDAYS.map((d) => (
+                    <option key={d} value={d}>
+                      {WEEKDAY_LABELS[d]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+          </div>
+        </div>
+        <FilterChips
+          legend="Estado del grupo"
+          options={STATUS_OPTIONS}
+          value={status}
+          onChange={(value) => params.set({ status: value })}
+        />
+        <Checkbox
+          label="Sin profesor"
+          checked={withoutCoach}
+          onChange={(event) => params.set({ withoutCoach: event.target.checked })}
+        />
+        {isSystem ? (
+          <Checkbox
+            label="Ver eliminados"
+            checked={includeDeleted}
+            onChange={(event) => params.set({ includeDeleted: event.target.checked })}
+          />
+        ) : null}
+      </div>
+
+      {list.isPending ? (
+        <div className="flex justify-center py-10 text-heading">
+          <Spinner className="size-8" label="Cargando grupos" />
+        </div>
+      ) : list.isError ? (
+        <Alert tone="error">
+          <p>{errorMessage(list.error)}</p>
+          <Button variant="secondary" size="sm" onClick={() => list.refetch()}>
+            Reintentar
+          </Button>
+        </Alert>
+      ) : list.data.items.length === 0 ? (
+        <p className="rounded-xl border border-line bg-surface p-8 text-center text-muted">
+          {filtered
+            ? 'Ningún grupo coincide con los filtros.'
+            : 'Todavía no hay grupos. Crea el primero con sus días y horas de clase.'}
+        </p>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm text-muted" aria-live="polite">
+            {list.data.total === 1 ? '1 grupo' : `${list.data.total} grupos`}
+          </p>
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+            {list.data.items.map((group) => (
+              <li key={group.id}>
+                <GroupRow group={group} showSite={!fixed && siteId === null} />
+              </li>
+            ))}
+          </ul>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={list.data.total}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              params.resetPage();
+            }}
+          />
+        </div>
+      )}
+
+      {canWrite ? (
+        <GroupCreateDialog
+          open={creating}
+          defaultSiteId={siteId ?? (sites.length === 1 ? (sites[0]?.id ?? null) : null)}
+          sites={sites}
+          onClose={() => setCreating(false)}
+          onCreated={(group) => {
+            setCreating(false);
+            setCreated(group);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

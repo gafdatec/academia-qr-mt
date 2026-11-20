@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+packages/database/src/generated/
+pnpm-lock.yaml
+**/*.map
+*.log
+.env
+.env.*
+!.env.example
+apps/e2e/.e2e/
+apps/e2e/test-results/
+apps/e2e/playwright-report/

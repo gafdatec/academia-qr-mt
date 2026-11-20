@@ -1,0 +1,10 @@
+{
+  "extends": "@alq/config/tsconfig/library.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "jsx": "react-jsx",
+    "lib": ["es2023", "dom"]
+  },
+  "include": ["src"]
+}

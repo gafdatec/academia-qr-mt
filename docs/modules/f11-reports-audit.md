@@ -1,0 +1,18 @@
+# F11 — Report and audit screens (`apps/web`)
+
+**Status: CLOSED (2026-11-11).** verify-f11 RESULT: PASS (58/58; one check of the verify fixed: Next escapes the accented letters of template literals in the bundle). Audit F11-B: RESULT: PASS (1 low + 4 info accepted, no fix; triage in the project, tareas/F11-B-triage.md): the IP stays visible to GENERAL_ADMIN in "Ver cambios".
+
+**Scope (ARQUITECTURA §15, decision 20):** the screens of the B12 reports and of the B4 audit log, wired to the existing API: no API change, no new dependency. Accessibility, Playwright e2e and PWA polish moved to **F12**. The sidebar has no "Pronto" entry any more.
+
+**Routes:** `/admin/reportes` (staff, `reports.read`: SYSTEM, GENERAL and SITE admins) · `/admin/auditoria` (`audit.read`: SYSTEM_ADMIN and GENERAL_ADMIN; other roles see "Sin acceso" before any request). Static shells, never precached (they need the connection).
+
+**Layout:** `lib/api/client.ts` (`request()` shared by `apiFetch` and the new **`apiDownload`**: same refresh/retry and `ApiError` rules, body as `Blob`; `downloadFilename` keeps only `[A-Za-z0-9._-]` of `Content-Disposition`, else a fallback) · `lib/browser.ts` (`saveBlob`: object URL + `<a download>`, revoked after 60 s) · `lib/reports/` (`reports-api.ts`: `reportPath`, `useDownloadReport`, `useReportGroups`; `report-filters.ts`: default range = 1st of the month → today, `rangeError` mirrors the API) · `lib/audit/` (`audit-api.ts`: `AuditLogItem`, `auditLogsPath`, `useAuditLogs`; `labels.ts`; `changes.ts`: `auditChanges`) · `app/(admin)/admin/reportes/` (`reports-screen`, `report-cards`, `report-card`, `report-fields`) · `app/(admin)/admin/auditoria/` (`audit-screen`, `audit-filters`, `audit-row`, `audit-detail`).
+
+**Rules**
+1. Reports: four cards (roster, attendance, payments, overdue) with their filters and two buttons, **Descargar Excel** (`format=xlsx`) and **CSV**. Scope = the site selector (`x-site-id` only with one site). Filters come from fixed lists (status, view, method, groups of the scope) and dates; an incomplete, reversed or too long range (92 / 366 days) disables the buttons before any request. Offline → disabled with a hint. Errors in Spanish (`REPORT_TOO_LARGE`, `RATE_LIMITED` with minutes). A notice reminds that files hold minors' DNI and guardians' phones and that every download is audited (the API writes `EXPORT`). Downloads are never cached.
+2. Audit: newest first, 25 per page; filters action, entity (fixed list), site and Lima dates (`from` = Lima midnight, `to` = next Lima midnight, exclusive, so "Hasta" includes the day); values the API would reject are never sent. Never `x-site-id` (administration data). "Ver cambios" opens a dialog: date, user + role ("Sistema" / "Usuario eliminado"), site, IP, record id, and a Campo / Antes / Después table of the **changed** fields (checkbox to show the rest); one nested level is opened (`filters.from`). Values are plain React text (dates in Lima, booleans Sí/No, long text cut at 200). The API already strips secrets and masks document numbers. "Historial de este registro" pins `entity` + `entityId`; "Solo este usuario" pins `actorId` (chip with "Quitar filtro").
+
+**Gotchas**
+1. `GET /audit-logs` has no shared DTO; `AuditLogItem` mirrors the `select` of `AuditService.list` (update both together).
+2. The audit "Local" filter is independent of the site selector: "Todos" also lists actions without a site (logins, users).
+3. Only `lib/api/client.ts` calls `fetch`; the download goes through `apiDownload`, never a direct link (a link would skip the session refresh and the Spanish errors).

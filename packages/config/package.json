@@ -1,0 +1,14 @@
+{
+  "name": "@alq/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/library.json": "./tsconfig/library.json",
+    "./tsconfig/nestjs.json": "./tsconfig/nestjs.json"
+  },
+  "files": [
+    "tsconfig"
+  ]
+}

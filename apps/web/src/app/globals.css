@@ -1,0 +1,190 @@
+@import "tailwindcss";
+
+/* F12: `dark:` follows the theme the user chose (data-theme on <html>), not only the system. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Brand tokens (WHITE-LABEL). The values below are the defaults of the demo brand; at run time
+ * the root layout injects the palette derived from `BRAND.primaryColor` (`@alq/shared`
+ * brand.ts + brand-palette.ts), so a new academy only changes that one file.
+ * F12: screens use SEMANTIC tokens (surface, heading, accent, primary…) whose values change
+ * with the theme; the fixed brand scale is only for the areas that keep the brand color in both
+ * themes (sidebar, auth panel, banners, overlays, camera).
+ * Contrast (WCAG AA) of every pair is checked by `lib/theme/contrast.spec.ts` for both
+ * themes: text >= 4.5:1, field borders / focus ring / primary button >= 3:1.
+ */
+@theme {
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+
+  /* fixed brand scale (same in both themes) */
+  --color-brand-950: #0a0b51;
+  --color-brand-900: #121669;
+  --color-brand-800: #1c2680;
+  --color-brand-700: #2a3a9c;
+  --color-brand-500: #4b64d9;
+  --color-brand-100: #dfe7fe;
+
+  /* semantic tokens — light values (dark values: [data-theme="dark"] below) */
+  --color-mist: #f0f3fc; /* page background */
+  --color-surface: #ffffff; /* cards, dialogs, menus, top bar */
+  --color-line: #ced4e5; /* dividers and card borders (decorative) */
+  --color-field: #757f9f; /* borders of inputs and selects (>= 3:1) */
+  --color-ink: #11172b; /* body text */
+  --color-muted: #4a5472; /* secondary text */
+  --color-heading: #121669; /* titles and strong text */
+  --color-accent: #2a3a9c; /* links, icons */
+  --color-accent-soft: #dfe7fe; /* hover, selected rows, chips */
+  --color-primary: #121669; /* primary buttons, selected chips */
+  --color-primary-hover: #1c2680;
+  --color-primary-active: #0a0b51;
+  --color-on-primary: #ffffff;
+  --color-focus: #4b64d9; /* focus ring (>= 3:1 against the background) */
+  --color-info: #4b64d9; /* chart bars, unread dot */
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-danger-solid: #b42318; /* destructive buttons and badges (white text) */
+  --color-success: #067647;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #93370d;
+  --color-warning-soft: #fffaeb;
+  --color-success-solid: #067647; /* scanner answers (white text), F21 */
+  --color-warning-solid: #b54708;
+  --color-info-solid: #3f55c8;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-mist: #0c0f18;
+  --color-surface: #141824;
+  --color-line: #2b3248;
+  --color-field: #727fa5;
+  --color-ink: #e4e8f2;
+  --color-muted: #adb4c8;
+  --color-heading: #f2f5fc;
+  --color-accent: #a1b7fe;
+  --color-accent-soft: #222c4c;
+  --color-primary: #4c64ca;
+  --color-primary-hover: #4258bd;
+  --color-primary-active: #3a4eaa;
+  --color-on-primary: #ffffff;
+  --color-focus: #93adff;
+  --color-info: #7591f4;
+
+  --color-danger: #ff9a8f;
+  --color-danger-soft: #3a1a1d;
+  --color-danger-solid: #c4321f;
+  --color-success: #6fd6a2;
+  --color-success-soft: #0f2e22;
+  --color-warning: #f6bd6e;
+  --color-warning-soft: #33250f;
+  --color-success-solid: #087443;
+  --color-warning-solid: #b54708;
+  --color-info-solid: #4258bd;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-mist);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * WCAG 2.3.3 / 2.2.2: almost no movement for people who ask for less. Unlayered on purpose: it
+ * beats every Tailwind layer without !important. Spinners keep turning, slowly (they mean
+ * "loading").
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+  .animate-spin {
+    animation-duration: 1.5s;
+    animation-iteration-count: infinite;
+  }
+}
+
+/* Areas that keep the brand color in both themes: white focus ring (readable on brand-900). */
+@utility on-brand {
+  --color-focus: #ffffff;
+}
+
+/*
+ * Always light, whatever the theme: the QR (scanners read dark modules on a white quiet zone)
+ * and any block that mimics paper. Re-declares the light tokens for its subtree.
+ */
+@utility theme-light {
+  color-scheme: light;
+  --color-surface: #ffffff;
+  --color-line: #ced4e5;
+  --color-field: #757f9f;
+  --color-ink: #11172b;
+  --color-muted: #4a5472;
+  --color-heading: #121669;
+  --color-accent: #2a3a9c;
+  --color-accent-soft: #dfe7fe;
+  --color-focus: #4b64d9;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-success: #067647;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #93370d;
+  --color-warning-soft: #fffaeb;
+  color: var(--color-ink);
+}
+
+/* Vertical stripes in the brand color: the one bold element of the auth screens. */
+@utility bg-stripes {
+  background-color: var(--color-brand-900);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--color-brand-900) 0 2.25rem,
+    #ffffff 2.25rem 3.25rem
+  );
+}
+
+/*
+ * Printing a receipt (F8): only the `.print-receipt` block is printed, from its page or from a
+ * dialog (provisional receipt offline). Everything else stays invisible on paper.
+ * F12: the theme script switches to the light theme before printing (`beforeprint`).
+ */
+@media print {
+  .print-receipt {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: 80mm;
+    margin: 0;
+    box-shadow: none;
+    border: 0;
+  }
+  body:has(.print-receipt) {
+    background: #ffffff;
+  }
+  body:has(.print-receipt) * {
+    visibility: hidden;
+  }
+  body:has(.print-receipt) .print-receipt,
+  body:has(.print-receipt) .print-receipt * {
+    visibility: visible;
+  }
+}

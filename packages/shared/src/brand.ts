@@ -1,0 +1,46 @@
+import { z } from 'zod';
+
+/**
+ * WHITE-LABEL: identity of the academy that uses this installation. This is the ONLY place to
+ * change the name, initials, color and logo (see docs/BRANDING.md). After editing, rebuild
+ * (`pnpm build`) or restart `pnpm dev`.
+ *
+ * - `primaryColor`: any hex color of the academy. Every UI color (light and dark theme, PWA
+ *   icon, emails) is derived from it by `brandPalette()`, which keeps WCAG AA contrast, so a very
+ *   light or very dark color still gives readable screens.
+ * - `logo`: null = text wordmark. To use the academy's logo put the file in
+ *   `apps/web/public/brand/` and set `{ src: '/brand/logo.svg', alt: '<name>' }`.
+ */
+export const BRAND_CONFIG = {
+  name: 'Academia Demo',
+  shortName: 'Academia Demo',
+  subtitle: 'Escuela deportiva',
+  initials: 'AD',
+  primaryColor: '#3b4fd8',
+  logo: null as { src: string; alt: string } | null,
+  defaultProvince: 'Lima',
+};
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'hex color like #1a2b3c');
+
+export const brandSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  shortName: z.string().trim().min(2).max(40),
+  subtitle: z.string().trim().max(60),
+  initials: z.string().trim().min(1).max(3),
+  primaryColor: hex,
+  logo: z
+    .object({ src: z.string().startsWith('/brand/'), alt: z.string().trim().min(2) })
+    .nullable(),
+  defaultProvince: z.string().trim().min(2).max(80),
+});
+
+export type Brand = z.infer<typeof brandSchema>;
+
+/** Validated brand: a wrong value fails the build with a clear message, not a broken screen. */
+export const BRAND: Brand = brandSchema.parse(BRAND_CONFIG);
+
+/** Product name shown in titles, the installed app and the API docs. */
+export const APP_NAME = `${BRAND.shortName} · Asistencia`;
+/** Short name of the installed app (home screen label). */
+export const APP_SHORT_NAME = `Asistencia ${BRAND.initials}`;

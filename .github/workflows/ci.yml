@@ -1,0 +1,181 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      API_INTERNAL_URL: http://localhost:4000
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci_test
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci_test
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci_test
+      # B3: api e2e boots the real AppModule (Postgres + Redis readiness)
+      APP_URL: http://localhost:3000
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version comes from "packageManager" in package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm biome ci .
+      - run: pnpm typecheck
+      - run: pnpm test
+      # B2: real migrations with the native engine, then drift check (schema.prisma == migrations).
+      # Prisma can exit 0 on engine errors, so the expected success text is required too.
+      - run: |
+          pnpm --filter @alq/database db:deploy | tee "$RUNNER_TEMP/deploy.log"
+          grep -qE 'successfully applied|No pending migrations' "$RUNNER_TEMP/deploy.log"
+      - run: |
+          pnpm --filter @alq/database db:drift | tee "$RUNNER_TEMP/drift.sql"
+          grep -q 'This is an empty migration' "$RUNNER_TEMP/drift.sql"
+      # B2: DB integration tests (rebuild ci_test from the migration files, seed, RLS, constraints, search)
+      - run: pnpm --filter @alq/database test:int
+      # B3: real HTTP pipeline (problem+json, validation pipe, helmet, readiness with Postgres + Redis)
+      - run: pnpm --filter @alq/api test:e2e
+      - run: pnpm build
+
+  # F13 (decision 22): end-to-end tests of the real system in a job of their own, in parallel
+  # with `ci` (same push, about the same wall time). Production build of the web (`next start`)
+  # in front of the built API, PostgreSQL and Redis with the demo seed; Playwright Chromium
+  # (desktop + emulated phone). Throwaway database and keys: nothing here is a secret.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: alq_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d alq_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      API_INTERNAL_URL: http://localhost:4000
+      APP_URL: http://localhost:3000
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/alq_e2e
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/alq_e2e
+      REDIS_URL: redis://localhost:6379
+      SEED_ADMIN_EMAIL: admin@example.com
+      SEED_ADMIN_PASSWORD: e2e-ci-admin-pass-123
+      SEED_DEMO: "true"
+      SEED_DEMO_PASSWORD: e2e-ci-demo-pass-123
+      E2E_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: |
+          pnpm --filter @alq/database db:deploy | tee "$RUNNER_TEMP/deploy.log"
+          grep -qE 'successfully applied|No pending migrations' "$RUNNER_TEMP/deploy.log"
+      - run: pnpm --filter @alq/database db:seed
+      - run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm --filter @alq/e2e exec playwright install --with-deps chromium
+      - name: Start the API and the web (background)
+        run: |
+          QR_KEY="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))")"
+          (cd apps/api && NODE_ENV=test PORT=4000 LOG_LEVEL=warn STORAGE_DRIVER=local MAIL_PROVIDER=log \
+            JWT_ACCESS_SECRET="$(openssl rand -base64 48)" QR_SIGNING_PRIVATE_KEY="$QR_KEY" \
+            nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &)
+          # B14: the same standalone server the Docker image runs (output: 'standalone')
+          (cd apps/web && cp -r public .next/standalone/apps/web/ && cp -r .next/static .next/standalone/apps/web/.next/ \
+            && PORT=3000 HOSTNAME=127.0.0.1 nohup node .next/standalone/apps/web/server.js > "$RUNNER_TEMP/web.log" 2>&1 &)
+      - run: pnpm --filter @alq/e2e e2e
+      - if: failure()
+        run: |
+          cp "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log" apps/e2e/ 2>/dev/null || true
+          rm -rf apps/e2e/.e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+            apps/e2e/api.log
+            apps/e2e/web.log
+          retention-days: 7
+
+  # B14: the production images Railway builds (api, web, ops). If a Dockerfile breaks,
+  # CI fails before Railway does (Railway waits for CI). Nothing is pushed anywhere.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the images
+        run: |
+          docker build -f apps/api/Dockerfile -t alq-api .
+          docker build -f apps/web/Dockerfile \
+            --build-arg API_INTERNAL_URL=http://api.railway.internal:4000 \
+            --build-arg PHOTO_STORAGE_ORIGIN=https://student-photos.storage.example.com -t alq-web .
+          docker build -f docker/ops/Dockerfile -t alq-ops .
+      - name: Check the images (non-root, tools present, no env files)
+        run: |
+          for i in alq-api alq-web alq-ops; do
+            test "$(docker run --rm --entrypoint id "$i" -u)" != "0" || { echo "$i runs as root"; exit 1; }
+          done
+          docker run --rm --entrypoint sh alq-api -c 'cd /opt/db && node node_modules/prisma/build/index.js version >/dev/null && test -f scripts/deploy-db.mjs && test -z "$(find /app /opt/db -path "*/node_modules" -prune -o \( -name .env -o -name ".env.*" \) -print)"'
+          docker run --rm --entrypoint sh alq-ops -c 'pg_dump --version | grep -q " 18\." && rclone version >/dev/null && curl --version >/dev/null'
+          docker run --rm --entrypoint sh alq-web -c 'test -f apps/web/server.js && test -d apps/web/.next/static'

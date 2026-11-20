@@ -1,0 +1,138 @@
+# Despliegue en Railway (B14)
+
+> Fuente de verdad de la configuración de producción. Railway ya no permite `railway.json` en
+> servicios nuevos (Config as Code está obsoleto y deja de leerse el 01-dic-2026), así que cada ajuste se hace en
+> el panel o con el conector de Railway **y se anota aquí**. Valores secretos: nunca en este
+> archivo, ni en el repo, ni en el chat.
+
+## 1. Proyecto
+
+| Ajuste | Valor |
+|---|---|
+| Workspace / proyecto | `GafdaTec's Projects` / `academia-qr` |
+| Entorno | `production` (sin entornos por PR) |
+| Región | US East (Virginia) en todos los servicios; buckets en `iad` |
+| Repo | `gafdatec/academia-qr`, rama `main`, **Wait for CI** activado (se despliega solo si el CI de GitHub pasa) |
+| Root directory | `/` en todos los servicios (monorepo; cada Dockerfile se construye desde la raíz) |
+
+## 2. Servicios
+
+| Servicio | Dockerfile | Arranque | Pre-deploy | Healthcheck | Horario (UTC) | Watch paths |
+|---|---|---|---|---|---|---|
+| `api` | `apps/api/Dockerfile` | (CMD de la imagen) | `node /opt/db/scripts/deploy-db.mjs` | `/api/v1/health/ready` | — | `apps/api/**`, `packages/**`, `pnpm-lock.yaml` |
+| `web` | `apps/web/Dockerfile` | (CMD) | — | `/healthz` | — | `apps/web/**`, `packages/shared/**`, `packages/config/**`, `pnpm-lock.yaml` |
+| `landing` | `apps/landing/Dockerfile` | (CMD, Caddy) | — | `/` | — | `apps/landing/**` |
+| `cron-billing` | `docker/ops/Dockerfile` | `ops.sh billing` | — | — | `5 5 * * *` (00:05 Lima) | `docker/ops/**` |
+| `cron-maintenance` | `docker/ops/Dockerfile` | `ops.sh maintenance` | — | — | `30 8 * * *` (03:30 Lima) | `docker/ops/**` |
+| `cron-reminders` | `docker/ops/Dockerfile` | `ops.sh reminders` | — | — | `0 13 * * *` (08:00 Lima) | `docker/ops/**` |
+| `db-backup` | `docker/ops/Dockerfile` | `ops.sh backup` | — | — | `0 7 * * *` (02:00 Lima) | `docker/ops/**` |
+| `Postgres` | plantilla `postgres` (18, volumen) | — | — | — | — | — |
+| `Redis` | plantilla `redis` (8.2, volumen) | — | — | — | — | — |
+| `student-photos` | bucket privado (`iad`) | — | — | — | — | — |
+| `db-backups` | bucket privado (`iad`) | — | — | — | — | — |
+
+- Réplicas: 1 por servicio. Reinicio: `ON_FAILURE` (los cron: `NEVER`; Railway reintenta en el siguiente horario).
+- El cron mínimo de Railway es cada 5 minutos y la hora puede variar unos minutos: **no hay cron de correos**; la API despacha el outbox tras cada commit y cada 30 s dentro del proceso (`MAIL_AUTO_DISPATCH`). `ops.sh email` existe para uso manual.
+- `cron-maintenance` también **borra del bucket `student-photos` las fotos de alumnos eliminados** que quedaron (fallo del bucket al eliminar, o datos anteriores a B16); la salida JSON trae `deletedStudentPhotosRemoved`.
+- Solo `web` y `landing` tienen dominio. La API se alcanza por `http://api.railway.internal:4000` (red privada, WireGuard).
+
+## 3. Variables
+
+**Compartidas del entorno** (Railway las genera con `${{ secret(...) }}`; nadie las ve en texto plano):
+
+| Variable | Valor |
+|---|---|
+| `JWT_ACCESS_SECRET` | `${{ secret(64, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") }}` |
+| `CRON_SECRET` | `${{ secret(64, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") }}` |
+| `APP_DB_PASSWORD` | `${{ secret(40, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") }}` |
+
+**`api`**
+
+| Variable | Valor |
+|---|---|
+| `NODE_ENV` | `production` |
+| `PORT` | `4000` |
+| `APP_URL` | `https://sistema.academia.example.com` |
+| `CLIENT_IP_HEADER` | `x-real-ip` (IP del cliente que el borde de Railway sobrescribe en cada petición) |
+| `DATABASE_URL` | `postgresql://alq_app:${{shared.APP_DB_PASSWORD}}@${{Postgres.PGHOST}}:5432/${{Postgres.PGDATABASE}}` |
+| `DATABASE_POOL_MAX` | `5` |
+| `DIRECT_URL` | `${{Postgres.DATABASE_URL}}` (dueño de la BD; solo lo usa el pre-deploy) |
+| `APP_DB_PASSWORD` | `${{shared.APP_DB_PASSWORD}}` |
+| `REDIS_URL` | `${{Redis.REDIS_URL}}` (red privada, `redis://…railway.internal`) |
+| `JWT_ACCESS_SECRET`, `CRON_SECRET` | `${{shared.…}}` |
+| `QR_SIGNING_PRIVATE_KEY` | **la genera el usuario** (abajo) y la pega en el panel |
+| `STORAGE_DRIVER` | `s3` |
+| `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` | `${{student-photos.ENDPOINT}}` / `${{student-photos.BUCKET}}` / `${{student-photos.REGION}}` |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | `${{student-photos.ACCESS_KEY_ID}}` / `${{student-photos.SECRET_ACCESS_KEY}}` |
+| `S3_URL_STYLE` | `virtual` |
+| `MAIL_PROVIDER` | `mailtrap` |
+| `MAILTRAP_API_TOKEN` | **lo pega el usuario** (token de envío del dominio en Mailtrap) |
+| `MAIL_FROM` | `Academia Demo <support@academia.example.com>` |
+| `SEED_ADMIN_EMAIL` | `admin@academia.example.com` |
+| `SEED_ADMIN_PASSWORD` | **temporal**, la pega el usuario; se **borra** después del primer ingreso |
+
+Clave QR (en WSL; cambiarla invalida todos los QR):
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+**`web`** (son *build args*: los rewrites y la CSP se fijan al construir)
+
+| Variable | Valor |
+|---|---|
+| `API_INTERNAL_URL` | `http://api.railway.internal:4000` |
+| `PHOTO_STORAGE_ORIGIN` | `https://<BUCKET>.<host de ENDPOINT>` del bucket `student-photos` (origen de las URLs firmadas) |
+
+**`landing`**: `NEXT_PUBLIC_SITE_URL=https://academia.example.com`. Sin `NEXT_PUBLIC_SITE_INDEXING` la web pública **no se indexa** (robots `Disallow: /`, `noindex`). Para publicarla: `NEXT_PUBLIC_SITE_INDEXING=on` y redesplegar.
+
+**`cron-*`**: `API_INTERNAL_URL=http://api.railway.internal:4000`, `CRON_SECRET=${{shared.CRON_SECRET}}`.
+
+**`db-backup`**: `DIRECT_URL=${{Postgres.DATABASE_URL}}`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` = referencias `${{db-backups.…}}`; `BACKUP_RETENTION_DAYS=30`.
+
+## 4. Base de datos
+
+- El pre-deploy de `api` (`deploy-db.mjs`) corre en cada despliegue: `prisma migrate deploy` (con `DIRECT_URL`), luego `prisma/deploy/roles.sql` (rol `alq_app`: `LOGIN BYPASSRLS`, sin superusuario, sin DDL ni `TRUNCATE`, sin acceso a `_prisma_migrations`) y, si existen `SEED_ADMIN_*`, el admin del sistema (`mustChangePassword`; nunca datos demo; nunca pisa uno existente). Si algo falla, el despliegue se detiene y sigue la versión anterior.
+- La API trabaja con `alq_app`. El usuario `postgres` solo lo usan el pre-deploy y el backup.
+
+## 5. Dominios y DNS (Namecheap → Advanced DNS)
+
+| Host | Tipo | Valor | Servicio |
+|---|---|---|---|
+| `@` | **ALIAS** | destino que da Railway (`xxxx.up.railway.app`) | `landing` |
+| `www` | CNAME | destino que da Railway | `landing` (Caddy redirige a la raíz con 308) |
+| `sistema` | CNAME | destino que da Railway | `web` |
+| `_railway-verify…` | TXT | los que muestra Railway (uno por dominio) | — |
+
+Notas: en la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar el CNAME de `@` en amarillo aunque funcione. No borrar y volver a crear un dominio muchas veces (Let's Encrypt limita 5 certificados por semana).
+
+**Mailtrap (correo de envío, sin buzón):** agregar `academia.example.com` como dominio de envío y copiar en Namecheap los registros que muestra (verificación, DKIM, SPF y DMARC). Como el dominio **no recibe correo** (sin MX), el SPF solo autoriza a Mailtrap y el DMARC empieza con `p=none` sin dirección de reportes. El pie de los correos ya pide no responder.
+
+## 6. Primer despliegue (orden)
+
+1. Crear Postgres, Redis y los buckets; luego `api` (variables + pre-deploy), `web`, `landing` y los cron.
+2. Primer despliegue de `api`: el log del pre-deploy debe mostrar `deploy-db: OK` y `system admin created`.
+3. Dominios + DNS; esperar el certificado.
+4. Ingresar en `https://sistema.academia.example.com` como `admin@academia.example.com`, cambiar la contraseña, y **borrar `SEED_ADMIN_PASSWORD`** de `api`.
+5. Pruebas en producción (B14-E): escaneo con el celular, modo offline, pago, foto, correo real, ejecución manual de cada cron y del backup, restauración de prueba.
+
+## 7. Backups y restauración
+
+- `db-backup` sube cada día `AAAA/MM/DD/alq-<fecha>.dump` (`pg_dump -Fc`, verificado con `pg_restore --list`) al bucket `db-backups` y borra los de más de 30 días. El bucket es aparte: la API no tiene sus credenciales.
+- Restaurar (prueba o desastre): crear un Postgres nuevo en el proyecto, descargar el dump con `rclone` (mismas variables `RCLONE_CONFIG_*` que `ops.sh`) desde un servicio temporal basado en `docker/ops/Dockerfile` y ejecutar `pg_restore --no-owner --dbname="$URL_DEL_POSTGRES_NUEVO" alq-….dump`; luego volver a correr `deploy-db.mjs` contra esa base para recrear el rol `alq_app` (también fija su `search_path` con el esquema `extensions`, que el dump no copia). Nunca restaurar encima de la base en uso.
+
+## 8. Rotación de secretos
+
+- `JWT_ACCESS_SECRET`: invalida los tokens de acceso vigentes (duran 15 min); la web los renueva con el token de refresco o pide ingresar de nuevo.
+- `CRON_SECRET`, `APP_DB_PASSWORD`: regenerar la variable compartida y redesplegar `api` (el pre-deploy actualiza la contraseña de `alq_app`) y los cron.
+- Bucket: "reset credentials" en Railway; las referencias `${{bucket.…}}` toman los valores nuevos al redesplegar.
+- `QR_SIGNING_PRIVATE_KEY`: solo si se filtró; invalida todos los QR (las familias deben volver a abrir el portal).
+
+## 9. Costos (aproximados)
+
+Railway cobra USD 10 por GB de RAM al mes y USD 20 por vCPU al mes, por minuto de uso. En reposo (API ~0,2 GB, web ~0,15 GB, Postgres ~0,1 GB, Redis y landing ~0,02 GB) son unos USD 6–10 al mes en Hobby. Los cron cobran solo los segundos que corren. Buckets: USD 0,015 por GB-mes. Trial: 0,5 GB de RAM por servicio y volúmenes de 0,5 GB; al terminar el trial los servicios se detienen y los buckets quedan inaccesibles hasta pasar a Hobby.
+
+## 10. Notas de seguridad (auditoría B14-B)
+
+- **La API nunca debe tener dominio público.** La IP del cliente sale de `X-Real-IP`, que el borde de Railway sobrescribe en cada petición, y `CLIENT_IP_HEADER=x-real-ip` confía en ella. Si algún día se agrega un dominio público a `api`, cualquiera podría enviar su propio `X-Real-IP` y falsear los límites de peticiones y las IPs de la auditoría: antes habría que quitar `CLIENT_IP_HEADER` (y volver a `TRUST_PROXY`) o poner otro borde delante. Lo mismo si se cambia de proveedor: la variable solo es válida detrás del borde de Railway.
+- **`db-backup` tiene la conexión del dueño de la base (`DIRECT_URL`).** `pg_dump` necesita leerlo todo (también `_prisma_migrations` y los objetos del dueño). El servicio no tiene dominio, no recibe tráfico, solo corre unos segundos al día y no tiene credenciales del bucket de fotos. No darle más variables que las de §3, no exponerlo, y rotar `POSTGRES_PASSWORD` si se sospecha de él.
+- **`SEED_ADMIN_PASSWORD` es temporal.** Borrarla de `api` justo después del primer ingreso del admin (§6). Mientras exista, la contraseña inicial sigue en las variables del servicio; el admin igual debe cambiarla al entrar (`mustChangePassword`).

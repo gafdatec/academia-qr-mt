@@ -1,0 +1,12 @@
+{
+  "extends": "@alq/config/tsconfig/library.json",
+  "compilerOptions": { "noEmit": true },
+  "include": [
+    "src",
+    "prisma/**/*.ts",
+    "test",
+    "prisma.config.ts",
+    "vitest.config.ts",
+    "vitest.int.config.ts"
+  ]
+}

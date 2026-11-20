@@ -1,0 +1,85 @@
+import { z } from 'zod';
+
+/** Email templates with a renderer (names = Prisma enum `EmailTemplate`). */
+export const RENDERABLE_TEMPLATES = [
+  'ATTENDANCE_CONFIRMATION',
+  'PASSWORD_RESET',
+  'PAYMENT_RECEIPT',
+  'CLASS_CANCELLED',
+  'PAYMENT_OVERDUE',
+] as const;
+export type RenderableTemplate = (typeof RENDERABLE_TEMPLATES)[number];
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const money = z.string().regex(/^\d+\.\d{2}$/);
+const name = z.string().min(1).max(120);
+
+/** Written by B8 `queueAttendanceNotices` (one email per student and day, B11). */
+export const AttendancePayloadSchema = z.object({
+  guardianFirstName: name,
+  studentFirstName: name,
+  studentLastName: name,
+  siteName: name,
+  groupName: name,
+  sessionDate: isoDate,
+  localTime: z.string().regex(/^\d{2}:\d{2}$/),
+  status: z.enum(['PRESENT', 'LATE']),
+  debt: z.object({
+    hasOverdue: z.boolean(),
+    overdueCharges: z.number().int().min(0),
+    overdueAmount: money,
+  }),
+});
+
+/** Written by B4 `PasswordService.forgot`. */
+export const PasswordResetPayloadSchema = z.object({
+  firstName: name,
+  resetUrl: z.url(),
+  expiresInMinutes: z.number().int().min(1).max(1440),
+});
+
+/** Written by B10 `queuePaymentNotice` (off by default, EMAIL_ENABLED_TEMPLATES). */
+export const PaymentReceiptPayloadSchema = z.object({
+  guardianFirstName: name,
+  receiptNumber: z.string().min(1).max(40),
+  studentFirstName: name,
+  studentLastName: name,
+  siteName: name,
+  amount: money,
+  method: z.string().min(1).max(30),
+  paidOn: isoDate,
+  allocations: z
+    .array(z.object({ description: z.string().max(200), amount: money }))
+    .max(50)
+    .default([]),
+});
+
+/** Written by B10 class cancellations (off by default). */
+export const ClassCancelledPayloadSchema = z.object({
+  guardianFirstName: name,
+  siteName: name,
+  groupName: name,
+  sessionDate: isoDate,
+  reason: z.string().min(1).max(500),
+  makeupUntil: isoDate,
+});
+
+/** Written by B13 debt reminders (sent by hand, one per student and day). */
+export const PaymentOverduePayloadSchema = z.object({
+  guardianFirstName: name,
+  studentFirstName: name,
+  studentLastName: name,
+  siteName: name,
+  sitePhone: z.string().max(20).nullable().default(null),
+  totalOverdue: money,
+  items: z
+    .array(z.object({ description: z.string().max(200), dueDate: isoDate, amount: money }))
+    .min(1)
+    .max(30),
+});
+
+export type PaymentOverduePayload = z.infer<typeof PaymentOverduePayloadSchema>;
+export type AttendancePayload = z.infer<typeof AttendancePayloadSchema>;
+export type PasswordResetPayload = z.infer<typeof PasswordResetPayloadSchema>;
+export type PaymentReceiptPayload = z.infer<typeof PaymentReceiptPayloadSchema>;
+export type ClassCancelledPayload = z.infer<typeof ClassCancelledPayloadSchema>;
