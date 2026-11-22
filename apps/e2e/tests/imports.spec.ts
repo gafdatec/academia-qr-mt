@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
-import { type Browser, expect, type Page, test } from '@playwright/test';
-import { ApiClient } from '../src/api';
-import { credentials, sessionFile } from '../src/env';
+import { expect, test } from '@playwright/test';
+import { sessionFile } from '../src/env';
+import { systemAdminPage } from '../src/system-admin';
 
 /**
  * F17 · bulk load from Excel (B15). The workbook `fixtures/carga-e2e.xlsx` is the official
@@ -13,27 +13,6 @@ import { credentials, sessionFile } from '../src/env';
 const WORKBOOK = fileURLToPath(new URL('../fixtures/carga-e2e.xlsx', import.meta.url));
 
 test.describe.configure({ mode: 'serial' });
-
-/**
- * Session of the system admin. `auth.spec.ts` (runs first) replaces the seed's temporary
- * password with `<password>-e2e-Nueva`; if this file runs alone, the change is made here.
- */
-async function systemAdminPage(browser: Browser): Promise<Page> {
-  const { username, password } = credentials('systemAdmin');
-  const changed = `${password}-e2e-Nueva`;
-  let api = await ApiClient.signIn({ username, password: changed }).catch(() => null);
-  if (!api) {
-    const first = await ApiClient.signIn({ username, password });
-    await first.post('/auth/password/change', { currentPassword: password, newPassword: changed });
-    await first.dispose();
-    api = await ApiClient.signIn({ username, password: changed });
-  }
-  const file = sessionFile('systemAdmin');
-  await api.saveSession(file);
-  await api.dispose();
-  const context = await browser.newContext({ storageState: file });
-  return context.newPage();
-}
 
 test('administrador del sistema: revisa y carga el Excel de la plantilla', async ({ browser }) => {
   const page = await systemAdminPage(browser);

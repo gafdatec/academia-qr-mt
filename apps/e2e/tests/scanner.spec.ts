@@ -13,7 +13,8 @@ test('escáner con la cámara del celular: registra la asistencia y avisa la cuo
   await page.getByRole('button', { name: 'Empezar a escanear' }).click();
 
   // The fake camera plays the student's real signed QR (global setup); jsQR reads it.
-  const answer = page.getByRole('heading', { level: 2, name: /^(Presente|Tarde) · / });
+  // Result card title = status label (`ATTENDANCE_STATUS_LABELS`): "Presente" or "Tardanza".
+  const answer = page.getByRole('heading', { level: 2, name: /^(Presente|Tardanza) · / });
   const already = page.getByRole('heading', { level: 2, name: 'Ya estaba registrado' });
   await expect(answer.or(already)).toBeVisible({ timeout: 25_000 });
   await expect(page.getByText(scanStudent.fullName, { exact: true }).first()).toBeVisible();

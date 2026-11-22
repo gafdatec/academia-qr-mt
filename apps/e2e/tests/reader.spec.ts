@@ -1,8 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { sessionFile } from '../src/env';
 import { fixture } from '../src/fixtures';
 
 test.use({ storageState: sessionFile('siteAdmin') });
+
+/**
+ * The reader is a burst of keys at most 50 ms apart. While the screen is still saving the offline
+ * copy of the students (device + roster requests, IndexedDB), the page can stall longer than that
+ * and the burst arrives cut (verify-f22, 22-nov-2026: "No es un QR de la academia"). A real reader
+ * on a loaded screen does not have that race, so the test waits for the copy first.
+ */
+async function rosterReady(page: Page): Promise<void> {
+  await expect(page.getByText(/^Copia para usar sin conexión: \d+ alumnos?/)).toBeVisible();
+}
 
 /**
  * F21 · a USB / Bluetooth QR reader in keyboard mode: it types the code very fast and presses
@@ -18,6 +28,7 @@ test('lector USB: registra con el QR tecleado por el lector y no repite la lectu
   });
   await page.goto('/admin/escaner');
   await expect(page.getByText('Lector USB listo')).toBeVisible();
+  await rosterReady(page);
 
   await page.keyboard.type(scanQr, { delay: 5 });
   await page.keyboard.press('Enter');
@@ -48,6 +59,7 @@ test('lector USB: lo tecleado despacio por una persona no es una lectura', async
   });
   await page.goto('/admin/escaner');
   await expect(page.getByText('Lector USB listo')).toBeVisible();
+  await rosterReady(page);
   await page.keyboard.type(scanQr.slice(0, 30), { delay: 80 });
   await page.keyboard.press('Enter');
   await expect(page.getByText('Apunta la cámara al QR del alumno o usa el lector.')).toBeVisible();

@@ -66,6 +66,16 @@ describe('B17 · license activation and legal acceptance (e2e)', () => {
     expect(got.status).toBe(200);
     expect(got.body.profile).toMatchObject({ legalName: PROFILE.legalName, receipt: 'factura' });
     expect(got.body.profile).not.toHaveProperty('representativeDocumentCheck');
+    // audit F22-A (A1): the read-only role gets the document numbers masked; the owner does not
+    expect(got.body.profile).toMatchObject({
+      documentNumber: '********086',
+      representativeDocumentNumber: `*****${PROFILE.representativeDocumentNumber.slice(-3)}`,
+    });
+    const own = await c.api.call('system', 'get', '/academy-profile');
+    expect(own.body.profile).toMatchObject({
+      documentNumber: PROFILE.documentNumber,
+      representativeDocumentNumber: PROFILE.representativeDocumentNumber,
+    });
     expect((await c.api.call('general', 'put', '/academy-profile').send(PROFILE)).status).toBe(403);
     expect((await c.api.call('site', 'get', '/academy-profile')).status).toBe(403);
     const audit = await c.fx.db.auditLog.findFirst({
@@ -93,7 +103,10 @@ describe('B17 · license activation and legal acceptance (e2e)', () => {
     );
     expect((await c.api.call('none', 'get', '/legal/dpa')).status).toBe(404);
     expect((await c.api.call('none', 'get', '/legal/cookies')).status).toBe(404);
-    expect((await c.api.call('site', 'get', '/legal/preview')).status).toBe(403);
+    for (const who of ['general', 'site']) {
+      // audit F22-A: the DPA in the preview carries the owner's full document
+      expect((await c.api.call(who, 'get', '/legal/preview')).status).toBe(403);
+    }
   });
 
   it('activation is refused: bad token, other instance, other customer, documents missing or stale', async () => {

@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { sessionFile } from '../src/env';
+import { systemAdminPage } from '../src/system-admin';
+
+/**
+ * F22 · "Mi plan" (B17). The e2e database is created for the run, so the installation is in
+ * its 7-day trial without a license and without billing data. Nothing is written here (the
+ * database is shared by every spec): the test opens the screens and the activation dialog only.
+ */
+test('administrador del sistema: ve la prueba gratis, los planes y la activación', async ({
+  browser,
+}) => {
+  const page = await systemAdminPage(browser);
+  await page.goto('/admin');
+  const banner = page.getByTestId('subscription-banner');
+  await expect(banner).toContainText('Prueba gratis');
+  await banner.getByRole('link', { name: 'Activar licencia' }).click();
+  await expect(page).toHaveURL(/\/admin\/mi-plan$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Mi plan' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Prueba gratis' })).toBeVisible();
+  // Prices with IGV; in the trial every plan can be hired by WhatsApp or email.
+  const basic = page.getByRole('listitem', { name: 'Plan Básico' });
+  await expect(basic).toContainText('S/ 93.22');
+  await expect(basic).toContainText('S/ 79.00 + IGV (18 %)');
+  await expect(basic.getByRole('link', { name: 'Contratar Básico por WhatsApp' })).toBeVisible();
+  await page.getByRole('button', { name: 'Activar licencia' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Activar licencia' });
+  await expect(dialog.getByRole('button', { name: 'Completar datos' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Completar datos' }).click();
+  await expect(page.getByRole('dialog', { name: 'Datos de facturación y contrato' })).toBeVisible();
+  await page.context().close();
+});
+
+test.describe('administrador de local', () => {
+  test.use({ storageState: sessionFile('siteAdmin') });
+
+  test('ve el estado del plan sin activar ni ver datos de facturación', async ({ page }) => {
+    await page.goto('/admin');
+    await expect(page.getByTestId('subscription-banner')).toHaveCount(0);
+    await page.goto('/admin/mi-plan');
+    await expect(page.getByRole('heading', { level: 1, name: 'Mi plan' })).toBeVisible();
+    await expect(page.getByText(/lo gestiona el administrador del sistema/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Activar licencia' })).toHaveCount(0);
+  });
+});
