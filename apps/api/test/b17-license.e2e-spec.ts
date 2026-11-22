@@ -101,7 +101,12 @@ describe('B17 · license activation and legal acceptance (e2e)', () => {
     const bad = await activate('ALQL1.abc.def', acc);
     expect([bad.status, bad.body.code]).toEqual([400, 'LICENSE_INVALID']);
     const valid = issueLicense({ paidUntil: far(), customer: CUSTOMER });
-    const tampered = await activate(`${valid.slice(0, -4)}AAAA`, acc);
+    // one character of R changed (the last characters can decode to the same bytes)
+    const i = valid.lastIndexOf('.') + 10;
+    const tampered = await activate(
+      `${valid.slice(0, i)}${valid[i] === 'A' ? 'B' : 'A'}${valid.slice(i + 1)}`,
+      acc,
+    );
     expect(tampered.body.code).toBe('LICENSE_INVALID');
     const other = await activate(
       issueLicense({ paidUntil: far(), customer: CUSTOMER, instance: 'otra-academia' }),

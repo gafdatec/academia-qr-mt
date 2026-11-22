@@ -166,7 +166,8 @@ PROFILE_DOC="$(sql "SELECT document_type || ':' || document_number FROM academy_
 CUSTOMER="${PROFILE_DOC:-RUC:20612538086}"
 PAID="$(node -e 'const d=new Date();d.setUTCDate(d.getUTCDate()+800);process.stdout.write(d.toISOString().slice(0,10))')"
 TOKEN="$(node scripts/license/issue-license.mjs --key "$KEYDIR/gafdatec.pem" --instance "$INST" --academy "Smoke B17" --plan MULTISITE --paid-until "$PAID" --customer "$CUSTOMER" 2>"$TMP/iss.err")"
-BAD="${TOKEN%????}AAAA"
+# one character of R changed (the last characters of the signature can decode to the same bytes)
+BAD="$(node -e 'const t=process.argv[1];const i=t.lastIndexOf(".")+10;process.stdout.write(t.slice(0,i)+(t[i]==="A"?"B":"A")+t.slice(i+1))' "$TOKEN")"
 pass_if "issue-license prints one ALQL1 token" '[[ $TOKEN =~ ^ALQL1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$ ]]' "$(cat "$TMP/iss.err")"
 SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
 QRK="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"

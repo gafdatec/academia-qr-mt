@@ -27,6 +27,12 @@ const payload: LicensePayload = {
   customerDocument: { type: 'RUC', number: '20612538086' },
 };
 
+/** Changes one character of R (first half of the signature): never a no-op, unlike the last chars. */
+function tamperSignature(token: string): string {
+  const i = token.lastIndexOf('.') + 10;
+  return `${token.slice(0, i)}${token[i] === 'A' ? 'B' : 'A'}${token.slice(i + 1)}`;
+}
+
 function issue(p: object): string {
   const message = licenseSigningMessage(p as LicensePayload);
   const sig = sign(null, Buffer.from(message), keys.privateKey).toString('base64url');
@@ -51,7 +57,7 @@ describe('signed license ALQL1', () => {
     const tampered = parseLicense(forged);
     expect(tampered).not.toBeNull();
     expect(tampered && (await verifyLicenseSignature(tampered, publicKey))).toBe(false);
-    const badSig = parseLicense(`${token.slice(0, -2)}AA`);
+    const badSig = parseLicense(tamperSignature(token));
     expect(badSig && (await verifyLicenseSignature(badSig, publicKey))).toBe(false);
     expect(parsed && (await verifyLicenseSignature(parsed, 'not-a-key'))).toBe(false);
   });
