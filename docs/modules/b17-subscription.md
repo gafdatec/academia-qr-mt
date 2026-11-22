@@ -1,6 +1,6 @@
 # B17 — Plans and subscription (`apps/api`, `packages/shared`, `packages/database`, `scripts/license`)
 
-**Status: IMPLEMENTED in B17 (2026-11-22), pending human verification (`scripts/verify-b17.sh`).** Decisions 33–38 in `docs/ARQUITECTURA.md`. Web = F22. Multi-academy stays out of scope (one installation per academy).
+**Status: IMPLEMENTED in B17 (2026-11-22), pending human verification (`scripts/verify-b17.sh`).** Decisions 33–38 in `docs/ARQUITECTURA.md`. Web = F22. Multi-academy stays out of scope (one installation per academy). Screens: F22 (`docs/modules/f22-subscription-screens.md`).
 
 ## Implementation summary (B17)
 - Code: `apps/api/src/modules/subscription/` — `SubscriptionCoreModule` (global: `SubscriptionService` state + Redis `sub:state` 60 s with Postgres fallback, `PlanLimitService`, `LegalDocumentsService`, `SubscriptionNotices`) and `SubscriptionModule` (controllers, `LicenseActivationService` incl. `LICENSE_TOKEN` at boot, `AcademyProfileService`, `LegalService`, `LegalAcceptancesWriter`). `SubscriptionGuard` is registered in `AuthCoreModule` right after `AuthGuard`; open routes declare `@AllowWhenSuspended()` (plus `@Public` / `@SelfService`).
@@ -63,7 +63,7 @@ Each installation knows which plan the academy pays for, until when, and how man
 ## Endpoints
 - `GET /subscription/status` — any staff: `{ state, plan, paidUntil, daysLeft, studentLimit, studentsUsed, nearLimit, atLimit }`.
 - `GET /subscription` — SYSTEM_ADMIN (GENERAL_ADMIN read): status + license history (no token), catalog, sales contact.
-- `GET /academy-profile`, `PUT /academy-profile` — SYSTEM_ADMIN (GENERAL_ADMIN read). `GET /legal/:doc` (public, rendered, current version). `GET /legal/acceptances` and `/:id/document` — SYSTEM_ADMIN.
+- `GET /academy-profile`, `PUT /academy-profile` — SYSTEM_ADMIN (GENERAL_ADMIN read, document numbers masked since audit F22-A). `GET /legal/preview` — SYSTEM_ADMIN only (`legal.read`, since audit F22-A). `GET /legal/:doc` (public, rendered, current version). `GET /legal/acceptances` and `/:id/document` — SYSTEM_ADMIN.
 - `POST /subscription/license` `{ token, acceptances }` — SYSTEM_ADMIN, rate limit `rl:license` 10/15 min, audited (CREATE `subscription_license`, token never stored in the audit).
 
 ## Notices (in-app, `notifications.dedupe_key`)
