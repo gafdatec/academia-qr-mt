@@ -1,0 +1,64 @@
+# B17 — Plans and subscription (`apps/api`, `packages/shared`, `packages/database`, `scripts/license`)
+
+**Status: PLANNED (2026-11-22).** Decisions 33–36 in `docs/ARQUITECTURA.md`. Web = F22. Multi-academy stays out of scope (one installation per academy).
+
+## Goal
+Each installation knows which plan the academy pays for, until when, and how many students it may have. Late payment suspends the staff (not the families); the student limit blocks new students.
+
+## License (signed by GafdaTec)
+- Format `ALQL1.<payloadB64url>.<ed25519SigB64url>` (same helpers style as `packages/shared/qr`). Payload (Zod, `@alq/shared/license`):
+  `{ v: 1, licenseId: uuid, instanceId: string, academyName, plan: 'BASIC'|'STANDARD'|'MULTISITE', studentLimit: int|null, period: 'MONTHLY'|'ANNUAL', startsAt: date, paidUntil: date, graceDays: int (7), issuedAt: datetime }`.
+- Private key: only on GafdaTec's PC (file outside the repo). `scripts/license/issue-license.mjs --instance <id> --plan … --paid-until … --key <path>` prints the token. `scripts/license/keygen.mjs` creates the key pair once.
+- Env (API): `INSTANCE_ID` (required in production), `LICENSE_PUBLIC_KEY` (base64url, required in production), `LICENSE_TOKEN` (optional: activated at boot if newer), `SALES_CONTACT_WHATSAPP` / `SALES_CONTACT_EMAIL` (for "Mejorar plan": opens `https://wa.me/<number>` with a prefilled text or a `mailto:`; production values `51916501927` and `gafdatec@gmail.com`, user 22-nov-2026). Legal entity shown in "Mi plan" and the legal pages (B18): **Gafda E.I.R.L., RUC 20612538086**.
+- Activation rules: signature valid, `instanceId === INSTANCE_ID` (else `LICENSE_INSTANCE_MISMATCH`), `issuedAt` not older than the current license (`LICENSE_OUTDATED`, anti-rollback), same `licenseId` twice = idempotent. A lower limit than current usage is accepted (no new students until below).
+- Catalog in `@alq/shared` `PLAN_CATALOG` (name, default limit, monthly price PEN, annual = 10 months) — display only; the license is the source of truth.
+
+## States (computed, business date in America/Lima)
+| State | Condition |
+|---|---|
+| `TRIAL` | no license and today ≤ `trial_started_at` + 7 days |
+| `ACTIVE` | today ≤ `paidUntil` |
+| `GRACE` | `paidUntil` < today ≤ `paidUntil` + `graceDays` |
+| `SUSPENDED` | after grace, or trial over without license |
+
+## Enforcement
+- `SubscriptionGuard` (global, after `AuthGuard`, before `PermissionGuard`): SUSPENDED + staff role → 402 `SUBSCRIPTION_SUSPENDED` except auth (`/auth/*`, own profile), `GET /subscription*`, `POST /subscription/license`, health, legal (B18). Families (GUARDIAN/STUDENT) are never blocked. `@Public()` and cron routes are not affected (billing emission keeps running so data is consistent on reactivation).
+- State cached in Redis 60 s (`sub:state`) with Postgres fallback; activating a license clears it.
+- Offline: `/offline/sync` is staff → blocked while suspended; the device keeps its queue (decision 13) and syncs after reactivation. No special case.
+- Student limit: count = `students` with `deleted_at IS NULL AND status IN ('ACTIVE','SUSPENDED')`. At ≥ limit → 409 `PLAN_STUDENT_LIMIT` (with `limit`, `used`) on create student, restore, status change WITHDRAWN→ACTIVE/SUSPENDED, and import confirm when `used + new > limit` (whole confirm rejected, preview shows free slots). Checked inside the write transaction with an advisory lock (`pg_advisory_xact_lock(hashtext('plan-limit'))`) so two parallel creates cannot both pass.
+- ≥ 90 % of the limit: `nearLimit: true` in the status endpoint (F22 shows the upgrade option; creation still allowed until 100 % — confirmed by the user 22-nov-2026).
+
+## Academy legal profile and automatic legal documents (decision 37)
+- Goal: no legal document is written by hand per academy. The lawyer reviews **one template per document**; each academy's copy is filled with its own data at activation.
+- Templates: `packages/shared/src/legal/` — `terms`, `dpa` (encargo de tratamiento), `privacy` (families), each `{ id, version: '1.0', effectiveFrom, body }` in Markdown with variables `{{academy.legalName}}`, `{{academy.documentType}}`, `{{academy.documentNumber}}`, `{{academy.address}}`, `{{academy.representativeName}}`, `{{academy.representativeDocument}}`, `{{academy.email}}`, `{{academy.phone}}`, `{{academy.brandName}}`, `{{provider.*}}` (Gafda E.I.R.L., RUC 20612538086, address, contacts), `{{plan.*}}` (catalog). Party clause by type: company = "{{legalName}}, con RUC …, representada por {{representativeName}}, identificado con {{representativeDocument}}"; person = "{{legalName}}, identificado con DNI/CE …" (`{{#if company}}` blocks, the only logic allowed in templates). `renderLegal(doc, data)` fails on any unfilled variable (no "[ ]" ever reaches a customer).
+- Profile `academy_profile` (singleton, RLS): `customerType`, legal name, document type + number, fiscal address, legal representative (companies only), contact email and phone, `updated_at/by`. Edited by SYSTEM_ADMIN in "Mi plan" → "Datos de facturación y contrato"; audited. Three customer types (decision 38):
+  | `customerType` | Document | Representative | Receipt Gafda issues |
+  |---|---|---|---|
+  | `PERSON` (dueño sin RUC) | DNI (8 digits) or CE (9–12 alphanumeric) | the same person | boleta |
+  | `PERSON_WITH_RUC` | RUC starting with 10 | the same person | factura or boleta |
+  | `COMPANY` | RUC starting with 20 | name + DNI/CE required | factura |
+  Zod: RUC 11 digits with SUNAT check digit (módulo 11); DNI 8 digits plus the **check digit printed on the card** (1 char, compared with the computed one) to catch typos; CE format only. This validates the format, not the identity: identity is checked by Gafda against the payment (same name/document on the transfer or receipt). RENIEC/SUNAT lookups need a paid third-party API (later).
+- The license payload gains `customerDocument: { type: 'DNI'|'CE'|'RUC', number }` (who pays). Activation requires it to equal the profile document (`LICENSE_CUSTOMER_MISMATCH`), so the contract is always accepted by whoever pays. A customer who later gets a RUC: Gafda issues a new license with the RUC, the admin updates the profile and accepts the documents again (new acceptance rows; old ones stay).
+- Activation flow (first license, and every new version of a document): profile complete → the three documents shown already filled → checkbox "He leído y acepto…" per document (terms + DPA required; privacy policy is published as the academy's) → `POST /subscription/license` `{ token, acceptances: [{ documentId, version, contentHash }] }`. The server re-renders, compares SHA-256 (`LEGAL_DOCUMENT_CHANGED` if the screen was stale) and stores everything in one transaction.
+- `legal_acceptances` (append-only by trigger, like `audit_logs`): document id, version, content SHA-256, **rendered text snapshot**, profile snapshot (JSON), user id, accepted_at, IP and user agent hashed. Reproducible exactly years later.
+- Proof: after commit an email (outbox template `LEGAL_ACCEPTANCE`) to the academy contact email with a copy to `SALES_CONTACT_EMAIL`, listing documents, versions, hashes and a link to download each accepted copy (`GET /legal/acceptances/:id/document`, SYSTEM_ADMIN, printable HTML → PDF from the browser).
+- New document version: the staff keep working; SYSTEM_ADMIN sees a blocking dialog to accept the new version on next login (14 days, then the same as SUSPENDED for staff until accepted).
+- Families: the portal and the login link to `/legal/privacidad` rendered with the academy profile (public, no auth); no per-family acceptance in B17 (consent of guardians is already recorded per guardian, B6/B15).
+- Out of scope: automatic RUC lookup at SUNAT (needs a paid third-party API; possible later), digital signature (Ley 27269) — the lawyer decides if click acceptance + email proof is enough.
+
+## Endpoints
+- `GET /subscription/status` — any staff: `{ state, plan, paidUntil, daysLeft, studentLimit, studentsUsed, nearLimit, atLimit }`.
+- `GET /subscription` — SYSTEM_ADMIN (GENERAL_ADMIN read): status + license history (no token), catalog, sales contact.
+- `GET /academy-profile`, `PUT /academy-profile` — SYSTEM_ADMIN (GENERAL_ADMIN read). `GET /legal/:doc` (public, rendered, current version). `GET /legal/acceptances` and `/:id/document` — SYSTEM_ADMIN.
+- `POST /subscription/license` `{ token, acceptances }` — SYSTEM_ADMIN, rate limit `rl:license` 10/15 min, audited (CREATE `subscription_license`, token never stored in the audit).
+
+## Notices (in-app, `notifications.dedupe_key`)
+- SYSTEM_ADMIN: "Tu suscripción vence en N días" at 5 and 1 days before `paidUntil`; daily during GRACE ("se suspenderá el …"); once at 90 % and once at 100 % of the limit. Run from `/cron/reminders`.
+
+## Schema (migration `b17_subscription`, RLS on all; `legal_acceptances` append-only trigger)
+- `subscription_licenses` (id uuid7, license_id unique, instance_id, plan, student_limit int null, period, starts_at date, paid_until date, grace_days smallint, issued_at timestamptz, token text, activated_by uuid null, activated_at timestamptz). CHECKs: grace 0–30, limit > 0 or null.
+- `academy_profile` (singleton `id = 1`) and `legal_acceptances` — see decision 37 section.
+- `subscription_state` (singleton `id = 1` CHECK, `trial_started_at timestamptz`), created by the migration with `now()`.
+
+## Tests / verify
+Unit: license encode/verify (bad sig, wrong instance, rollback), state machine by dates, limit counting. e2e: suspended staff → 402 on `/students`, allowed on `/subscription*`; guardian portal still 200; limit 409 on create/restore/import; license activation audited. `scripts/verify-b17.sh`.
