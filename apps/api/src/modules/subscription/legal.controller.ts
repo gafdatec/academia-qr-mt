@@ -43,9 +43,12 @@ const docPipe = () =>
 export class LegalController {
   constructor(private readonly legal: LegalService) {}
 
-  /** The three documents as the activation screen shows them (with their SHA-256). */
+  /**
+   * The three documents as the activation screen shows them (with their SHA-256). SYSTEM_ADMIN
+   * only (audit F22-A): the DPA carries the owner's full DNI / CE and address.
+   */
   @Get('preview')
-  @Permission('academy', 'read')
+  @Permission('legal', 'read')
   preview(): Promise<LegalDocumentDto[]> {
     return this.legal.preview();
   }

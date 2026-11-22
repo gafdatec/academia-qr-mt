@@ -57,6 +57,16 @@ describe('adminNavFor', () => {
     expect(item?.pendingTask).toBeUndefined();
   });
 
+  it('links "Mi plan" for every staff role and never for families (F22)', () => {
+    for (const role of ['SYSTEM_ADMIN', 'GENERAL_ADMIN', 'SITE_ADMIN'] as const) {
+      expect(ids(role)).toContain('my-plan');
+    }
+    expect(ids('GUARDIAN')).not.toContain('my-plan');
+    const item = ADMIN_NAV.flatMap((s) => s.items).find((i) => i.id === 'my-plan');
+    expect(item?.href).toBe('/admin/mi-plan');
+    expect(isNavItemActive('/admin/mi-plan', '/admin/mi-plan')).toBe(true);
+  });
+
   it('opens the bulk load only to the system admin (F17, permission imports)', () => {
     expect(ids('SYSTEM_ADMIN')).toContain('imports');
     for (const role of ['GENERAL_ADMIN', 'SITE_ADMIN', 'GUARDIAN', 'STUDENT'] as const) {

@@ -2,6 +2,7 @@ import {
   type AcademyProfileDto,
   type AcademyProfileInput,
   AcademyProfileInputSchema,
+  can,
   type LicenseActivateData,
   LicenseActivateSchema,
   type LicenseActivationResultDto,
@@ -60,10 +61,11 @@ export class SubscriptionController {
 export class AcademyProfileController {
   constructor(private readonly profiles: AcademyProfileService) {}
 
+  /** Document numbers masked for the read-only GENERAL_ADMIN (audit F22-A, A1). */
   @Get()
   @Permission('academy', 'read')
-  get(): Promise<{ profile: AcademyProfileDto | null }> {
-    return this.profiles.get();
+  get(@Ctx() ctx: AccessContext): Promise<{ profile: AcademyProfileDto | null }> {
+    return this.profiles.get(can(ctx.role, 'academy', 'write'));
   }
 
   @Put()

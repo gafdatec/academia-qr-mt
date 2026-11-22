@@ -2,6 +2,7 @@ import type { Prisma } from '@alq/database';
 import {
   type AcademyProfileDto,
   type AcademyProfileInput,
+  maskDocument,
   RECEIPT_BY_CUSTOMER_TYPE,
 } from '@alq/shared';
 import { Injectable } from '@nestjs/common';
@@ -28,10 +29,17 @@ const SELECT = {
 } as const;
 type Row = Prisma.AcademyProfileGetPayload<{ select: typeof SELECT }>;
 
-function toDto(row: Row): AcademyProfileDto {
+/**
+ * `full` = the SYSTEM_ADMIN who manages the profile. The read-only GENERAL_ADMIN gets the
+ * document numbers masked (audit F22-A, A1: the owner's DNI / RUC is personal data).
+ */
+function toDto(row: Row, full: boolean): AcademyProfileDto {
   const { updatedAt, representativeDocumentType, ...rest } = row;
+  const mask = (value: string | null) => (value === null || full ? value : maskDocument(value));
   return {
     ...rest,
+    documentNumber: full ? rest.documentNumber : maskDocument(rest.documentNumber),
+    representativeDocumentNumber: mask(rest.representativeDocumentNumber),
     representativeDocumentType:
       representativeDocumentType === 'RUC' ? null : representativeDocumentType,
     receipt: RECEIPT_BY_CUSTOMER_TYPE[row.customerType],
@@ -55,12 +63,12 @@ export class AcademyProfileService {
     private readonly subscription: SubscriptionService,
   ) {}
 
-  async get(): Promise<{ profile: AcademyProfileDto | null }> {
+  async get(full: boolean): Promise<{ profile: AcademyProfileDto | null }> {
     const row = await this.prisma.client.academyProfile.findUnique({
       where: { id: 1 },
       select: SELECT,
     });
-    return { profile: row ? toDto(row) : null };
+    return { profile: row ? toDto(row, full) : null };
   }
 
   async put(
@@ -108,6 +116,6 @@ export class AcademyProfileService {
       return saved;
     });
     await this.subscription.invalidate();
-    return { profile: toDto(row) };
+    return { profile: toDto(row, true) };
   }
 }

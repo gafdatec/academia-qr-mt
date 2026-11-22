@@ -1,0 +1,264 @@
+// @vitest-environment happy-dom
+import {
+  AcademyProfileInputSchema,
+  LicenseActivateSchema,
+  type SubscriptionDetailDto,
+  type SubscriptionStatusDto,
+} from '@alq/shared';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type ApiCall, json, problem } from '@/test/fake-api';
+import { me } from '@/test/fixtures';
+import { renderAdmin, typeInto } from '@/test/render-admin';
+import {
+  academyProfile,
+  legalPreview,
+  subscriptionDetail,
+  subscriptionStatus,
+} from '@/test/subscription-fixtures';
+import { MyPlanScreen } from './my-plan-screen';
+
+const OWNER = me({ role: 'SYSTEM_ADMIN', sites: [] });
+const TOKEN = 'ALQL1.eyJ2IjoxfQ.c2lnbmF0dXJl';
+
+interface Setup {
+  status?: SubscriptionStatusDto;
+  profile?: ReturnType<typeof academyProfile> | null;
+  preview?: ReturnType<typeof legalPreview>;
+  activate?: (call: ApiCall) => Response;
+}
+
+function api(setup: Setup = {}) {
+  const status = setup.status ?? subscriptionStatus();
+  let profile = setup.profile === undefined ? academyProfile() : setup.profile;
+  return (call: ApiCall): Response => {
+    if (call.path === '/subscription/status') return json(status);
+    if (call.path === '/subscription') {
+      return json(subscriptionDetail({ status, ...(fakeDetail ?? {}) }));
+    }
+    if (call.path === '/academy-profile' && call.method === 'GET') return json({ profile });
+    if (call.path === '/academy-profile' && call.method === 'PUT') {
+      profile = academyProfile();
+      return json({ profile });
+    }
+    if (call.path === '/legal/acceptances' && call.method === 'GET') return json([]);
+    if (call.path === '/legal/preview') return json(setup.preview ?? legalPreview());
+    if (call.path === '/subscription/license') {
+      return setup.activate
+        ? setup.activate(call)
+        : json({ activated: true, status, acceptanceIds: ['a1'] });
+    }
+    if (call.path === '/legal/acceptances') {
+      return json({ acceptanceIds: ['a2'], status: { ...status, legalPending: false } });
+    }
+    return problem(404, 'NOT_FOUND');
+  };
+}
+
+let fakeDetail: Partial<SubscriptionDetailDto> | null = null;
+
+const activateButton = (dialog: HTMLElement) =>
+  within(dialog).getByRole('button', { name: 'Activar licencia' }) as HTMLButtonElement;
+
+afterEach(() => {
+  fakeDetail = null;
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('MyPlanScreen (F22)', () => {
+  it('shows plan, state, students used and the catalog with IGV', async () => {
+    const calls = renderAdmin(OWNER, <MyPlanScreen />, api());
+    expect(await screen.findByRole('heading', { name: 'Plan Básico' })).toBeTruthy();
+    expect(screen.getByText('Activa')).toBeTruthy();
+    expect(screen.getByText('40 de 80 alumnos')).toBeTruthy();
+    expect(
+      screen.getByRole('meter', { name: 'Alumnos usados del plan' }).getAttribute('aria-valuenow'),
+    ).toBe('40');
+    const basic = screen.getByRole('listitem', { name: 'Plan Básico' });
+    expect(within(basic).getByText('S/ 93.22')).toBeTruthy();
+    expect(within(basic).getByText('S/ 79.00 + IGV (18 %)')).toBeTruthy();
+    expect(within(basic).getByText(/Anual: S\/ 932.20 con IGV/)).toBeTruthy();
+    expect(within(basic).getByText('Tu plan')).toBeTruthy();
+    expect(screen.getByText('academia-demo')).toBeTruthy();
+    expect(screen.getByText(/Gafda E\.I\.R\.L\. · RUC 20612538086/)).toBeTruthy();
+    expect(calls.every((c) => c.headers['x-site-id'] === undefined)).toBe(true);
+  });
+
+  it('offers each higher plan its own WhatsApp and email request; lower plans at renewal', async () => {
+    renderAdmin(
+      OWNER,
+      <MyPlanScreen />,
+      api({ status: subscriptionStatus({ plan: 'STANDARD', studentLimit: 250 }) }),
+    );
+    const multi = await screen.findByRole('listitem', { name: 'Plan Multisede' });
+    const wa = within(multi).getByRole('link', { name: 'Mejorar a Multisede por WhatsApp' });
+    const href = wa.getAttribute('href') ?? '';
+    expect(href.startsWith('https://wa.me/51916501927?text=')).toBe(true);
+    // Intl prints "S/" with a no-break space
+    expect(decodeURIComponent(href.split('text=')[1] ?? '').replaceAll('\u00a0', ' ')).toBe(
+      'Hola, soy de Academia Demo (instalación academia-demo). Quiero cambiar del plan Estándar al plan Multisede (alumnos sin límite, S/ 234.82 al mes con IGV).',
+    );
+    expect(wa.getAttribute('rel')).toBe('noopener noreferrer');
+    const mail = within(multi).getByRole('link', { name: 'Mejorar a Multisede por correo' });
+    expect(mail.getAttribute('href')).toContain(
+      'mailto:gafdatec@example.com?subject=Mejorar%20al%20plan%20Multisede',
+    );
+    const basic = screen.getByRole('listitem', { name: 'Plan Básico' });
+    expect(within(basic).queryByRole('link')).toBeNull();
+    expect(within(basic).getByText(/pídelo a Gafda al renovar/)).toBeTruthy();
+    const standard = screen.getByRole('listitem', { name: 'Plan Estándar' });
+    expect(within(standard).queryByRole('link')).toBeNull();
+  });
+
+  it('marks the license in force green, about to end amber and old ones red', async () => {
+    const license = (id: string, startsAt: string, paidUntil: string) => ({
+      id,
+      licenseId: id,
+      plan: 'BASIC' as const,
+      studentLimit: 80,
+      period: 'MONTHLY' as const,
+      startsAt,
+      paidUntil,
+      graceDays: 7,
+      issuedAt: `${startsAt}T15:00:00.000Z`,
+      activatedAt: `${startsAt}T15:00:00.000Z`,
+      activatedBy: null,
+    });
+    const licenses = [
+      license('l2', '2026-11-01', '2099-12-31'),
+      license('l1', '2020-01-01', '2020-01-31'),
+    ];
+    const status = subscriptionStatus({ daysLeft: 3 });
+    fakeDetail = { status, licenses };
+    renderAdmin(OWNER, <MyPlanScreen />, api({ status }));
+    const badges = await screen.findAllByTestId('license-badge');
+    expect(badges.map((b) => b.textContent)).toEqual(['Vence en 3 días', 'Vencida']);
+    expect(badges[0]?.className).toContain('text-warning');
+    expect(badges[1]?.className).toContain('text-danger');
+  });
+
+  it('gives the site admin the status only (no details, no activation)', async () => {
+    const calls = renderAdmin(me({ role: 'SITE_ADMIN' }), <MyPlanScreen />, api());
+    expect(await screen.findByText('40 de 80 alumnos')).toBeTruthy();
+    expect(screen.getByText(/lo gestiona el administrador del sistema/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Activar licencia/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /por WhatsApp/ })).toBeNull();
+    expect(calls.map((c) => c.path)).toEqual(['/subscription/status']);
+  });
+
+  it('asks for the billing data before activating, then saves it with PUT', async () => {
+    const calls = renderAdmin(OWNER, <MyPlanScreen />, api({ profile: null }));
+    fireEvent.click(await screen.findByRole('button', { name: /Activar licencia/ }));
+    let dialog = await screen.findByRole('dialog', { name: 'Activar licencia' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Completar datos' }));
+    dialog = await screen.findByRole('dialog', { name: 'Datos de facturación y contrato' });
+    typeInto('Nombre completo', 'Rosa Quispe Huamán', dialog);
+    typeInto('Número', '12345678', dialog);
+    typeInto('Dígito', '7', dialog);
+    typeInto('Dirección', 'Jr. Lima 123, El Tambo, Huancayo, Junín', dialog);
+    typeInto('Correo', 'rosa@example.com', dialog);
+    typeInto('Teléfono', '964123456', dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar datos' }));
+    expect(await within(dialog).findByText(/No coincide con el número de DNI/)).toBeTruthy();
+    typeInto('Dígito', 'e', dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar datos' }));
+    expect(await screen.findByText(/Ya puedes activar la licencia/)).toBeTruthy();
+    const put = calls.find((c) => c.method === 'PUT');
+    expect(put?.body).toMatchObject({ documentType: 'DNI', documentCheck: 'E' });
+    expect(AcademyProfileInputSchema.safeParse(put?.body).success).toBe(true);
+  });
+
+  it('activates with the cleaned text and the hash of every document shown', async () => {
+    const calls = renderAdmin(OWNER, <MyPlanScreen />, api());
+    fireEvent.click(await screen.findByRole('button', { name: /Activar licencia/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Activar licencia' });
+    await within(dialog).findByRole('region', { name: 'Términos y condiciones del servicio' });
+    // the legal text is shown as escaped HTML: bold works, typed tags do not
+    expect(dialog.querySelector('[role="document"] strong')?.textContent).toBe('prueba');
+    expect(dialog.querySelector('[role="document"] b')).toBeNull();
+    typeInto('Texto de la licencia', ` ${TOKEN.slice(0, 12)}\n${TOKEN.slice(12)} `, dialog);
+    expect(activateButton(dialog).disabled).toBe(true);
+    for (const box of within(dialog).getAllByRole('checkbox')) fireEvent.click(box);
+    expect(activateButton(dialog).disabled).toBe(false);
+    fireEvent.click(activateButton(dialog));
+    expect(
+      await screen.findByText('Licencia activada: plan Básico pagado hasta el 31/12/2026.'),
+    ).toBeTruthy();
+    const post = calls.find((c) => c.path === '/subscription/license');
+    expect(post?.body).toEqual({
+      token: TOKEN,
+      acceptances: [
+        { documentId: 'terms', version: '1.0', contentHash: '1'.repeat(64) },
+        { documentId: 'dpa', version: '1.0', contentHash: '2'.repeat(64) },
+        { documentId: 'privacy', version: '1.0', contentHash: '3'.repeat(64) },
+      ],
+    });
+    expect(LicenseActivateSchema.safeParse(post?.body).success).toBe(true);
+  });
+
+  it('puts license errors under the field and re-reads changed documents', async () => {
+    let answer = problem(409, 'LICENSE_INSTANCE_MISMATCH');
+    const calls = renderAdmin(
+      OWNER,
+      <MyPlanScreen />,
+      api({ preview: legalPreview({ privacy: true }), activate: () => answer }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Activar licencia/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Activar licencia' });
+    await within(dialog).findByText(/Política de privacidad: ya aceptado/);
+    typeInto('Texto de la licencia', 'hola', dialog);
+    for (const box of within(dialog).getAllByRole('checkbox')) fireEvent.click(box);
+    fireEvent.click(activateButton(dialog));
+    expect(
+      await within(dialog).findByText(/Pega la licencia completa: empieza con ALQL1/),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.path === '/subscription/license')).toBe(false);
+
+    typeInto('Texto de la licencia', TOKEN, dialog);
+    fireEvent.click(activateButton(dialog));
+    expect(await within(dialog).findByText(/es de otra instalación/)).toBeTruthy();
+    const sent = calls.find((c) => c.path === '/subscription/license')?.body as {
+      acceptances: { documentId: string }[];
+    };
+    expect(sent.acceptances.map((a) => a.documentId)).toEqual(['terms', 'dpa']);
+
+    answer = problem(409, 'LEGAL_DOCUMENT_CHANGED');
+    const previews = calls.filter((c) => c.path === '/legal/preview').length;
+    fireEvent.click(activateButton(dialog));
+    expect(await within(dialog).findByText(/Un documento cambió mientras lo leías/)).toBeTruthy();
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/legal/preview').length).toBeGreaterThan(previews),
+    );
+    for (const box of within(dialog).getAllByRole('checkbox')) {
+      expect((box as HTMLInputElement).checked).toBe(false);
+    }
+  });
+
+  it('accepts pending documents without a new license', async () => {
+    const pending = subscriptionStatus({ legalPending: true, legalDeadline: '2026-12-06' });
+    const calls = renderAdmin(
+      OWNER,
+      <MyPlanScreen />,
+      api({ status: pending, preview: legalPreview({ terms: true, privacy: true }) }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Revisar y aceptar/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Aceptar documentos' });
+    fireEvent.click(await within(dialog).findByRole('checkbox'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aceptar documentos' }));
+    expect(await screen.findByText('Se guardó la aceptación de los documentos.')).toBeTruthy();
+    const post = calls.find((c) => c.path === '/legal/acceptances' && c.method === 'POST');
+    expect(post?.body).toEqual({
+      acceptances: [{ documentId: 'dpa', version: '1.0', contentHash: '2'.repeat(64) }],
+    });
+  });
+
+  it('marks the full plan and explains what is blocked', async () => {
+    renderAdmin(
+      OWNER,
+      <MyPlanScreen />,
+      api({ status: subscriptionStatus({ studentsUsed: 80, nearLimit: true, atLimit: true }) }),
+    );
+    expect(await screen.findByText(/Llegaste al límite: no se pueden registrar/)).toBeTruthy();
+  });
+});

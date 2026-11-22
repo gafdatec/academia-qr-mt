@@ -1,0 +1,108 @@
+'use client';
+
+import { can, type MeResponse, type SubscriptionStatusDto } from '@alq/shared';
+import { CircleAlert, Info, Lock, TriangleAlert } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { formatDate } from '@/lib/format';
+import { isNavItemActive } from '@/lib/navigation/admin-nav';
+import {
+  MY_PLAN_HREF,
+  REASON_TEXTS,
+  type SubscriptionNotice,
+  subscriptionNotice,
+} from '@/lib/subscription/labels';
+import { useSubscriptionStatus } from '@/lib/subscription/subscription-api';
+import { cn } from '@/lib/utils';
+
+/**
+ * F22 · plan state in the admin shell (B17). While SUSPENDED the staff only reach "Mi plan"
+ * (the API answers 402 everywhere else): any other screen shows the notice. Otherwise one
+ * line on top of the screen when something needs attention. Without a status (loading, error,
+ * offline session) nothing changes: the API still enforces the plan.
+ */
+export function SubscriptionGate({
+  me,
+  enabled,
+  children,
+}: {
+  me: MeResponse;
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const status = useSubscriptionStatus(enabled);
+  const data = enabled ? status.data : undefined;
+  if (data?.state === 'SUSPENDED' && !isNavItemActive(pathname, MY_PLAN_HREF)) {
+    return <SuspendedNotice me={me} status={data} />;
+  }
+  const notice = data ? subscriptionNotice(data, me.role) : null;
+  return (
+    <>
+      {notice ? <SubscriptionBanner notice={notice} /> : null}
+      {children}
+    </>
+  );
+}
+
+const BANNER = {
+  info: { box: 'border-focus/30 bg-accent-soft text-heading', Icon: Info },
+  warning: { box: 'border-warning/30 bg-warning-soft text-warning', Icon: TriangleAlert },
+  danger: { box: 'border-danger/30 bg-danger-soft text-danger', Icon: CircleAlert },
+} as const;
+
+export function SubscriptionBanner({ notice }: { notice: SubscriptionNotice }) {
+  const { box, Icon } = BANNER[notice.tone];
+  return (
+    <div
+      role="status"
+      data-testid="subscription-banner"
+      className={cn(
+        'mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm',
+        box,
+      )}
+    >
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <p className="min-w-0 flex-1 font-medium">{notice.text}</p>
+      {notice.action ? (
+        <Link
+          href={MY_PLAN_HREF}
+          className="inline-flex min-h-9 items-center font-semibold underline underline-offset-4 pointer-coarse:min-h-11"
+        >
+          {notice.action}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/** Staff while the plan is suspended. Data is intact; the family portal keeps working. */
+export function SuspendedNotice({ me, status }: { me: MeResponse; status: SubscriptionStatusDto }) {
+  const owner = can(me.role, 'subscription', 'write');
+  const reason = status.reason ? REASON_TEXTS[status.reason] : null;
+  return (
+    <div className="mx-auto max-w-xl space-y-4 rounded-xl border border-line bg-surface p-8 text-center">
+      <Lock aria-hidden="true" className="mx-auto size-10 text-danger" />
+      <h1 className="text-xl font-bold text-heading">El servicio está suspendido</h1>
+      {reason ? <p className="text-ink">{reason}</p> : null}
+      <p className="text-muted">
+        El acceso del personal terminó el {formatDate(status.accessUntil)}. Los datos de la academia
+        están guardados y el portal de las familias sigue funcionando.{' '}
+        {status.reason === 'LEGAL_ACCEPTANCE'
+          ? 'Todo vuelve apenas se acepten los documentos.'
+          : 'Todo vuelve apenas se active la licencia.'}
+      </p>
+      {owner ? (
+        <Button asChild>
+          <Link href={MY_PLAN_HREF}>Ir a Mi plan</Link>
+        </Button>
+      ) : (
+        <p className="font-semibold text-heading">
+          Avisa al administrador del sistema de tu academia para que lo reactive.
+        </p>
+      )}
+    </div>
+  );
+}

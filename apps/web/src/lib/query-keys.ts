@@ -154,6 +154,18 @@ export const queryKeys = {
     all: ['devices'] as const,
     list: (params: DevicesListParams) => ['devices', 'list', params] as const,
   },
+  /**
+   * F22 · plan, legal profile and legal documents (B17): administration data, no site header.
+   * Any write invalidates `subscription.all`.
+   */
+  subscription: {
+    all: ['subscription'] as const,
+    status: ['subscription', 'status'] as const,
+    detail: ['subscription', 'detail'] as const,
+    profile: ['subscription', 'profile'] as const,
+    preview: ['subscription', 'legal-preview'] as const,
+    acceptances: ['subscription', 'legal-acceptances'] as const,
+  },
   qr: {
     publicKey: ['qr', 'public-key'] as const,
     student: (studentId: string) => ['qr', 'student', studentId] as const,

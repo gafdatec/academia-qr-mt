@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { OfflineOnlyNotice, OfflineSessionBanner } from '@/components/offline/offline-only-notice';
 import { SyncChip } from '@/components/offline/sync-chip';
+import { SubscriptionGate } from '@/components/subscription/subscription-gate';
 import { useSidebarCollapsed } from '@/lib/layout/sidebar';
 import { OfflineProvider, useSessionSource } from '@/lib/offline/offline-context';
 import { isOfflineRoute } from '@/lib/offline/session-cache';
@@ -23,6 +24,8 @@ import { UserMenu } from './user-menu';
  * F7: the offline engine (queue, sync chip). With the phone's offline session only the scanner
  * and the sync tray render; any other screen asks for a connection.
  * F18: on wide screens the content uses the width (up to 1760 px) and the sidebar folds to icons.
+ * F22: plan state (B17): a banner when something needs attention, and the "service suspended"
+ * notice instead of every screen but "Mi plan" (not with the phone's offline session).
  */
 export function AdminShell({ me, children }: { me: MeResponse; children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
@@ -75,7 +78,13 @@ export function AdminShell({ me, children }: { me: MeResponse; children: ReactNo
             tabIndex={-1}
             className="mx-auto max-w-6xl px-4 py-6 focus:outline-none sm:px-6 lg:py-8 xl:max-w-[110rem] xl:px-8"
           >
-            {offlineSession && !isOfflineRoute(pathname) ? <OfflineOnlyNotice /> : children}
+            {offlineSession && !isOfflineRoute(pathname) ? (
+              <OfflineOnlyNotice />
+            ) : (
+              <SubscriptionGate me={me} enabled={!offlineSession}>
+                {children}
+              </SubscriptionGate>
+            )}
           </main>
         </div>
       </OfflineProvider>

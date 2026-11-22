@@ -173,6 +173,28 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   IMPORT_ALREADY_APPLIED: 'Este archivo ya se cargó (está en "Cargas anteriores").',
   IMPORT_NOTHING_TO_LOAD:
     'No hay nada nuevo que cargar: los alumnos ya están registrados o todas sus filas tienen errores.',
+  // F22 · plans and subscription (B17)
+  SUBSCRIPTION_SUSPENDED:
+    'El servicio de la academia está suspendido. El administrador del sistema puede renovarlo en "Mi plan".',
+  PLAN_STUDENT_LIMIT:
+    'Llegaste al límite de alumnos de tu plan. Para agregar más, mejora el plan en "Mi plan".',
+  LICENSE_INVALID:
+    'La licencia no es válida. Cópiala de nuevo completa, tal como te la envió Gafda (empieza con ALQL1).',
+  LICENSE_INSTANCE_MISMATCH:
+    'Esta licencia es de otra instalación. Pide a Gafda la licencia con el código de esta instalación.',
+  LICENSE_OUTDATED:
+    'Esta licencia es más antigua que la que ya está activa. Usa la licencia más reciente que te envió Gafda.',
+  LICENSE_CUSTOMER_MISMATCH:
+    'La licencia es para otro documento (DNI, CE o RUC). Revisa los datos de facturación o pide a Gafda una licencia a nombre de quien paga.',
+  LICENSE_NOT_CONFIGURED:
+    'Esta instalación todavía no puede activar licencias. Escríbele a Gafda para que la configure.',
+  ACADEMY_PROFILE_REQUIRED: 'Primero completa los datos de facturación y contrato de la academia.',
+  LEGAL_DOCUMENT_CHANGED:
+    'Un documento cambió mientras lo leías. Te mostramos la versión actual: revísala y acéptala de nuevo.',
+  LEGAL_ACCEPTANCE_REQUIRED:
+    'Debes aceptar los términos del servicio y el contrato de encargo de tratamiento de datos.',
+  LEGAL_TEMPLATE_INCOMPLETE:
+    'Los documentos legales no están completos en esta instalación. Escríbele a Gafda.',
 };
 
 function fallbackByStatus(status: number): string {
@@ -188,6 +210,12 @@ function fallbackByStatus(status: number): string {
 export function errorMessage(error: unknown): string {
   if (!isApiError(error)) return MESSAGES.UNEXPECTED_RESPONSE as string;
   const base = MESSAGES[error.code] ?? fallbackByStatus(error.status);
+  if (error.code === 'PLAN_STUDENT_LIMIT') {
+    const { limit, used } = error.extensions;
+    if (typeof limit === 'number' && typeof used === 'number') {
+      return `Tu plan permite ${limit} alumnos y ya tienes ${used}. Para agregar más, mejora el plan en "Mi plan" o retira alumnos que ya no vienen.`;
+    }
+  }
   if (error.code === 'RATE_LIMITED' && error.retryAfterSeconds) {
     const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
     return `Hiciste demasiados intentos. Inténtalo de nuevo en ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}.`;

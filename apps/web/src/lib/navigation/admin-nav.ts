@@ -6,6 +6,7 @@ import {
   ChartColumn,
   ClipboardList,
   Contact,
+  CreditCard,
   FileSpreadsheet,
   LayoutDashboard,
   type LucideIcon,
@@ -191,6 +192,15 @@ export const ADMIN_NAV: readonly AdminNavSection[] = [
         href: '/admin/auditoria',
         icon: ScrollText,
         permission: { resource: 'audit', action: 'read' },
+      },
+      {
+        // F22: plan, students used, license and legal documents (B17); every staff role sees
+        // the status, the details are for SYSTEM_ADMIN / GENERAL_ADMIN
+        id: 'my-plan',
+        label: 'Mi plan',
+        href: '/admin/mi-plan',
+        icon: CreditCard,
+        permission: { resource: 'subscription', action: 'read' },
       },
     ],
   },
