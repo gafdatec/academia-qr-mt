@@ -25,6 +25,7 @@ import {
 } from '../people/people.db.js';
 import { auditDiff, maskSnapshot, toDbDate } from '../people/people.mapper.js';
 import { studentVisibleWhere, withDeleted } from '../people/people-scope.js';
+import { PlanLimitService } from '../subscription/plan-limit.service.js';
 import {
   STUDENT_SELECT,
   STUDENT_SUMMARY_SELECT,
@@ -68,6 +69,7 @@ export class StudentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly limit: PlanLimitService,
   ) {}
 
   async list(ctx: AccessContext, query: StudentListQuery): Promise<Page<StudentSummaryDto>> {
@@ -131,6 +133,7 @@ export class StudentsService {
     try {
       return await this.prisma.client.$transaction(async (tx) => {
         await assertActiveSite(tx, siteId);
+        await this.limit.assertRoom(tx, 1); // B17: student limit of the plan
         const taken = await tx.student.findFirst({
           where: { documentType: input.documentType, documentNumber: input.documentNumber },
           select: { id: true },
@@ -231,6 +234,8 @@ export class StudentsService {
         }
         if (input.status === 'WITHDRAWN' && before.status !== 'WITHDRAWN') {
           await assertNoActiveEnrollments(tx, id);
+        } else if (input.status && before.status === 'WITHDRAWN') {
+          await this.limit.assertRoom(tx, 1); // B17: reactivating counts for the plan again
         }
         if (input.siteId && input.siteId !== before.site.id) {
           assertSiteAccess(ctx, input.siteId);

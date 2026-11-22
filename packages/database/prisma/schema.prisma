@@ -163,6 +163,7 @@ enum EmailTemplate {
   PASSWORD_RESET
   ACCOUNT_WELCOME
   CLASS_CANCELLED
+  LEGAL_ACCEPTANCE
 }
 
 enum EmailStatus {
@@ -197,6 +198,30 @@ enum AuditAction {
   IMPORT
 }
 
+// B17 · plans and subscription (decisions 33–38)
+enum SubscriptionPlan {
+  BASIC
+  STANDARD
+  MULTISITE
+}
+
+enum LicensePeriod {
+  MONTHLY
+  ANNUAL
+}
+
+enum CustomerType {
+  PERSON // owner without RUC (DNI or CE) → boleta
+  PERSON_WITH_RUC // RUC 10 → factura or boleta
+  COMPANY // RUC 20 + legal representative → factura
+}
+
+enum LegalIdType {
+  DNI
+  CE
+  RUC
+}
+
 // -----------------------------------------------------------------------------
 // IDENTITY & ACCESS
 // -----------------------------------------------------------------------------
@@ -228,19 +253,22 @@ model User {
   guardian             Guardian?
   student              Student?
   notifications        Notification[]
-  recordedAttendances  Attendance[]         @relation("AttendanceRecorder")
-  registeredPayments   Payment[]            @relation("PaymentRegistrar")
-  voidedPayments       Payment[]            @relation("PaymentVoider")
-  createdCharges       Charge[]             @relation("ChargeCreator")
-  waivedCharges        Charge[]             @relation("ChargeWaiver")
-  classCancellations   ClassCancellation[]  @relation("CancellationCreator")
-  revokedCancellations ClassCancellation[]  @relation("CancellationRevoker")
-  plannedCharges       Charge[]             @relation("ChargePlanner")
-  uniformDeliveries    UniformDelivery[]    @relation("UniformDeliverer")
-  revokedDeliveries    UniformDelivery[]    @relation("UniformRevoker")
-  createdLeaves        EnrollmentLeave[]    @relation("LeaveCreator")
-  cancelledLeaves      EnrollmentLeave[]    @relation("LeaveCanceller")
-  importBatches        ImportBatch[]        @relation("ImportCreator")
+  recordedAttendances  Attendance[]          @relation("AttendanceRecorder")
+  registeredPayments   Payment[]             @relation("PaymentRegistrar")
+  voidedPayments       Payment[]             @relation("PaymentVoider")
+  createdCharges       Charge[]              @relation("ChargeCreator")
+  waivedCharges        Charge[]              @relation("ChargeWaiver")
+  classCancellations   ClassCancellation[]   @relation("CancellationCreator")
+  revokedCancellations ClassCancellation[]   @relation("CancellationRevoker")
+  plannedCharges       Charge[]              @relation("ChargePlanner")
+  uniformDeliveries    UniformDelivery[]     @relation("UniformDeliverer")
+  revokedDeliveries    UniformDelivery[]     @relation("UniformRevoker")
+  createdLeaves        EnrollmentLeave[]     @relation("LeaveCreator")
+  cancelledLeaves      EnrollmentLeave[]     @relation("LeaveCanceller")
+  importBatches        ImportBatch[]         @relation("ImportCreator")
+  activatedLicenses    SubscriptionLicense[] @relation("LicenseActivator")
+  academyProfileEdits  AcademyProfile[]      @relation("AcademyProfileEditor")
+  legalAcceptances     LegalAcceptance[]     @relation("LegalAcceptor")
   auditLogs            AuditLog[]
 
   @@index([role, status])
@@ -953,6 +981,87 @@ model ImportBatch {
 
   @@index([createdAt])
   @@map("import_batches")
+}
+
+/// B17: every license signed by GafdaTec that was activated here (UI or LICENSE_TOKEN at boot).
+/// The current one is the newest `issued_at` (anti-rollback). Raw SQL: CHECKs, RLS.
+model SubscriptionLicense {
+  id                     String           @id @default(uuid(7)) @db.Uuid
+  licenseId              String           @unique @map("license_id") @db.Uuid
+  instanceId             String           @map("instance_id") @db.VarChar(64)
+  academyName            String           @map("academy_name") @db.VarChar(160)
+  plan                   SubscriptionPlan
+  studentLimit           Int?             @map("student_limit")
+  period                 LicensePeriod
+  startsAt               DateTime         @map("starts_at") @db.Date
+  paidUntil              DateTime         @map("paid_until") @db.Date
+  graceDays              Int              @map("grace_days") @db.SmallInt
+  issuedAt               DateTime         @map("issued_at") @db.Timestamptz(3)
+  customerDocumentType   LegalIdType      @map("customer_document_type")
+  customerDocumentNumber String           @map("customer_document_number") @db.VarChar(12)
+  /// The signed token as received (proof); never returned by the API nor written to the audit.
+  token                  String
+  /// null = activated at boot from LICENSE_TOKEN.
+  activatedById          String?          @map("activated_by") @db.Uuid
+  activatedAt            DateTime         @default(now()) @map("activated_at") @db.Timestamptz(3)
+
+  activatedBy User? @relation("LicenseActivator", fields: [activatedById], references: [id], onDelete: SetNull)
+
+  @@index([issuedAt(sort: Desc)])
+  @@map("subscription_licenses")
+}
+
+/// B17: singleton (id = 1, CHECK) created by the migration; the trial counts from it.
+model SubscriptionState {
+  id             Int      @id @default(1) @db.SmallInt
+  trialStartedAt DateTime @default(now()) @map("trial_started_at") @db.Timestamptz(3)
+
+  @@map("subscription_state")
+}
+
+/// B17 (decisions 37–38): singleton (id = 1, CHECK) with the academy that signs with Gafda.
+/// Raw SQL: CHECKs by customer type, RLS.
+model AcademyProfile {
+  id                           Int          @id @default(1) @db.SmallInt
+  customerType                 CustomerType @map("customer_type")
+  legalName                    String       @map("legal_name") @db.VarChar(200)
+  documentType                 LegalIdType  @map("document_type")
+  documentNumber               String       @map("document_number") @db.VarChar(12)
+  address                      String       @db.VarChar(300)
+  representativeName           String?      @map("representative_name") @db.VarChar(200)
+  representativeDocumentType   LegalIdType? @map("representative_document_type")
+  representativeDocumentNumber String?      @map("representative_document_number") @db.VarChar(12)
+  email                        String       @db.VarChar(160)
+  phone                        String       @db.VarChar(20)
+  updatedAt                    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById                  String?      @map("updated_by") @db.Uuid
+
+  updatedBy User? @relation("AcademyProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("academy_profile")
+}
+
+/// B17 (decision 37): exact copy of every accepted legal document. Append-only (trigger, like
+/// audit_logs): text snapshot, its SHA-256, the profile at that moment, who and when; IP and
+/// user agent only as SHA-256. Raw SQL: CHECKs, trigger, RLS.
+model LegalAcceptance {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  documentId      String   @map("document_id") @db.VarChar(20)
+  version         String   @db.VarChar(10)
+  contentSha256   String   @map("content_sha256") @db.Char(64)
+  content         String
+  profileSnapshot Json     @map("profile_snapshot")
+  userId          String   @map("user_id") @db.Uuid
+  /// License activated together with the acceptance (null = re-acceptance of a new version).
+  licenseId       String?  @map("license_id") @db.Uuid
+  ipSha256        String?  @map("ip_sha256") @db.Char(64)
+  userAgentSha256 String?  @map("user_agent_sha256") @db.Char(64)
+  acceptedAt      DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
+
+  user User @relation("LegalAcceptor", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([documentId, acceptedAt(sort: Desc)])
+  @@map("legal_acceptances")
 }
 
 /// Append-only audit trail. Never updated or deleted by the app.

@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../infra/clock/clock.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ddmmyyyy } from '../billing/family-notices.js';
+import { SubscriptionNotices } from '../subscription/subscription-notices.js';
 
 const NEXT_DUE = Prisma.sql`charge_next_due(c.id, c.amount - c.discount, c.amount_paid, c.due_date)`;
 
@@ -44,6 +45,7 @@ export class RemindersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
+    private readonly subscription: SubscriptionNotices,
   ) {}
 
   async run(): Promise<RemindersRunResultDto> {
@@ -51,7 +53,9 @@ export class RemindersService {
     const dueSoon = await this.charges('due-soon', today);
     const overdue = await this.charges('overdue', today);
     const siteSummaries = await this.summaries(today);
-    return { today, dueSoon, overdue, siteSummaries };
+    // B17: plan notices for the SYSTEM_ADMIN (expiry, grace, 90 % / 100 % of the limit).
+    const subscriptionNotices = await this.subscription.run(today);
+    return { today, dueSoon, overdue, siteSummaries, subscriptionNotices };
   }
 
   private async charges(kind: 'due-soon' | 'overdue', today: string): Promise<number> {

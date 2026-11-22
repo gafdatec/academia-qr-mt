@@ -18,6 +18,7 @@ import { Clock } from '../../infra/clock/clock.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { Tx } from '../people/people.db.js';
+import { PlanLimitService, type PlanSlots } from '../subscription/plan-limit.service.js';
 import { applyPlan } from './import-apply.js';
 import { buildPlan, documentsOf } from './import-build.js';
 import { parseFile } from './import-file.js';
@@ -68,6 +69,7 @@ export class ImportsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly limit: PlanLimitService,
   ) {}
 
   private async plan(
@@ -83,8 +85,13 @@ export class ImportsService {
 
   async preview(bytes: Uint8Array, query: ImportPreviewQuery): Promise<ImportPreviewDto> {
     const today = limaClock(this.clock.now()).date;
-    const plan = await this.prisma.client.$transaction((tx) => this.plan(tx, bytes, today));
-    return toPreview(plan, query.fileName);
+    const [plan, planSlots] = await this.prisma.client.$transaction(
+      async (tx): Promise<[ImportPlan, PlanSlots]> => [
+        await this.plan(tx, bytes, today),
+        await this.limit.slots(tx), // B17: free slots of the plan, shown before confirming
+      ],
+    );
+    return { ...toPreview(plan, query.fileName), planSlots };
   }
 
   async load(
@@ -112,6 +119,8 @@ export class ImportsService {
             detail: 'Nothing new to load: every row has an error or is already in the system.',
           });
         }
+        // B17: the whole load is rejected when the new students do not fit in the plan.
+        await this.limit.assertRoom(tx, plan.students.length);
         const sites = await tx.site.findMany({
           where: { id: { in: [...new Set(plan.students.map((st) => st.siteId))] } },
           select: { id: true, dueSoonReminderDays: true },

@@ -1,5 +1,11 @@
 import { RENDERABLE_TEMPLATES } from '@alq/email';
-import { BRAND, DEFAULT_ENABLED_EMAIL_TEMPLATES, OFFLINE_MAX_AGE_HOURS_DEFAULT } from '@alq/shared';
+import {
+  BRAND,
+  DEFAULT_ENABLED_EMAIL_TEMPLATES,
+  INSTANCE_ID_RE,
+  LICENSE_MAX_LENGTH,
+  OFFLINE_MAX_AGE_HOURS_DEFAULT,
+} from '@alq/shared';
 import { z } from 'zod';
 import { checkStorage, groupS3, isRailwayPrivateHost, storageEnvShape } from './env.storage.js';
 
@@ -131,6 +137,25 @@ export const envSchema = z
     EMAIL_ENABLED_TEMPLATES: emailTemplateList.prefault(DEFAULT_ENABLED_EMAIL_TEMPLATES.join(',')),
     /** Send right after each commit and every 30 s in the API process (default: off in tests). */
     MAIL_AUTO_DISPATCH: booleanString.optional(),
+    // ---- B17 · plans and subscription (decisions 33–36) ----
+    /** This installation (one per academy). Required in production; the license must name it. */
+    INSTANCE_ID: z
+      .string()
+      .regex(INSTANCE_ID_RE, { message: 'must look like "academia-x"' })
+      .optional(),
+    /** GafdaTec license public key: raw Ed25519, base64url (43 chars). Required in production. */
+    LICENSE_PUBLIC_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{43}$/, { message: 'must be 32 bytes in base64url (43 characters)' })
+      .optional(),
+    /** Optional signed license activated at boot when newer than the current one. */
+    LICENSE_TOKEN: z.string().trim().max(LICENSE_MAX_LENGTH).optional(),
+    /** "Mejorar plan": WhatsApp number (country code, digits only) and email of GafdaTec sales. */
+    SALES_CONTACT_WHATSAPP: z
+      .string()
+      .regex(/^\d{8,15}$/, { message: 'must be digits only, with country code' })
+      .default('51916501927'),
+    SALES_CONTACT_EMAIL: z.email().max(160).default('gafdatec@gmail.com'),
   })
   .superRefine((env, ctx) => {
     checkStorage(env, ctx);
@@ -180,8 +205,9 @@ export const envSchema = z
         message: 'must be a random production secret (>= 48 characters, not a placeholder)',
       });
     }
-    if (!env.CRON_SECRET) {
-      ctx.addIssue({ code: 'custom', path: ['CRON_SECRET'], message: 'is required in production' });
+    for (const key of ['CRON_SECRET', 'INSTANCE_ID', 'LICENSE_PUBLIC_KEY'] as const) {
+      if (!env[key])
+        ctx.addIssue({ code: 'custom', path: [key], message: 'is required in production' });
     }
     if (env.SWAGGER_ENABLED === true) {
       ctx.addIssue({
@@ -200,6 +226,8 @@ export const envSchema = z
       MAIL_AUTO_DISPATCH: env.MAIL_AUTO_DISPATCH ?? env.NODE_ENV !== 'test',
       MAIL_FROM: env.MAIL_FROM?.email,
       MAIL_FROM_NAME: env.MAIL_FROM?.name ?? env.MAIL_FROM_NAME,
+      /** B17: development and tests without INSTANCE_ID use a fixed local id. */
+      INSTANCE_ID: env.INSTANCE_ID ?? 'local-dev',
       /** Bucket settings, grouped (null unless STORAGE_DRIVER=s3); never logged. */
       S3,
     };

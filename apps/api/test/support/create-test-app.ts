@@ -7,6 +7,23 @@ import { APP_CONFIG } from '../../src/infra/config/config.module.js';
 import { loadConfig, type RawEnv } from '../../src/infra/config/env.schema.js';
 import { loadEnvFile } from '../../src/infra/config/load-env-file.js';
 import { configureApp } from '../../src/infra/http/configure-app.js';
+import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
+import { LEGAL_PARAMS_TOKEN } from '../../src/modules/subscription/legal.tokens.js';
+import { SubscriptionService } from '../../src/modules/subscription/subscription.service.js';
+import {
+  AlwaysActiveSubscription,
+  TEST_INSTANCE_ID,
+  TEST_LEGAL_PARAMS,
+  TEST_LICENSE_PUBLIC_KEY,
+} from './subscription.js';
+
+export interface TestAppOptions {
+  /**
+   * B17: the real subscription state (trial / license / suspension). Off by default: the other
+   * suites move their clock weeks or months ahead and must never be suspended by it.
+   */
+  realSubscription?: boolean;
+}
 
 /** Fixed Ed25519 seed for e2e only (any 32 bytes are a valid key); never used outside tests. */
 export const TEST_QR_SEED = 'ZTJlLW9ubHktcXItc2VlZC0wMTIzNDU2Nzg5YWJjZGU';
@@ -19,6 +36,7 @@ export const TEST_QR_SEED = 'ZTJlLW9ubHktcXItc2VlZC0wMTIzNDU2Nzg5YWJjZGU';
 export async function createTestApp(
   overrides: RawEnv = {},
   extraControllers: Type[] = [],
+  options: TestAppOptions = {},
 ): Promise<NestExpressApplication> {
   loadEnvFile();
   const config = loadConfig({
@@ -39,20 +57,35 @@ export async function createTestApp(
     MAILTRAP_SANDBOX_INBOX_ID: '',
     EMAIL_ENABLED_TEMPLATES: '',
     MAIL_AUTO_DISPATCH: '',
+    // B17: test installation and the test GafdaTec key (support/subscription.ts).
+    INSTANCE_ID: TEST_INSTANCE_ID,
+    LICENSE_PUBLIC_KEY: TEST_LICENSE_PUBLIC_KEY,
+    LICENSE_TOKEN: '',
     ...overrides,
   });
-  const moduleRef = await Test.createTestingModule({
+  let builder = Test.createTestingModule({
     imports: [AppModule],
     controllers: extraControllers,
   })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
-    .compile();
+    .overrideProvider(LEGAL_PARAMS_TOKEN)
+    .useValue(TEST_LEGAL_PARAMS);
+  if (!options.realSubscription) {
+    builder = builder.overrideProvider(SubscriptionService).useClass(AlwaysActiveSubscription);
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({
     bodyParser: false,
     bufferLogs: true,
   });
   await configureApp(app);
   await app.init();
+  if (options.realSubscription) {
+    // B17: never depend on how old the test database is (7-day trial). The subscription e2e
+    // move their own clock to see a suspension.
+    await app.get(PrismaService).client
+      .$executeRaw`UPDATE subscription_state SET trial_started_at = now()`;
+  }
   return app;
 }

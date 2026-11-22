@@ -10,6 +10,8 @@ export const TEMPLATE_LABELS: Record<EmailTemplateName, string> = {
   PASSWORD_RESET: 'Restablecer contraseña',
   ACCOUNT_WELCOME: 'Bienvenida',
   CLASS_CANCELLED: 'Clase cancelada',
+  // B17: required by the exhaustive Record (the "Mi plan" screens are F22)
+  LEGAL_ACCEPTANCE: 'Aceptación de documentos legales',
 };
 
 export const STATUS_LABELS: Record<EmailStatusName, string> = {

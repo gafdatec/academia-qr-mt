@@ -70,6 +70,10 @@
 | `MAIL_FROM` | `Academia Demo <support@academia.example.com>` |
 | `SEED_ADMIN_EMAIL` | `admin@academia.example.com` |
 | `SEED_ADMIN_PASSWORD` | **temporal**, la pega el usuario; se **borra** después del primer ingreso |
+| `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
+| `LICENSE_PUBLIC_KEY` | **B17**, obligatoria: clave pública de licencias de GafdaTec (la imprime `scripts/license/keygen.mjs`; la misma en todas las instalaciones) |
+| `LICENSE_TOKEN` | **B17**, opcional: licencia firmada; se activa al arrancar si es más nueva que la vigente (renovar sin entrar a "Mi plan") |
+| `SALES_CONTACT_WHATSAPP` / `SALES_CONTACT_EMAIL` | **B17**, opcionales: por defecto `51916501927` / `gafdatec@gmail.com` ("Mejorar plan" y copia de la constancia legal) |
 
 Clave QR (en WSL; cambiarla invalida todos los QR):
 ```bash
@@ -88,6 +92,15 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 **`cron-*`**: `API_INTERNAL_URL=http://api.railway.internal:4000`, `CRON_SECRET=${{shared.CRON_SECRET}}`.
 
 **`db-backup`**: `DIRECT_URL=${{Postgres.DATABASE_URL}}`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` = referencias `${{db-backups.…}}`; `BACKUP_RETENTION_DAYS=30`.
+
+**B17 · antes de desplegar B17 en una instalación que ya funciona (Alianza Lima):** sin `INSTANCE_ID` y `LICENSE_PUBLIC_KEY` la API **no arranca** en producción. La migración `b17_subscription` inicia la **prueba de 7 días** el día del despliegue: dentro de esos 7 días hay que activar una licencia (con `LICENSE_TOKEN` en `api` o pegándola en "Mi plan" cuando existan las pantallas F22), o el personal queda suspendido (el portal de familias sigue). La licencia debe llevar el documento (`--customer`) que luego se registre en "Datos de facturación y contrato". Si `EMAIL_ENABLED_TEMPLATES` está definido a mano, agregar `LEGAL_ACCEPTANCE` (constancia de aceptación de los documentos legales).
+
+Clave de licencias (una sola vez, en la PC de GafdaTec, **fuera del repositorio**; respaldarla sin conexión):
+```bash
+node scripts/license/keygen.mjs --out ~/gafdatec/licencias/gafdatec-license.pem   # imprime LICENSE_PUBLIC_KEY
+node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-license.pem \
+  --instance academia-x --academy "Academia X" --plan BASIC --paid-until 2026-12-31 --customer RUC:20XXXXXXXXX
+```
 
 ## 4. Base de datos
 

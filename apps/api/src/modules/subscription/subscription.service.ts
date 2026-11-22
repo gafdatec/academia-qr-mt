@@ -1,0 +1,175 @@
+import type { Prisma } from '@alq/database';
+import {
+  type ComputedState,
+  computeSubscriptionState,
+  daysBetween,
+  isAtLimit,
+  isNearLimit,
+  type LicensePeriod,
+  limaToday,
+  type SubscriptionPlan,
+  type SubscriptionStatusDto,
+} from '@alq/shared';
+import { Injectable, Logger } from '@nestjs/common';
+import { Clock } from '../../infra/clock/clock.js';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { RedisService } from '../../infra/redis/redis.service.js';
+import { LegalDocumentsService, type LegalPending } from './legal-documents.service.js';
+
+/** Cached 60 s (B17): license, trial start and legal status; cleared by every change. */
+export const STATE_CACHE_KEY = 'sub:state';
+const STATE_CACHE_SECONDS = 60;
+
+export interface CurrentLicense {
+  id: string;
+  licenseId: string;
+  plan: SubscriptionPlan;
+  studentLimit: number | null;
+  period: LicensePeriod;
+  startsAt: string;
+  paidUntil: string;
+  graceDays: number;
+  issuedAt: string;
+}
+
+export interface SubscriptionSnapshot {
+  trialStartedOn: string;
+  license: CurrentLicense | null;
+  legal: LegalPending;
+}
+
+const LICENSE_SELECT = {
+  id: true,
+  licenseId: true,
+  plan: true,
+  studentLimit: true,
+  period: true,
+  startsAt: true,
+  paidUntil: true,
+  graceDays: true,
+  issuedAt: true,
+} as const;
+
+type Db = Prisma.TransactionClient;
+const day = (d: Date) => d.toISOString().slice(0, 10);
+
+/** The license in force = the newest `issued_at` (anti-rollback keeps it monotonic). */
+export async function currentLicense(db: Db): Promise<CurrentLicense | null> {
+  const row = await db.subscriptionLicense.findFirst({
+    orderBy: [{ issuedAt: 'desc' }, { activatedAt: 'desc' }],
+    select: LICENSE_SELECT,
+  });
+  if (!row) return null;
+  return {
+    ...row,
+    startsAt: day(row.startsAt),
+    paidUntil: day(row.paidUntil),
+    issuedAt: row.issuedAt.toISOString(),
+  };
+}
+
+/** Students that count for the plan: not deleted, not withdrawn (decision 35). */
+export async function countPlanStudents(db: Db): Promise<number> {
+  return db.student.count({ where: { deletedAt: null, status: { in: ['ACTIVE', 'SUSPENDED'] } } });
+}
+
+/**
+ * State of the subscription (B17): TRIAL / ACTIVE / GRACE / SUSPENDED computed on every
+ * request from the Lima business date; the inputs are cached in Redis with a Postgres fallback.
+ */
+@Injectable()
+export class SubscriptionService {
+  private readonly logger = new Logger(SubscriptionService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+    private readonly clock: Clock,
+    private readonly legal: LegalDocumentsService,
+  ) {}
+
+  today(): string {
+    return limaToday(this.clock.now());
+  }
+
+  async snapshot(): Promise<SubscriptionSnapshot> {
+    try {
+      const cached = await this.redis.client.get(STATE_CACHE_KEY);
+      if (cached) return JSON.parse(cached) as SubscriptionSnapshot;
+    } catch {
+      // Redis is only a cache: fall back to Postgres.
+    }
+    const snap = await this.load();
+    try {
+      await this.redis.client.set(STATE_CACHE_KEY, JSON.stringify(snap), 'EX', STATE_CACHE_SECONDS);
+    } catch {
+      // ignore: the next request reads Postgres again
+    }
+    return snap;
+  }
+
+  /** After a license, profile or acceptance change (and in tests). */
+  async invalidate(): Promise<void> {
+    try {
+      await this.redis.client.del(STATE_CACHE_KEY);
+    } catch {
+      this.logger.warn('could not clear the cached subscription state');
+    }
+  }
+
+  async load(db: Db = this.prisma.client): Promise<SubscriptionSnapshot> {
+    const [state, license, first] = await Promise.all([
+      db.subscriptionState.findUnique({ where: { id: 1 }, select: { trialStartedAt: true } }),
+      currentLicense(db),
+      db.subscriptionLicense.findFirst({
+        orderBy: { activatedAt: 'asc' },
+        select: { activatedAt: true },
+      }),
+    ]);
+    // The migration creates the row; if someone removed it the trial counts from today.
+    const trialStartedOn = limaToday(state?.trialStartedAt ?? this.clock.now());
+    const legal = await this.legal.pending(db, first?.activatedAt ?? null);
+    return { trialStartedOn, license, legal };
+  }
+
+  computed(snap: SubscriptionSnapshot): ComputedState {
+    return computeSubscriptionState({
+      today: this.today(),
+      trialStartedOn: snap.trialStartedOn,
+      license: snap.license,
+      legalDeadline: snap.legal.pending ? snap.legal.deadline : null,
+    });
+  }
+
+  /** What the guard needs (cached). */
+  async stateNow(): Promise<ComputedState> {
+    return this.computed(await this.snapshot());
+  }
+
+  /** Limit of the license in force, read inside the caller's transaction (never cached). */
+  async currentLimit(db: Db): Promise<number | null> {
+    return (await currentLicense(db))?.studentLimit ?? null;
+  }
+
+  async status(): Promise<SubscriptionStatusDto> {
+    const snap = await this.snapshot();
+    const s = this.computed(snap);
+    const used = await countPlanStudents(this.prisma.client);
+    const limit = snap.license?.studentLimit ?? null;
+    const until = snap.license?.paidUntil ?? s.accessUntil;
+    return {
+      state: s.state,
+      reason: s.reason,
+      plan: snap.license?.plan ?? null,
+      paidUntil: snap.license?.paidUntil ?? null,
+      accessUntil: s.accessUntil,
+      daysLeft: daysBetween(this.today(), until),
+      studentLimit: limit,
+      studentsUsed: used,
+      nearLimit: isNearLimit(used, limit),
+      atLimit: isAtLimit(used, limit),
+      legalPending: snap.legal.pending,
+      legalDeadline: snap.legal.deadline,
+    };
+  }
+}

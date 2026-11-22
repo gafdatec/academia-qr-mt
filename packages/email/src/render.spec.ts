@@ -153,4 +153,33 @@ describe('renderEmail', () => {
       renderEmail('PAYMENT_OVERDUE', { guardianFirstName: 'Rosa', items: [] }, { appUrl }),
     ).rejects.toBeInstanceOf(EmailPayloadError);
   });
+
+  it('legal acceptance (B17): documents with version, SHA-256 and links on APP_URL only', async () => {
+    const sha = 'a'.repeat(64);
+    const p = {
+      academyName: 'Academia Demo',
+      legalName: 'Academia <b>Demo</b> S.A.C.',
+      customerDocument: 'RUC ********086',
+      acceptedBy: 'Ana Pérez',
+      acceptedAt: '2026-11-22T15:04:05.000Z',
+      documents: [
+        {
+          title: 'Términos y Condiciones del Servicio',
+          version: '1.0',
+          sha256: sha,
+          url: `${appUrl}/api/v1/legal/acceptances/0193a5b2-7c1d-7e2f-8a3b-4c5d6e7f8091/document`,
+        },
+      ],
+    };
+    const out = await renderEmail('LEGAL_ACCEPTANCE', p, { appUrl });
+    expect(out.html).toContain(sha);
+    expect(out.html).toContain('22/11/2026');
+    expect(out.html).toContain('href="https://asistencia.example.pe/api/v1/legal/acceptances/');
+    expect(out.html).not.toContain('<b>Demo</b>');
+    expect(out.text).toContain('Términos y Condiciones del Servicio (versión 1.0)');
+    const foreign = { ...p, documents: [{ ...p.documents[0], url: 'https://evil.example/x' }] };
+    await expect(renderEmail('LEGAL_ACCEPTANCE', foreign, { appUrl })).rejects.toThrow(
+      EmailPayloadError,
+    );
+  });
 });

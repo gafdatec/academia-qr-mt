@@ -16,6 +16,9 @@ x-api-env: &api-env
   JWT_ACCESS_SECRET: ${B14_JWT_SECRET}
   CRON_SECRET: ${B14_CRON_SECRET}
   QR_SIGNING_PRIVATE_KEY: ${B14_QR_KEY}
+  # B17: required in production (throwaway values; no license is activated here)
+  INSTANCE_ID: verify-b14
+  LICENSE_PUBLIC_KEY: Lc8m1Vz3x0bYb2l9Kc4Qf7Rr6Ss5Tt4Uu3Vv2Ww1Xx0
   STORAGE_DRIVER: s3
   S3_ENDPOINT: https://storage:9000
   S3_BUCKET: student-photos

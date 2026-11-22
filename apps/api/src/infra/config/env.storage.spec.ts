@@ -25,6 +25,8 @@ const prod: RawEnv = {
   MAIL_PROVIDER: 'mailtrap',
   MAILTRAP_API_TOKEN: 'mailtrap-secret-token-0123456789',
   MAIL_FROM: 'no-responder@asistencia.example.com',
+  INSTANCE_ID: 'academia-prod',
+  LICENSE_PUBLIC_KEY: 'Lc8m1Vz3x0bYb2l9Kc4Qf7Rr6Ss5Tt4Uu3Vv2Ww1Xx0',
 };
 
 const errorOf = (env: RawEnv): InvalidEnvironmentError => {

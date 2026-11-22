@@ -10,6 +10,7 @@ export const PUBLIC_KEY = 'alq:public';
 export const SELF_SERVICE_KEY = 'alq:self-service';
 export const PERMISSION_KEY = 'alq:permission';
 export const REQUIRE_SITE_KEY = 'alq:require-site';
+export const ALLOW_SUSPENDED_KEY = 'alq:allow-suspended';
 
 /** No authentication (login, refresh, health...). Everything else requires a session. */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
@@ -34,6 +35,13 @@ export const Permission = (resource: Resource, action: PermissionAction) =>
 
 /** The route needs one active site (x-site-id, or the single site of a SITE_ADMIN). */
 export const RequireSite = () => SetMetadata(REQUIRE_SITE_KEY, true);
+
+/**
+ * B17: the route stays open for staff while the subscription is SUSPENDED ("Mi plan": status,
+ * license activation, academy profile and legal documents). Public and self-service routes are
+ * always open; families are never blocked.
+ */
+export const AllowWhenSuspended = () => SetMetadata(ALLOW_SUSPENDED_KEY, true);
 
 /** Injects the {@link AccessContext} of the authenticated caller. */
 export const Ctx = createParamDecorator(

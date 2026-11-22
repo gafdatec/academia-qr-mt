@@ -30,6 +30,8 @@ import { ReportsModule } from './modules/reports/reports.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 import { SitesModule } from './modules/sites/sites.module.js';
 import { StudentsModule } from './modules/students/students.module.js';
+import { SubscriptionModule } from './modules/subscription/subscription.module.js';
+import { SubscriptionCoreModule } from './modules/subscription/subscription-core.module.js';
 import { UniformsModule } from './modules/uniforms/uniforms.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -42,6 +44,7 @@ import { UsersModule } from './modules/users/users.module.js';
     RedisModule,
     StorageModule,
     MailModule,
+    SubscriptionCoreModule,
     AuthCoreModule,
     AttendanceModule,
     AuditModule,
@@ -62,6 +65,7 @@ import { UsersModule } from './modules/users/users.module.js';
     SearchModule,
     SitesModule,
     StudentsModule,
+    SubscriptionModule,
     UniformsModule,
     ImportsModule,
     UsersModule,

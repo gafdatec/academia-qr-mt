@@ -115,6 +115,17 @@ const TITLES: Record<ErrorCode, string> = {
   IMPORT_PREVIEW_MISMATCH: 'File differs from the preview',
   IMPORT_ALREADY_APPLIED: 'File already loaded',
   IMPORT_NOTHING_TO_LOAD: 'Nothing to load',
+  SUBSCRIPTION_SUSPENDED: 'Subscription suspended',
+  PLAN_STUDENT_LIMIT: 'Student limit of the plan reached',
+  LICENSE_INVALID: 'Invalid license',
+  LICENSE_INSTANCE_MISMATCH: 'License issued for another installation',
+  LICENSE_OUTDATED: 'License older than the current one',
+  LICENSE_CUSTOMER_MISMATCH: 'License issued for another customer',
+  LICENSE_NOT_CONFIGURED: 'Licenses are not configured',
+  ACADEMY_PROFILE_REQUIRED: 'Academy legal profile required',
+  LEGAL_DOCUMENT_CHANGED: 'Legal document changed',
+  LEGAL_ACCEPTANCE_REQUIRED: 'Legal documents must be accepted',
+  LEGAL_TEMPLATE_INCOMPLETE: 'Legal templates are incomplete',
 };
 
 const CODE_BY_STATUS: Record<number, ErrorCode> = {

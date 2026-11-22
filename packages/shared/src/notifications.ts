@@ -58,6 +58,7 @@ export const EMAIL_TEMPLATES = [
   'PASSWORD_RESET',
   'ACCOUNT_WELCOME',
   'CLASS_CANCELLED',
+  'LEGAL_ACCEPTANCE',
 ] as const;
 export type EmailTemplateName = (typeof EMAIL_TEMPLATES)[number];
 
@@ -70,6 +71,8 @@ export const DEFAULT_ENABLED_EMAIL_TEMPLATES: readonly EmailTemplateName[] = [
   'PASSWORD_RESET',
   // B13: sent by hand only (debt reminder button), one per student and day
   'PAYMENT_OVERDUE',
+  // B17: proof of the accepted legal documents (academy + copy to Gafda)
+  'LEGAL_ACCEPTANCE',
 ];
 
 /** Mirrors the Prisma `EmailStatus` enum. */
@@ -129,6 +132,8 @@ export interface RemindersRunResultDto {
   dueSoon: number;
   overdue: number;
   siteSummaries: number;
+  /** B17: plan notices to the SYSTEM_ADMIN (expiry, grace, 90 % / 100 % of the limit). */
+  subscriptionNotices: number;
 }
 
 export interface MaintenanceRunResultDto {

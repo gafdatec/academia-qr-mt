@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { cleanupCatalog } from './catalog.js';
-import { createTestApp } from './create-test-app.js';
+import { createTestApp, type TestAppOptions } from './create-test-app.js';
 import { Fixtures, login } from './fixtures.js';
 import { Api, cleanupPeople } from './people.js';
 
@@ -14,8 +14,8 @@ export interface B13Context {
 }
 
 /** App + two sites + the four staff sessions (`system`, `general`, `site` of s1, `other` of s2). */
-export async function b13Setup(): Promise<B13Context> {
-  const app = await createTestApp();
+export async function b13Setup(options: TestAppOptions = {}): Promise<B13Context> {
+  const app = await createTestApp({}, [], options);
   const fx = new Fixtures(app);
   const api = new Api(app);
   const [s1, s2] = [await fx.site(1), await fx.site(2)];

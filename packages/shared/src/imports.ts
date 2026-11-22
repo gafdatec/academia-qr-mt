@@ -124,6 +124,8 @@ export interface ImportPreviewDto {
   issues: ImportIssue[];
   /** True when more than IMPORT_MAX_ISSUES issues were found (the counts stay complete). */
   issuesTruncated: boolean;
+  /** B17: room left in the plan (limit null = no limit). The load is rejected when it does not fit. */
+  planSlots?: { limit: number | null; used: number; free: number | null };
 }
 
 export interface ImportBatchDto {

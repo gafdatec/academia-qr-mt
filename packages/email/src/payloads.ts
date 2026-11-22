@@ -7,6 +7,7 @@ export const RENDERABLE_TEMPLATES = [
   'PAYMENT_RECEIPT',
   'CLASS_CANCELLED',
   'PAYMENT_OVERDUE',
+  'LEGAL_ACCEPTANCE',
 ] as const;
 export type RenderableTemplate = (typeof RENDERABLE_TEMPLATES)[number];
 
@@ -78,6 +79,28 @@ export const PaymentOverduePayloadSchema = z.object({
     .max(30),
 });
 
+/** Written by B17 when the SYSTEM_ADMIN accepts the legal documents (academy + copy to Gafda). */
+export const LegalAcceptancePayloadSchema = z.object({
+  academyName: name,
+  legalName: z.string().min(1).max(200),
+  /** Type and masked number, e.g. "RUC ********086". */
+  customerDocument: z.string().min(1).max(40),
+  acceptedBy: z.string().min(1).max(170),
+  acceptedAt: z.iso.datetime(),
+  documents: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(120),
+        version: z.string().min(1).max(10),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        url: z.url(),
+      }),
+    )
+    .min(1)
+    .max(3),
+});
+
+export type LegalAcceptancePayload = z.infer<typeof LegalAcceptancePayloadSchema>;
 export type PaymentOverduePayload = z.infer<typeof PaymentOverduePayloadSchema>;
 export type AttendancePayload = z.infer<typeof AttendancePayloadSchema>;
 export type PasswordResetPayload = z.infer<typeof PasswordResetPayloadSchema>;

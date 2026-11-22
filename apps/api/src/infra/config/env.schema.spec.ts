@@ -25,6 +25,8 @@ const prod: RawEnv = {
   MAIL_PROVIDER: 'mailtrap',
   MAILTRAP_API_TOKEN: 'mailtrap-secret-token-0123456789',
   MAIL_FROM: 'no-responder@asistencia.example.com',
+  INSTANCE_ID: 'academia-prod',
+  LICENSE_PUBLIC_KEY: 'Lc8m1Vz3x0bYb2l9Kc4Qf7Rr6Ss5Tt4Uu3Vv2Ww1Xx0',
 };
 
 const errorOf = (env: RawEnv): InvalidEnvironmentError => {
@@ -194,6 +196,8 @@ describe('loadConfig', () => {
         'ATTENDANCE_CONFIRMATION',
         'PASSWORD_RESET',
         'PAYMENT_OVERDUE',
+        // B17: proof of the accepted legal documents
+        'LEGAL_ACCEPTANCE',
       ]);
       expect(config.MAIL_AUTO_DISPATCH).toBe(true);
       expect(loadConfig({ ...base, NODE_ENV: 'test' }).MAIL_AUTO_DISPATCH).toBe(false);
@@ -253,6 +257,39 @@ describe('loadConfig', () => {
       );
       const error = errorOf({ ...base, MAIL_PROVIDER: 'mailtrap', MAILTRAP_API_TOKEN: 'tok-xyz' });
       expect(error.message).not.toContain('tok-xyz');
+    });
+  });
+
+  describe('B17 · subscription', () => {
+    it('INSTANCE_ID and LICENSE_PUBLIC_KEY are required in production', () => {
+      const { INSTANCE_ID: _i, LICENSE_PUBLIC_KEY: _k, ...rest } = prod;
+      expect(errorOf(rest).problems).toEqual(
+        expect.arrayContaining([
+          'INSTANCE_ID: is required in production',
+          'LICENSE_PUBLIC_KEY: is required in production',
+        ]),
+      );
+      expect(loadConfig(prod).INSTANCE_ID).toBe('academia-prod');
+    });
+
+    it('outside production: local instance id, sales contact defaults, formats checked', () => {
+      const c = loadConfig(base);
+      expect([c.INSTANCE_ID, c.LICENSE_PUBLIC_KEY]).toEqual(['local-dev', undefined]);
+      expect([c.SALES_CONTACT_WHATSAPP, c.SALES_CONTACT_EMAIL]).toEqual([
+        '51916501927',
+        'gafdatec@gmail.com',
+      ]);
+      const bad = errorOf({
+        ...base,
+        INSTANCE_ID: 'Academia X',
+        LICENSE_PUBLIC_KEY: 'short',
+        SALES_CONTACT_WHATSAPP: '+51 916',
+      }).problems;
+      expect(bad).toEqual([
+        'INSTANCE_ID: must look like "academia-x"',
+        'LICENSE_PUBLIC_KEY: must be 32 bytes in base64url (43 characters)',
+        'SALES_CONTACT_WHATSAPP: must be digits only, with country code',
+      ]);
     });
   });
 });

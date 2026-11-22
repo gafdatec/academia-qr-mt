@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import {
   AttendancePayloadSchema,
   ClassCancelledPayloadSchema,
+  LegalAcceptancePayloadSchema,
   PasswordResetPayloadSchema,
   PaymentOverduePayloadSchema,
   PaymentReceiptPayloadSchema,
@@ -12,6 +13,7 @@ import {
 } from './payloads.js';
 import { AttendanceEmail } from './templates/attendance.js';
 import { ClassCancelledEmail } from './templates/class-cancelled.js';
+import { LegalAcceptanceEmail } from './templates/legal-acceptance.js';
 import { PasswordResetEmail } from './templates/password-reset.js';
 import { PaymentOverdueEmail } from './templates/payment-overdue.js';
 import { PaymentReceiptEmail } from './templates/payment-receipt.js';
@@ -83,6 +85,12 @@ function element(
           portalUrl={new URL('/portal', opts.appUrl).toString()}
         />
       );
+    case 'LEGAL_ACCEPTANCE': {
+      const p = parse(template, LegalAcceptancePayloadSchema, payload);
+      const bad = p.documents.findIndex((d) => !sameOrigin(d.url, opts.appUrl));
+      if (bad >= 0) throw new EmailPayloadError(template, [`documents.${bad}.url`]);
+      return <LegalAcceptanceEmail p={p} />;
+    }
   }
 }
 

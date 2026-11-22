@@ -20,6 +20,9 @@ export const RESOURCES = [
   'reports',
   'audit',
   'imports',
+  'subscription',
+  'academy',
+  'legal',
 ] as const;
 export type Resource = (typeof RESOURCES)[number];
 
@@ -61,6 +64,12 @@ export const PERMISSIONS: Readonly<
   audit: { read: ['SYSTEM_ADMIN', 'GENERAL_ADMIN'] },
   // B15 bulk load from Excel: SYSTEM_ADMIN only (decision 28)
   imports: { read: ['SYSTEM_ADMIN'], write: ['SYSTEM_ADMIN'] },
+  // B17: plan status for every staff role; the license is activated by the SYSTEM_ADMIN
+  subscription: { read: STAFF_ROLES, write: ['SYSTEM_ADMIN'] },
+  // B17 "Mi plan" details and the academy legal profile (GENERAL_ADMIN reads)
+  academy: { read: ['SYSTEM_ADMIN', 'GENERAL_ADMIN'], write: ['SYSTEM_ADMIN'] },
+  // B17 accepted legal documents (copies with the owner's document): SYSTEM_ADMIN only
+  legal: { read: ['SYSTEM_ADMIN'], write: ['SYSTEM_ADMIN'] },
 };
 
 export function can(role: UserRole, resource: Resource, action: PermissionAction): boolean {

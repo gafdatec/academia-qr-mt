@@ -7,6 +7,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { type AuditEntry, AuditService } from '../audit/audit.service.js';
 import { deactivateAccount, lockStudent, type Tx } from '../people/people.db.js';
 import { assertSystemAdmin } from '../people/people-scope.js';
+import { PlanLimitService } from '../subscription/plan-limit.service.js';
 import { DeletedPhotoPurger } from './deleted-photo-purger.js';
 import { STUDENT_SELECT, toStudentDto } from './students.mapper.js';
 import { assertNoActiveEnrollments } from './students.rules.js';
@@ -20,6 +21,7 @@ export class StudentLifecycleService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly photos: DeletedPhotoPurger,
+    private readonly limit: PlanLimitService,
   ) {}
 
   /**
@@ -65,13 +67,20 @@ export class StudentLifecycleService {
       await lockStudent(tx, ctx, id, 'deleted');
       const current = await tx.student.findUniqueOrThrow({
         where: { id },
-        select: { siteId: true, deletedAt: true, site: { select: { deletedAt: true } } },
+        select: {
+          siteId: true,
+          status: true,
+          deletedAt: true,
+          site: { select: { deletedAt: true } },
+        },
       });
       if (current.site.deletedAt) {
         throw new AppException(HttpStatus.CONFLICT, 'SITE_NOT_ACTIVE', {
           detail: 'Restore the site of this student first.',
         });
       }
+      // B17: a restored ACTIVE/SUSPENDED student counts for the plan again.
+      if (current.status !== 'WITHDRAWN') await this.limit.assertRoom(tx, 1);
       await tx.student.update({ where: { id }, data: { deletedAt: null } });
       await this.record(tx, ctx, meta, {
         action: 'RESTORE',

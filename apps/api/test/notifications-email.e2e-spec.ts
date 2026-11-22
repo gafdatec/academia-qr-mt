@@ -264,7 +264,12 @@ describe('Email outbox: recipients, dispatcher, support view (e2e)', () => {
     const stats = await api.call('sys', 'get', '/email-outbox/stats');
     expect(stats.body).toMatchObject({
       provider: 'log',
-      enabledTemplates: ['ATTENDANCE_CONFIRMATION', 'PASSWORD_RESET', 'PAYMENT_OVERDUE'],
+      enabledTemplates: [
+        'ATTENDANCE_CONFIRMATION',
+        'PASSWORD_RESET',
+        'PAYMENT_OVERDUE',
+        'LEGAL_ACCEPTANCE', // B17
+      ],
     });
     expect(stats.body.sentToday).toBeGreaterThanOrEqual(1);
 

@@ -24,9 +24,9 @@ describe('permission matrix', () => {
     }
   });
 
-  it('GENERAL_ADMIN reads every staff resource except users and bulk loads', () => {
+  it('GENERAL_ADMIN reads every staff resource except users, bulk loads and legal copies', () => {
     for (const resource of RESOURCES) {
-      if (resource === 'users' || resource === 'imports') continue;
+      if (resource === 'users' || resource === 'imports' || resource === 'legal') continue;
       expect(can('GENERAL_ADMIN', resource, 'read')).toBe(true);
     }
     expect(can('GENERAL_ADMIN', 'users', 'read')).toBe(false);
@@ -40,6 +40,25 @@ describe('permission matrix', () => {
       can('SYSTEM_ADMIN', 'imports', 'read'),
       can('SYSTEM_ADMIN', 'imports', 'write'),
     ]).toEqual([true, true]);
+  });
+
+  it('B17: plan status for all staff; license, profile and legal copies only SYSTEM_ADMIN writes', () => {
+    for (const role of ['SYSTEM_ADMIN', 'GENERAL_ADMIN', 'SITE_ADMIN'] as const) {
+      expect(can(role, 'subscription', 'read')).toBe(true);
+    }
+    for (const role of ['GUARDIAN', 'STUDENT'] as const) {
+      for (const r of ['subscription', 'academy', 'legal'] as const) {
+        expect([can(role, r, 'read'), can(role, r, 'write')]).toEqual([false, false]);
+      }
+    }
+    for (const r of ['subscription', 'academy', 'legal'] as const) {
+      expect(can('SYSTEM_ADMIN', r, 'write')).toBe(true);
+      expect(can('SITE_ADMIN', r, 'write')).toBe(false);
+    }
+    expect([can('GENERAL_ADMIN', 'academy', 'read'), can('SITE_ADMIN', 'academy', 'read')]).toEqual(
+      [true, false],
+    );
+    expect(can('GENERAL_ADMIN', 'legal', 'read')).toBe(false);
   });
 
   it('guardians and students never reach staff-only resources', () => {
