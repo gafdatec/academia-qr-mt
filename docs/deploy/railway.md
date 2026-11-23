@@ -25,6 +25,7 @@
 | `cron-billing` | `docker/ops/Dockerfile` | `ops.sh billing` | — | — | `5 5 * * *` (00:05 Lima) | `docker/ops/**` |
 | `cron-maintenance` | `docker/ops/Dockerfile` | `ops.sh maintenance` | — | — | `30 8 * * *` (03:30 Lima) | `docker/ops/**` |
 | `cron-reminders` | `docker/ops/Dockerfile` | `ops.sh reminders` | — | — | `0 13 * * *` (08:00 Lima) | `docker/ops/**` |
+| `cron-purge` | `docker/ops/Dockerfile` | `ops.sh purge` | — | — | `10 9 * * *` (04:10 Lima) | `docker/ops/**` |
 | `db-backup` | `docker/ops/Dockerfile` | `ops.sh backup` | — | — | `0 7 * * *` (02:00 Lima) | `docker/ops/**` |
 | `Postgres` | plantilla `postgres` (18, volumen) | — | — | — | — | — |
 | `Redis` | plantilla `redis` (8.2, volumen) | — | — | — | — | — |
@@ -34,6 +35,7 @@
 - Réplicas: 1 por servicio. Reinicio: `ON_FAILURE` (los cron: `NEVER`; Railway reintenta en el siguiente horario).
 - El cron mínimo de Railway es cada 5 minutos y la hora puede variar unos minutos: **no hay cron de correos**; la API despacha el outbox tras cada commit y cada 30 s dentro del proceso (`MAIL_AUTO_DISPATCH`). `ops.sh email` existe para uso manual.
 - `cron-maintenance` también **borra del bucket `student-photos` las fotos de alumnos eliminados** que quedaron (fallo del bucket al eliminar, o datos anteriores a B16); la salida JSON trae `deletedStudentPhotosRemoved`.
+- **B19 · `cron-purge`** (`POST /cron/purge`): avisa al admin del sistema 30 días antes y anonimiza a los alumnos que dejaron la academia hace 2 años (y a sus apoderados sin otros hijos); los pagos guardan al pagador 5 años. Salida JSON solo con conteos (`noticed`, `students`, `guardians`, `payments`, `photoErrors`, `remaining`). Para revisar sin cambiar nada: `POST /cron/purge?dryRun=1`. Si `EMAIL_ENABLED_TEMPLATES` está definido a mano, agregar `RETENTION_NOTICE`. Las copias de seguridad conservan datos anonimizados hasta `BACKUP_RETENTION_DAYS` (30).
 - Solo `web` y `landing` tienen dominio. La API se alcanza por `http://api.railway.internal:4000` (red privada, WireGuard).
 
 ## 3. Variables

@@ -60,6 +60,7 @@ export const EMAIL_TEMPLATES = [
   'CLASS_CANCELLED',
   'LEGAL_ACCEPTANCE',
   'LEGAL_PRIVACY_UPDATE',
+  'RETENTION_NOTICE',
 ] as const;
 export type EmailTemplateName = (typeof EMAIL_TEMPLATES)[number];
 
@@ -76,6 +77,8 @@ export const DEFAULT_ENABLED_EMAIL_TEMPLATES: readonly EmailTemplateName[] = [
   'LEGAL_ACCEPTANCE',
   // B18: new version of the privacy policy, once per guardian and version (user 22-nov-2026)
   'LEGAL_PRIVACY_UPDATE',
+  // B19: SYSTEM_ADMIN, students to be anonymized in 30 days (a few per month)
+  'RETENTION_NOTICE',
 ];
 
 /** Mirrors the Prisma `EmailStatus` enum. */

@@ -123,6 +123,8 @@ export const ERROR_CODES = [
   'LEGAL_DOCUMENT_CHANGED',
   'LEGAL_ACCEPTANCE_REQUIRED',
   'LEGAL_TEMPLATE_INCOMPLETE',
+  // B19 · retention: anonymized people are never restored
+  'PERSON_ANONYMIZED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

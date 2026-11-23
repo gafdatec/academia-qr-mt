@@ -142,6 +142,8 @@ export const AUDIT_ACTIONS = [
   'LEAVE_REGISTERED',
   'DEBT_REMINDER_SENT',
   'IMPORT',
+  // B19: personal data replaced at the end of the retention period (system actor)
+  'ANONYMIZE',
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 
