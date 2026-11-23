@@ -23,6 +23,7 @@ export const RESOURCES = [
   'subscription',
   'academy',
   'legal',
+  'retention',
 ] as const;
 export type Resource = (typeof RESOURCES)[number];
 
@@ -70,6 +71,8 @@ export const PERMISSIONS: Readonly<
   academy: { read: ['SYSTEM_ADMIN', 'GENERAL_ADMIN'], write: ['SYSTEM_ADMIN'] },
   // B17 accepted legal documents (copies with the owner's document): SYSTEM_ADMIN only
   legal: { read: ['SYSTEM_ADMIN'], write: ['SYSTEM_ADMIN'] },
+  // F24 students the retention job will anonymize: the admins who see every site (like audit)
+  retention: { read: ['SYSTEM_ADMIN', 'GENERAL_ADMIN'] },
 };
 
 export function can(role: UserRole, resource: Resource, action: PermissionAction): boolean {

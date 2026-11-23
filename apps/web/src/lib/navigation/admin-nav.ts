@@ -15,6 +15,7 @@ import {
   QrCode,
   RefreshCw,
   ScrollText,
+  ShieldOff,
   Smartphone,
   Tags,
   UserCog,
@@ -192,6 +193,14 @@ export const ADMIN_NAV: readonly AdminNavSection[] = [
         href: '/admin/auditoria',
         icon: ScrollText,
         permission: { resource: 'audit', action: 'read' },
+      },
+      {
+        // F24: who the retention job (B19) will anonymize; SYSTEM/GENERAL_ADMIN
+        id: 'retention',
+        label: 'Datos por anonimizar',
+        href: '/admin/datos-por-anonimizar',
+        icon: ShieldOff,
+        permission: { resource: 'retention', action: 'read' },
       },
       {
         // F22: plan, students used, license and legal documents (B17); every staff role sees

@@ -4,7 +4,8 @@ import type { RetentionNoticePayload } from '../payloads.js';
 
 /**
  * B19: tells the SYSTEM_ADMIN, 30 days ahead, how many students who left will be anonymized
- * (Ley 29733: data kept only for the promised period). Counts only, no student names.
+ * (Ley 29733: data kept only for the promised period). Counts only, no student names: the
+ * link opens the list (F24), behind the sign-in.
  */
 export function RetentionNoticeEmail({ p, appUrl }: { p: RetentionNoticePayload; appUrl: string }) {
   const one = p.students === 1;
@@ -25,8 +26,8 @@ export function RetentionNoticeEmail({ p, appUrl }: { p: RetentionNoticePayload;
         del alumno y del apoderado que pagó durante {p.paymentYears} años (plazo tributario).
       </Text>
       <Text style={styles.text}>
-        Si {one ? 'ese alumno vuelve' : 'alguno vuelve'} a la academia, reactívalo antes de esa
-        fecha en <a href={appUrl}>Alumnos</a>.
+        Mira {one ? 'quién es' : 'quiénes son'} en <a href={appUrl}>Datos por anonimizar</a>. Si{' '}
+        {one ? 'ese alumno vuelve' : 'alguno vuelve'} a la academia, reactívalo antes de esa fecha.
       </Text>
       <Text style={styles.muted}>
         Lo exige la Ley 29733 de Protección de Datos Personales y así lo indican los documentos

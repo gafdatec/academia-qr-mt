@@ -59,7 +59,7 @@ export class RetentionNotices {
       `${one ? '1 alumno que dejó la academia cumplirá' : `${students} alumnos que dejaron la academia cumplirán`} ` +
       `${RETENTION_POLICY.studentYears} años desde su baja. El ${legalDate(on)} se anonimizarán sus datos ` +
       'personales y los de sus apoderados sin otros hijos en la academia (Ley 29733). ' +
-      'Si alguno regresa, reactívalo antes de esa fecha.';
+      'Mira quiénes son en «Datos por anonimizar». Si alguno regresa, reactívalo antes de esa fecha.';
     const { count } = await tx.notification.createMany({
       data: admins.map((a) => ({
         userId: a.id,

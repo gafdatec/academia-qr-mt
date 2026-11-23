@@ -9,6 +9,7 @@ import type { DevicesListParams } from './devices/devices-api';
 import type { EmailOutboxListParams } from './email-outbox/email-outbox-api';
 import type { GuardiansListParams } from './people/guardians-api';
 import type { StudentsListParams } from './people/students-api';
+import type { RetentionListParams } from './retention/retention-api';
 import type { SiteSelection } from './site/site-selection';
 import type { SitesListParams } from './sites/sites-api';
 import type { UsersListParams } from './users/users-api';
@@ -150,6 +151,10 @@ export const queryKeys = {
     list: (params: AuditListParams) => ['audit-logs', 'list', params] as const,
   },
   /** F7: phones that work offline (admin data, never by `x-site-id`). */
+  retention: {
+    all: ['retention-upcoming'] as const,
+    list: (params: RetentionListParams) => ['retention-upcoming', 'list', params] as const,
+  },
   devices: {
     all: ['devices'] as const,
     list: (params: DevicesListParams) => ['devices', 'list', params] as const,

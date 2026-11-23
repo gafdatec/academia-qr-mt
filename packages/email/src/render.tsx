@@ -126,7 +126,7 @@ function element(
       return (
         <RetentionNoticeEmail
           p={parse(template, RetentionNoticePayloadSchema, payload)}
-          appUrl={new URL('/admin/alumnos', opts.appUrl).toString()}
+          appUrl={new URL('/admin/datos-por-anonimizar', opts.appUrl).toString()}
         />
       );
   }

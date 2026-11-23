@@ -8,11 +8,32 @@ export interface WedgeOptions {
   maxGapMs?: number;
   minLength?: number;
   maxLength?: number;
+  /** Longest pause inside an academy code that is still the same reading (busy page). */
+  stallMs?: number;
+  /** Pauses of that kind accepted in one reading. */
+  maxStalls?: number;
 }
 
 export const WEDGE_MAX_GAP_MS = 50;
 export const WEDGE_MIN_LENGTH = 20;
 export const WEDGE_MAX_LENGTH = 512;
+/**
+ * F24 · while the scanner opens it saves the offline copy (device, roster, IndexedDB): the
+ * page can stop handling keys for a moment and the reader's keys arrive late. A pause up to
+ * this long, inside a text that starts like an academy code, does not cut the reading.
+ */
+export const WEDGE_STALL_MS = 1000;
+export const WEDGE_MAX_STALLS = 3;
+
+const CODE_START = 'alqr1';
+
+/**
+ * True when `text` (2+ characters) is the start of an academy code, with Caps Lock or not:
+ * `AL`, `ALQR1.Ab…`, `alqr1.aB…`. Only those may span a pause (a person never types like that).
+ */
+export function looksLikeCodeStart(text: string): boolean {
+  return text.length >= 2 && CODE_START.startsWith(text.slice(0, CODE_START.length).toLowerCase());
+}
 
 export interface Wedge {
   /**
@@ -29,39 +50,61 @@ export function createWedge(options: WedgeOptions = {}): Wedge {
   const maxGap = options.maxGapMs ?? WEDGE_MAX_GAP_MS;
   const minLength = options.minLength ?? WEDGE_MIN_LENGTH;
   const maxLength = options.maxLength ?? WEDGE_MAX_LENGTH;
+  const stallMs = options.stallMs ?? WEDGE_STALL_MS;
+  const maxStalls = options.maxStalls ?? WEDGE_MAX_STALLS;
+  /** Fast characters since the last pause. */
   let buffer = '';
+  /** Start of an academy code typed before one or more pauses (F24). */
+  let held = '';
+  let stalls = 0;
   let lastAt = 0;
   /** A burst longer than `maxLength`: nothing of it is read (not even its tail). */
   let overflow = false;
 
   const reset = () => {
     buffer = '';
+    held = '';
+    stalls = 0;
     lastAt = 0;
     overflow = false;
   };
+  /** A pause after `gap` ms that does not end the code being read. */
+  const isStall = (gap: number) =>
+    !overflow && gap <= stallMs && stalls < maxStalls && looksLikeCodeStart(held + buffer);
 
   return {
     get reading() {
-      return overflow || buffer.length >= 2;
+      return overflow || buffer.length >= 2 || held.length > 0;
     },
     reset,
     push(key, at) {
       if (key === 'Enter' || key === 'Tab') {
-        const text = overflow ? '' : buffer;
-        const fast = text.length > 0 && at - lastAt <= maxGap * 2;
+        const gap = at - lastAt;
+        // A new code typed after a cut one is read alone (its start is never glued to junk).
+        const text = overflow ? '' : held && !looksLikeCodeStart(buffer) ? held + buffer : buffer;
+        const fast = buffer.length > 0 && (gap <= maxGap * 2 || isStall(gap));
         reset();
         return fast && text.length >= minLength ? text : null;
       }
       if (key.length !== 1) return null;
-      if ((buffer.length > 0 || overflow) && at - lastAt > maxGap) {
+      const started = buffer.length > 0 || held.length > 0 || overflow;
+      if (started && at - lastAt > maxGap) {
+        if (isStall(at - lastAt)) {
+          held += buffer;
+          stalls += 1;
+        } else {
+          held = '';
+          stalls = 0;
+          overflow = false;
+        }
         buffer = '';
-        overflow = false;
       }
       lastAt = at;
       if (overflow) return null;
       buffer += key;
-      if (buffer.length > maxLength) {
+      if (held.length + buffer.length > maxLength) {
         buffer = '';
+        held = '';
         overflow = true;
       }
       return null;
