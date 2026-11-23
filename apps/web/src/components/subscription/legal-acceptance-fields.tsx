@@ -3,6 +3,7 @@
 import type { LegalAcceptanceInput, LegalDocumentDto, LegalDocumentId } from '@alq/shared';
 import { CircleCheck } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { changeKind, changeText } from '@/lib/legal/labels';
 import { LegalDocumentText, legalDocumentMeta } from './legal-document-view';
 
 export type LegalChecks = Partial<Record<LegalDocumentId, boolean>>;
@@ -53,6 +54,7 @@ export function LegalAcceptanceFields({
               {legalDocumentMeta(doc)}
               {doc.required ? '' : ' · se publica como la política de tu academia'}
             </p>
+            <LegalChangeNote doc={doc} />
           </div>
           <LegalDocumentText doc={doc} />
           <Checkbox
@@ -72,6 +74,29 @@ export function LegalAcceptanceFields({
             </li>
           ))}
         </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * F23 · why this document waits (B18 `lastAcceptedVersion`): first acceptance, a new version
+ * with its "qué cambió" lines, or the same version filled with new academy data.
+ */
+export function LegalChangeNote({ doc }: { doc: LegalDocumentDto }) {
+  const kind = changeKind(doc);
+  return (
+    <div className="mt-1 text-sm text-ink">
+      <p className="font-medium">{changeText(doc)}</p>
+      {kind === 'new-version' ? (
+        <>
+          <p className="mt-1 text-xs font-semibold text-heading">Qué cambió</p>
+          <ul className="list-disc pl-5 text-sm">
+            {doc.changes.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
       ) : null}
     </div>
   );

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand/wordmark';
+import { LegalLinks } from '@/components/legal/legal-links';
 import { Button } from '@/components/ui/button';
 import { useSessionSource } from '@/lib/offline/offline-context';
 import { isFamilyOfflineRoute } from '@/lib/offline/session-cache';
@@ -113,6 +114,12 @@ export function PortalShell({ me, children }: { me: MeResponse; children: ReactN
       >
         {offlineSession && !isFamilyOfflineRoute(pathname) ? <PortalOfflineNotice /> : children}
       </main>
+      {/* F23: the academy's privacy policy and terms (B18), also linked from every family email. */}
+      <footer className="border-t border-line print:hidden">
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6 xl:max-w-7xl xl:px-8">
+          <LegalLinks />
+        </div>
+      </footer>
     </>
   );
 }

@@ -16,12 +16,14 @@ import {
 } from '@/lib/subscription/labels';
 import { useSubscriptionStatus } from '@/lib/subscription/subscription-api';
 import { cn } from '@/lib/utils';
+import { LegalUpdateDialog } from './legal-update-dialog';
 
 /**
  * F22 · plan state in the admin shell (B17). While SUSPENDED the staff only reach "Mi plan"
  * (the API answers 402 everywhere else): any other screen shows the notice. Otherwise one
  * line on top of the screen when something needs attention. Without a status (loading, error,
  * offline session) nothing changes: the API still enforces the plan.
+ * F23: the SYSTEM_ADMIN gets the mandatory legal dialog while documents are pending.
  */
 export function SubscriptionGate({
   me,
@@ -35,12 +37,23 @@ export function SubscriptionGate({
   const pathname = usePathname();
   const status = useSubscriptionStatus(enabled);
   const data = enabled ? status.data : undefined;
+  // F23: same place in both branches, so "Revisar después" survives the suspended screen.
+  const legal =
+    data?.legalPending && can(me.role, 'legal', 'write') ? (
+      <LegalUpdateDialog status={data} />
+    ) : null;
   if (data?.state === 'SUSPENDED' && !isNavItemActive(pathname, MY_PLAN_HREF)) {
-    return <SuspendedNotice me={me} status={data} />;
+    return (
+      <>
+        {legal}
+        <SuspendedNotice me={me} status={data} />
+      </>
+    );
   }
   const notice = data ? subscriptionNotice(data, me.role) : null;
   return (
     <>
+      {legal}
       {notice ? <SubscriptionBanner notice={notice} /> : null}
       {children}
     </>

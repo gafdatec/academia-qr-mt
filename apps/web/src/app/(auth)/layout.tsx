@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand/wordmark';
+import { LegalLinks } from '@/components/legal/legal-links';
 
 /**
  * Auth screens: club stripes as the single bold element (top band on phones, side panel on
- * desktop); the form stays quiet, left-aligned and narrow.
+ * desktop); the form stays quiet, left-aligned and narrow. F23: links to the legal pages.
  */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -17,7 +18,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="flex justify-center px-6 py-10 lg:items-center lg:py-16">
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="w-full max-w-sm">
+          {children}
+          {/* F23: the public terms and privacy policy (B18), before signing in. */}
+          <LegalLinks className="mt-10 border-t border-line pt-3" />
+        </div>
       </main>
     </div>
   );

@@ -166,6 +166,13 @@ export const queryKeys = {
     preview: ['subscription', 'legal-preview'] as const,
     acceptances: ['subscription', 'legal-acceptances'] as const,
   },
+  /** F23 · public legal pages (B18): no session, no `x-site-id`. */
+  legal: {
+    all: ['legal'] as const,
+    versions: (doc: string) => ['legal', 'versions', doc] as const,
+    document: (doc: string, version: string | null) =>
+      ['legal', 'document', doc, version ?? 'current'] as const,
+  },
   qr: {
     publicKey: ['qr', 'public-key'] as const,
     student: (studentId: string) => ['qr', 'student', studentId] as const,
