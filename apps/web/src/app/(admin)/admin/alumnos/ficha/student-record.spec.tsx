@@ -185,7 +185,11 @@ describe('StudentRecordPage', () => {
       status: 'SUSPENDED',
       guardians: [studentLink({ imageConsent: false })],
     });
-    renderAdmin(SITE_ADMIN, <StudentRecordPage />, () => json(suspended));
+    // B20: only the student route answers the student; the rest (enrollments, billing…) 404 as
+    // in `base`, so no section receives a student where it expects a page of items.
+    renderAdmin(SITE_ADMIN, <StudentRecordPage />, (call) =>
+      call.path === `/students/${STUDENT_ID}` ? json(suspended) : base(call),
+    );
     const create = await screen.findByRole('button', { name: /Crear cuenta/ });
     expect(create.hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(/Solo los alumnos activos/)).toBeTruthy();
@@ -196,10 +200,12 @@ describe('StudentRecordPage', () => {
   it('loads the photo from a signed URL and refuses unsafe ones', async () => {
     const withPhoto = student({ hasPhoto: true });
     let url = 'https://abc.supabase.co/storage/v1/object/sign/student-photos/x.jpg?token=t';
-    const handler = (call: ApiCall) =>
-      call.path.endsWith('/photo-url')
-        ? json({ url, expiresAt: '2099-01-01T00:00:00Z' })
-        : json(withPhoto);
+    // B20: the student only on its own route (the rest as in `base`): this test waits 20 ms, enough
+    // for the enrollments list to get a student instead of a page (TypeError reading `length`).
+    const handler = (call: ApiCall) => {
+      if (call.path.endsWith('/photo-url')) return json({ url, expiresAt: '2099-01-01T00:00:00Z' });
+      return call.path === `/students/${STUDENT_ID}` ? json(withPhoto) : base(call);
+    };
     renderAdmin(SITE_ADMIN, <StudentRecordPage />, handler);
     const img = await screen.findByRole('img', { name: 'Foto de Mateo Quispe Huamán' });
     expect(img.getAttribute('src')).toBe(url);

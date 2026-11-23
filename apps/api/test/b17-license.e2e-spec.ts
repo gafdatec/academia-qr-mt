@@ -209,9 +209,11 @@ describe('B17 · license activation and legal acceptance (e2e)', () => {
   });
 
   it('new profile data → documents pending (14 days) → accepted again without a new license', async () => {
+    // B20: an address never used before. A fixed one was already accepted by an earlier run on
+    // the same database, so its documents were not pending any more (acceptances are kept).
     const changed = await c.api
       .call('system', 'put', '/academy-profile')
-      .send({ ...PROFILE, address: 'Av. Nueva 456, Surco, Lima' });
+      .send({ ...PROFILE, address: `Av. Nueva ${Date.now()}, Surco, Lima` });
     expect(changed.status).toBe(200);
     const st = await c.api.call('site', 'get', '/subscription/status');
     expect(st.body).toMatchObject({
