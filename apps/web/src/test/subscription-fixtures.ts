@@ -79,8 +79,10 @@ export function legalPreview(accepted: Partial<Record<string, boolean>> = {}): L
     version: '1.0',
     effectiveFrom: '2026-11-22',
     required: d.required,
+    changes: ['Primera versión.'],
     content: `# ${d.title}\n\nTexto de **prueba** <b>sin html</b>.`,
     contentHash: HASH(i + 1),
     accepted: accepted[d.id] ?? false,
+    lastAcceptedVersion: null,
   }));
 }

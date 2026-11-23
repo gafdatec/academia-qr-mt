@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { LegalCatalog } from '@alq/shared';
 import type { Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -8,7 +9,10 @@ import { loadConfig, type RawEnv } from '../../src/infra/config/env.schema.js';
 import { loadEnvFile } from '../../src/infra/config/load-env-file.js';
 import { configureApp } from '../../src/infra/http/configure-app.js';
 import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
-import { LEGAL_PARAMS_TOKEN } from '../../src/modules/subscription/legal.tokens.js';
+import {
+  LEGAL_CATALOG_TOKEN,
+  LEGAL_PARAMS_TOKEN,
+} from '../../src/modules/subscription/legal.tokens.js';
 import { SubscriptionService } from '../../src/modules/subscription/subscription.service.js';
 import {
   AlwaysActiveSubscription,
@@ -23,6 +27,8 @@ export interface TestAppOptions {
    * suites move their clock weeks or months ahead and must never be suspended by it.
    */
   realSubscription?: boolean;
+  /** B18: versions of the legal documents (default: the real `LEGAL_VERSIONS`). */
+  legalCatalog?: LegalCatalog;
 }
 
 /** Fixed Ed25519 seed for e2e only (any 32 bytes are a valid key); never used outside tests. */
@@ -71,6 +77,9 @@ export async function createTestApp(
     .useValue(config)
     .overrideProvider(LEGAL_PARAMS_TOKEN)
     .useValue(TEST_LEGAL_PARAMS);
+  if (options.legalCatalog) {
+    builder = builder.overrideProvider(LEGAL_CATALOG_TOKEN).useValue(options.legalCatalog);
+  }
   if (!options.realSubscription) {
     builder = builder.overrideProvider(SubscriptionService).useClass(AlwaysActiveSubscription);
   }

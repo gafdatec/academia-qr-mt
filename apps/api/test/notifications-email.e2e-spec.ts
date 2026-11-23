@@ -269,6 +269,7 @@ describe('Email outbox: recipients, dispatcher, support view (e2e)', () => {
         'PASSWORD_RESET',
         'PAYMENT_OVERDUE',
         'LEGAL_ACCEPTANCE', // B17
+        'LEGAL_PRIVACY_UPDATE', // B18
       ],
     });
     expect(stats.body.sentToday).toBeGreaterThanOrEqual(1);
