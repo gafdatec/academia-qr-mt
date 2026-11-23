@@ -25,6 +25,7 @@ export const ACTION_LABELS: Record<AuditActionName, string> = {
   LEAVE_REGISTERED: 'Descanso registrado',
   DEBT_REMINDER_SENT: 'Correo de deuda enviado',
   IMPORT: 'Carga masiva',
+  ANONYMIZE: 'Anonimización',
 };
 
 export const ACTION_TONES: Record<AuditActionName, Tone> = {
@@ -49,6 +50,7 @@ export const ACTION_TONES: Record<AuditActionName, Tone> = {
   LEAVE_REGISTERED: 'neutral',
   DEBT_REMINDER_SENT: 'neutral',
   IMPORT: 'neutral',
+  ANONYMIZE: 'neutral',
 };
 
 /** Entities the API audits today (snake_case, `AuditEntry.entity`), in filter order. */

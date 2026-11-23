@@ -53,10 +53,10 @@ backup() {
 }
 
 case "${1:-help}" in
-  billing | maintenance | reminders | email) cron_job "$1" ;;
+  billing | maintenance | reminders | email | purge) cron_job "$1" ;;
   backup) backup ;;
   *)
-    echo "usage: ops.sh billing|maintenance|reminders|email|backup" >&2
+    echo "usage: ops.sh billing|maintenance|reminders|email|purge|backup" >&2
     exit 2
     ;;
 esac

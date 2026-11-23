@@ -165,6 +165,7 @@ enum EmailTemplate {
   CLASS_CANCELLED
   LEGAL_ACCEPTANCE
   LEGAL_PRIVACY_UPDATE
+  RETENTION_NOTICE // B19: SYSTEM_ADMIN, students about to be anonymized
 }
 
 enum EmailStatus {
@@ -197,6 +198,7 @@ enum AuditAction {
   LEAVE_REGISTERED
   DEBT_REMINDER_SENT
   IMPORT
+  ANONYMIZE // B19: personal data replaced at the end of the retention period
 }
 
 // B17 · plans and subscription (decisions 33–38)
@@ -436,6 +438,13 @@ model Student {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  /// B19: first departure (withdrawn, or deleted without being withdrawn). Kept by a DB trigger:
+  /// set on leaving, cleared when the student is live and not withdrawn again. Never written by the app.
+  leftAt         DateTime?     @map("left_at") @db.Timestamptz(3)
+  /// B19: the SYSTEM_ADMIN was told this student will be anonymized (>= 30 days before)
+  purgeNoticeAt  DateTime?     @map("purge_notice_at") @db.Timestamptz(3)
+  /// B19: personal data replaced (2 years after `leftAt`); the row can never be restored
+  anonymizedAt   DateTime?     @map("anonymized_at") @db.Timestamptz(3)
 
   user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   site        Site              @relation(fields: [siteId], references: [id], onDelete: Restrict)
@@ -477,6 +486,8 @@ model Guardian {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  /// B19: personal data replaced once all their children were anonymized; never restored
+  anonymizedAt   DateTime?    @map("anonymized_at") @db.Timestamptz(3)
 
   user     User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   students StudentGuardian[]
@@ -744,6 +755,10 @@ model Payment {
   voidedById        String?       @map("voided_by_id") @db.Uuid
   voidedAt          DateTime?     @map("voided_at") @db.Timestamptz(3)
   voidReason        String?       @map("void_reason") @db.VarChar(300)
+  /// B19: copied when the student is anonymized (tax period): student name + primary guardian
+  /// name and document. Cleared 5 years after `paidAt` (`payerClearedAt`).
+  payerSnapshot     Json?         @map("payer_snapshot")
+  payerClearedAt    DateTime?     @map("payer_cleared_at") @db.Timestamptz(3)
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 

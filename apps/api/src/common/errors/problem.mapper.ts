@@ -126,6 +126,7 @@ const TITLES: Record<ErrorCode, string> = {
   LEGAL_DOCUMENT_CHANGED: 'Legal document changed',
   LEGAL_ACCEPTANCE_REQUIRED: 'Legal documents must be accepted',
   LEGAL_TEMPLATE_INCOMPLETE: 'Legal templates are incomplete',
+  PERSON_ANONYMIZED: 'Personal data anonymized',
 };
 
 const CODE_BY_STATUS: Record<number, ErrorCode> = {

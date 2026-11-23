@@ -27,6 +27,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { OfflineSyncModule } from './modules/offline-sync/offline.module.js';
 import { QrModule } from './modules/qr/qr.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { RetentionModule } from './modules/retention/retention.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 import { SitesModule } from './modules/sites/sites.module.js';
 import { StudentsModule } from './modules/students/students.module.js';
@@ -62,6 +63,7 @@ import { UsersModule } from './modules/users/users.module.js';
     OfflineSyncModule,
     QrModule,
     ReportsModule,
+    RetentionModule,
     SearchModule,
     SitesModule,
     StudentsModule,

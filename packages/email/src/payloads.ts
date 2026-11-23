@@ -9,6 +9,7 @@ export const RENDERABLE_TEMPLATES = [
   'PAYMENT_OVERDUE',
   'LEGAL_ACCEPTANCE',
   'LEGAL_PRIVACY_UPDATE',
+  'RETENTION_NOTICE',
 ] as const;
 export type RenderableTemplate = (typeof RENDERABLE_TEMPLATES)[number];
 
@@ -114,6 +115,20 @@ export const LegalPrivacyUpdatePayloadSchema = z.object({
   privacyUrl: z.url(),
 });
 
+/**
+ * Written by B19 `RetentionNotices`: one email per SYSTEM_ADMIN when students reach the notice
+ * window. Counts and dates only (never names of the students).
+ */
+export const RetentionNoticePayloadSchema = z.object({
+  firstName: name,
+  academyName: name,
+  students: z.number().int().min(1).max(100_000),
+  anonymizeOn: isoDate,
+  studentYears: z.number().int().min(1).max(10),
+  paymentYears: z.number().int().min(1).max(20),
+});
+
+export type RetentionNoticePayload = z.infer<typeof RetentionNoticePayloadSchema>;
 export type LegalPrivacyUpdatePayload = z.infer<typeof LegalPrivacyUpdatePayloadSchema>;
 export type LegalAcceptancePayload = z.infer<typeof LegalAcceptancePayloadSchema>;
 export type PaymentOverduePayload = z.infer<typeof PaymentOverduePayloadSchema>;

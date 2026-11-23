@@ -12,7 +12,13 @@ import type { RequestMeta } from '../../common/auth/request-meta.js';
 import { AppException } from '../../common/errors/app.exception.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { type AuditEntry, AuditService } from '../audit/audit.service.js';
-import { deactivateAccount, guardianNotFound, lockGuardian, type Tx } from '../people/people.db.js';
+import {
+  deactivateAccount,
+  guardianNotFound,
+  lockGuardian,
+  personAnonymized,
+  type Tx,
+} from '../people/people.db.js';
 import {
   assertStaffCaller,
   assertSystemAdmin,
@@ -138,6 +144,11 @@ export class GuardiansService {
     assertSystemAdmin(ctx);
     return this.prisma.client.$transaction(async (tx) => {
       await lockGuardian(tx, ctx, id, 'deleted');
+      const { anonymizedAt } = await tx.guardian.findUniqueOrThrow({
+        where: { id },
+        select: { anonymizedAt: true },
+      });
+      if (anonymizedAt) throw personAnonymized();
       const row = await tx.guardian.update({
         where: { id },
         data: { deletedAt: null },

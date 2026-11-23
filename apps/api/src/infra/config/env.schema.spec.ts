@@ -200,6 +200,8 @@ describe('loadConfig', () => {
         'LEGAL_ACCEPTANCE',
         // B18: new version of the privacy policy, once per guardian
         'LEGAL_PRIVACY_UPDATE',
+        // B19: students about to be anonymized, to the SYSTEM_ADMIN
+        'RETENTION_NOTICE',
       ]);
       expect(config.MAIL_AUTO_DISPATCH).toBe(true);
       expect(loadConfig({ ...base, NODE_ENV: 'test' }).MAIL_AUTO_DISPATCH).toBe(false);

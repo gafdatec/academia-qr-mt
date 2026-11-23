@@ -5,7 +5,7 @@ import type { RequestMeta } from '../../common/auth/request-meta.js';
 import { AppException } from '../../common/errors/app.exception.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { type AuditEntry, AuditService } from '../audit/audit.service.js';
-import { deactivateAccount, lockStudent, type Tx } from '../people/people.db.js';
+import { deactivateAccount, lockStudent, personAnonymized, type Tx } from '../people/people.db.js';
 import { assertSystemAdmin } from '../people/people-scope.js';
 import { PlanLimitService } from '../subscription/plan-limit.service.js';
 import { DeletedPhotoPurger } from './deleted-photo-purger.js';
@@ -71,9 +71,11 @@ export class StudentLifecycleService {
           siteId: true,
           status: true,
           deletedAt: true,
+          anonymizedAt: true,
           site: { select: { deletedAt: true } },
         },
       });
+      if (current.anonymizedAt) throw personAnonymized();
       if (current.site.deletedAt) {
         throw new AppException(HttpStatus.CONFLICT, 'SITE_NOT_ACTIVE', {
           detail: 'Restore the site of this student first.',

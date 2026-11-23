@@ -195,6 +195,8 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
     'Debes aceptar los términos del servicio y el contrato de encargo de tratamiento de datos.',
   LEGAL_TEMPLATE_INCOMPLETE:
     'Los documentos legales no están completos en esta instalación. Escríbele a Gafda.',
+  PERSON_ANONYMIZED:
+    'Sus datos personales se anonimizaron al terminar el plazo de conservación: ya no se puede restaurar. Regístralo de nuevo si vuelve.',
 };
 
 function fallbackByStatus(status: number): string {

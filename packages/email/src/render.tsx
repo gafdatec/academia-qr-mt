@@ -12,6 +12,7 @@ import {
   PaymentReceiptPayloadSchema,
   RENDERABLE_TEMPLATES,
   type RenderableTemplate,
+  RetentionNoticePayloadSchema,
 } from './payloads.js';
 import { AttendanceEmail } from './templates/attendance.js';
 import { ClassCancelledEmail } from './templates/class-cancelled.js';
@@ -20,6 +21,7 @@ import { LegalPrivacyUpdateEmail } from './templates/legal-privacy-update.js';
 import { PasswordResetEmail } from './templates/password-reset.js';
 import { PaymentOverdueEmail } from './templates/payment-overdue.js';
 import { PaymentReceiptEmail } from './templates/payment-receipt.js';
+import { RetentionNoticeEmail } from './templates/retention-notice.js';
 
 export interface RenderOptions {
   /** Public web origin (APP_URL). Links in emails only point here. */
@@ -120,6 +122,13 @@ function element(
       }
       return <LegalPrivacyUpdateEmail p={p} />;
     }
+    case 'RETENTION_NOTICE':
+      return (
+        <RetentionNoticeEmail
+          p={parse(template, RetentionNoticePayloadSchema, payload)}
+          appUrl={new URL('/admin/alumnos', opts.appUrl).toString()}
+        />
+      );
   }
 }
 

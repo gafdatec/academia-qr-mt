@@ -14,6 +14,7 @@ export const TEMPLATE_LABELS: Record<EmailTemplateName, string> = {
   LEGAL_ACCEPTANCE: 'Aceptación de documentos legales',
   // B18: new version of the privacy policy, one per guardian
   LEGAL_PRIVACY_UPDATE: 'Política de privacidad actualizada',
+  RETENTION_NOTICE: 'Datos por anonimizar',
 };
 
 export const STATUS_LABELS: Record<EmailStatusName, string> = {

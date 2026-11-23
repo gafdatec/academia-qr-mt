@@ -13,6 +13,12 @@ export const studentNotFound = () =>
 export const guardianNotFound = () =>
   new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', { detail: 'Guardian not found.' });
 
+/** B19: an anonymized student or guardian is gone for good (the database refuses it too). */
+export const personAnonymized = () =>
+  new AppException(HttpStatus.CONFLICT, 'PERSON_ANONYMIZED', {
+    detail: 'The personal data was anonymized at the end of the retention period.',
+  });
+
 type State = 'live' | 'deleted';
 
 /**
