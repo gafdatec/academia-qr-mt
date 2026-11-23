@@ -53,6 +53,15 @@ describe('PortalShell', () => {
     ).toEqual(['Inicio', 'Mi QR']);
   });
 
+  it('links the privacy policy and the terms in the footer (F23)', () => {
+    renderPortal(PARENT, <PortalShell me={PARENT}>contenido</PortalShell>, familyApi('GUARDIAN'));
+    const legal = within(screen.getByRole('navigation', { name: 'Documentos legales' }));
+    expect(legal.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Términos y condiciones', '/legal/terminos'],
+      ['Política de privacidad', '/legal/privacidad'],
+    ]);
+  });
+
   it('shows the notifications bell online without x-site-id (F10)', async () => {
     const calls = renderPortal(
       PARENT,

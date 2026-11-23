@@ -38,7 +38,7 @@ export default defineConfig({
     {
       name: 'desktop',
       testMatch:
-        /(auth|billing|f15|f16|imports|reports|layout|wide|dialogs|reader|my-plan)\.spec\.ts$/,
+        /(auth|billing|f15|f16|imports|reports|layout|wide|dialogs|reader|my-plan|legal)\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
