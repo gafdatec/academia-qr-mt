@@ -10,7 +10,7 @@ Edita `BRAND_CONFIG` en `packages/shared/src/brand.ts`:
 
 | Campo | Para qué sirve | Ejemplo |
 | --- | --- | --- |
-| `name` | Nombre completo: títulos, recibos, correos, remitente por defecto | `Academia Deportiva Los Andes` |
+| `name` | Nombre completo: títulos, recibos, correos, remitente por defecto (si `MAIL_FROM` no trae nombre) | `Academia Deportiva Los Andes` |
 | `shortName` | Nombre corto: menú lateral, login, app instalada | `Los Andes` |
 | `subtitle` | Segunda línea bajo el nombre (puede ir vacía `''`) | `Escuela de fútbol` |
 | `initials` | 1 a 3 letras: ícono de la app, favicon, menú contraído | `LA` |
@@ -44,7 +44,7 @@ el repositorio base, regenera esos valores para que el test que los compara siga
    - `QR_SIGNING_PRIVATE_KEY`: `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`
    - `NEXT_PUBLIC_QR_PUBLIC_KEY`: la que devuelve `GET /api/v1/qr/public-key` con esa clave.
    - `JWT_ACCESS_SECRET`, `CRON_SECRET`: valores aleatorios nuevos.
-3. Base de datos, Redis y bucket propios; `MAIL_FROM` / `MAIL_FROM_NAME` de la academia.
+3. Base de datos, Redis y bucket propios. Correo (B21, decisión 45): la misma cuenta de Mailtrap y el mismo subdominio de envío de GafdaTec para todas; `MAIL_FROM` = `Nombre de la academia <INSTANCE_ID@notificaciones…>` y `MAIL_REPLY_TO` = su correo real (ver `docs/deploy/railway.md` §3 y §5). Sin DNS nuevos.
 4. Datos iniciales: `SEED_DEMO=false` y un `SEED_ADMIN_*` real (ver `packages/database/.env.example`).
    Los alumnos y apoderados se cargan con la plantilla Excel (Carga masiva).
 

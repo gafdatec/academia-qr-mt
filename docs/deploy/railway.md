@@ -70,7 +70,8 @@
 | `S3_URL_STYLE` | `virtual` |
 | `MAIL_PROVIDER` | `mailtrap` |
 | `MAILTRAP_API_TOKEN` | **lo pega el usuario** (token de envío del dominio en Mailtrap) |
-| `MAIL_FROM` | `Academia Demo <support@academia.example.com>` |
+| `MAIL_FROM` | **B21**: nombre de la academia + dirección propia en el subdominio de envío de GafdaTec, con su `INSTANCE_ID` como parte local: `Academia X <academia-x@notificaciones.example.com>`. El nombre es lo que ve la familia en su bandeja (gana sobre `MAIL_FROM_NAME`) |
+| `MAIL_REPLY_TO` | **B21**, recomendada: correo **real** de la academia (puede ser Gmail), p. ej. `contacto@academiax.pe`. Las respuestas de las familias le llegan a ella y el pie de los correos invita a responder; sin esta variable el pie dice "no respondas" |
 | `SEED_ADMIN_EMAIL` | `admin@academia.example.com` |
 | `SEED_ADMIN_PASSWORD` | **temporal**, la pega el usuario; se **borra** después del primer ingreso |
 | `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
@@ -121,7 +122,16 @@ node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-licen
 
 Notas: en la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar el CNAME de `@` en amarillo aunque funcione. No borrar y volver a crear un dominio muchas veces (Let's Encrypt limita 5 certificados por semana).
 
-**Mailtrap (correo de envío, sin buzón):** agregar `academia.example.com` como dominio de envío y copiar en Namecheap los registros que muestra (verificación, DKIM, SPF y DMARC). Como el dominio **no recibe correo** (sin MX), el SPF solo autoriza a Mailtrap y el DMARC empieza con `p=none` sin dirección de reportes. El pie de los correos ya pide no responder.
+**Mailtrap (correo de envío, sin buzón; B21, decisión 45):** una sola cuenta de GafdaTec y **un solo subdominio de envío para todas las academias** (p. ej. `notificaciones.example.com`). Se configura **una vez**: agregarlo en Mailtrap como dominio de envío y copiar en el DNS del dominio de GafdaTec los registros que muestra (verificación, DKIM, SPF y DMARC). Como el subdominio **no recibe correo** (sin MX), el SPF solo autoriza a Mailtrap y el DMARC empieza con `p=none` sin dirección de reportes.
+- **Academia nueva:** no se toca el DNS del correo. Basta con `MAIL_FROM` (su nombre + `<INSTANCE_ID>@notificaciones…`), `MAIL_REPLY_TO` (su correo real) y el mismo `MAILTRAP_API_TOKEN` de la cuenta. Mailtrap acepta cualquier dirección dentro del subdominio verificado: no hay buzones que crear.
+- **No usar el dominio propio de la academia** como remitente: habría que verificar sus DNS en Mailtrap y depender de que los configure bien.
+- **Una sola reputación:** todas las academias comparten la cuenta y el subdominio. Un envío masivo indebido o muchas direcciones inválidas en una afecta a todas: revisar en Mailtrap los rebotes y quejas por academia (categoría = plantilla; la dirección del remitente dice de qué instalación es).
+  Mitigaciones (B21-A MEDIO-03):
+  - **Quién recibe:** el sistema solo escribe a los correos de apoderados y personal registrados en esa instalación (nunca listas externas ni campañas), con un correo por alumno y día como máximo (decisión 17).
+  - **Revisión semanal:** en Mailtrap (*Email Logs* / *Stats*), revisar rebotes y quejas de los envíos de cada remitente (`<INSTANCE_ID>@…`). Si una supera ~5 % de rebotes o tiene quejas, pedirle que corrija los correos de sus apoderados.
+  - **Corte por academia:** si una instalación daña la reputación, poner en ella `MAIL_PROVIDER=log` (deja de enviar al instante; los correos quedan en el log sin datos personales) hasta corregirlo. Las demás academias no se tocan.
+  - **Token:** `MAILTRAP_API_TOKEN` con el menor permiso posible (solo el dominio de envío, nunca de administrador de la cuenta); si se filtra en una instalación, regenerarlo en Mailtrap y actualizarlo en todas.
+- **Plan:** el gratis (150 correos al día, compartidos) no alcanza; Basic (US$15, 10.000/mes, sin tope diario) cubre unas 10 academias de 80 alumnos (~1.000 correos/mes cada una).
 
 ## 6. Primer despliegue (orden)
 
@@ -129,7 +139,7 @@ Notas: en la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar
 2. Primer despliegue de `api`: el log del pre-deploy debe mostrar `deploy-db: OK` y `system admin created`.
 3. Dominios + DNS; esperar el certificado.
 4. Ingresar en `https://sistema.academia.example.com` como `admin@academia.example.com`, cambiar la contraseña, y **borrar `SEED_ADMIN_PASSWORD`** de `api`.
-5. Pruebas en producción (B14-E): escaneo con el celular, modo offline, pago, foto, correo real, ejecución manual de cada cron y del backup, restauración de prueba.
+5. Pruebas en producción (B14-E): escaneo con el celular, modo offline, pago, foto, correo real (B21: llega con el nombre de la academia, el pie invita a responder y la respuesta llega al correo de `MAIL_REPLY_TO`), ejecución manual de cada cron y del backup, restauración de prueba.
 
 ## 7. Backups y restauración
 
@@ -142,19 +152,18 @@ Notas: en la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar
 - `APP_DB_PASSWORD`: regenerar la variable compartida y redesplegar `api` (el pre-deploy actualiza la contraseña de `alq_app`).
 - `CRON_SECRET` (B20, sin cortes; hacerlo si se filtró o una vez al año):
   1. En `api` → *Variables*, copiar el valor **actual** de `CRON_SECRET` (ojo: está en la variable compartida) y crear `CRON_SECRET_PREVIOUS` con ese valor como **variable sellada**. Desplegar `api`; el log de arranque no debe mostrar errores de configuración (32+ caracteres y distinta de `CRON_SECRET`).
-  2. En *Shared Variables*, regenerar `CRON_SECRET` con `${{ secret(64, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") }}` y aplicar los cambios a `api` y a los **cinco** cron (`cron-billing`, `cron-maintenance`, `cron-reminders`, `cron-purge`, `cron-email`) en el mismo despliegue. Mientras unos tengan el valor nuevo y otros el anterior, la API acepta los dos.
+  2. En *Shared Variables*, regenerar `CRON_SECRET` con `${{ secret(64, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") }}` y aplicar los cambios a `api` y a los **cuatro** cron (`cron-billing`, `cron-maintenance`, `cron-reminders`, `cron-purge`; no existe `cron-email`, §2) en el mismo despliegue. Mientras unos tengan el valor nuevo y otros el anterior, la API acepta los dos.
      - **Si el despliegue de algún servicio falla** (build, caída de Railway): corregirlo y redesplegar **ese** servicio antes de seguir. Un cron que quedó con el valor anterior sigue funcionando mientras exista `CRON_SECRET_PREVIOUS`; por eso **nunca** se pasa al paso 5 con un despliegue fallido o pendiente.
   3. Ejecutar a mano `cron-maintenance` (*Run now*; repetirlo en el mismo día no hace nada distinto de su corrida diaria) y revisar su log: `maintenance -> HTTP 200`. No usar `cron-purge` para esta prueba: corre la anonimización de verdad.
-  4. **Comprobar los cinco cron, uno por uno**, antes de borrar nada. Marcar cada uno solo cuando su log muestre una corrida **posterior al paso 2** con `<job> -> HTTP 200`:
+  4. **Comprobar los cuatro cron, uno por uno**, antes de borrar nada. Marcar cada uno solo cuando su log muestre una corrida **posterior al paso 2** con `<job> -> HTTP 200`:
      - [ ] `cron-maintenance` (paso 3)
      - [ ] `cron-billing` (`billing -> HTTP 200`, corrida de las 00:05 Lima)
      - [ ] `cron-reminders` (`reminders -> HTTP 200`, 08:00 Lima)
      - [ ] `cron-purge` (`purge -> HTTP 200`, 04:10 Lima; esperar su corrida programada, no usar *Run now*)
-     - [ ] `cron-email` (`email -> HTTP 200`, corre cada minuto)
      - Si el horario de Railway se saltó una corrida, esperar la siguiente: no hay atajo para `cron-purge`.
      - Además, en los logs de `api` desde el paso 2 **no debe aparecer** `authenticated with CRON_SECRET_PREVIOUS`. Si aparece, el cron nombrado en la línea sigue con el valor anterior: redesplegarlo, desmarcarlo y volver a comprobarlo.
-  5. Con los cinco marcados y sin esas líneas, **borrar `CRON_SECRET_PREVIOUS`** de `api` y desplegar. Desde ahí el valor anterior responde 401. Comprobación final: *Run now* en `cron-maintenance` → `maintenance -> HTTP 200`.
-  - Si el secreto se filtró: hacer los pasos el mismo día; `cron-billing`, `cron-reminders`, `cron-maintenance` y `cron-email` se pueden correr con *Run now* (repetirlos en el día no duplica cargos, recordatorios ni limpieza); `cron-purge` igual debe esperar su corrida de las 04:10. No dejar `CRON_SECRET_PREVIOUS` más de lo necesario: mientras exista, el valor filtrado sigue sirviendo.
+  5. Con los cuatro marcados y sin esas líneas, **borrar `CRON_SECRET_PREVIOUS`** de `api` y desplegar. Desde ahí el valor anterior responde 401. Comprobación final: *Run now* en `cron-maintenance` → `maintenance -> HTTP 200`.
+  - Si el secreto se filtró: hacer los pasos el mismo día; `cron-billing`, `cron-reminders` y `cron-maintenance` se pueden correr con *Run now* (repetirlos en el día no duplica cargos, recordatorios ni limpieza); `cron-purge` igual debe esperar su corrida de las 04:10. No dejar `CRON_SECRET_PREVIOUS` más de lo necesario: mientras exista, el valor filtrado sigue sirviendo.
 - Bucket: "reset credentials" en Railway; las referencias `${{bucket.…}}` toman los valores nuevos al redesplegar.
 - `QR_SIGNING_PRIVATE_KEY`: solo si se filtró; invalida todos los QR (las familias deben volver a abrir el portal).
 
