@@ -14,6 +14,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../infra/clock/clock.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
+import { ThrottledWarn } from '../../infra/redis/throttled-warn.js';
 import { LegalDocumentsService, type LegalPending } from './legal-documents.service.js';
 
 /** Cached 60 s (B17): license, trial start and legal status; cleared by every change. */
@@ -80,6 +81,8 @@ export async function countPlanStudents(db: Db): Promise<number> {
 @Injectable()
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
+  /** B20: Redis errors of the `sub:state` cache, at most one warning a minute per operation. */
+  private readonly cacheWarn = new ThrottledWarn(this.logger, `cache ${STATE_CACHE_KEY}`);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -96,14 +99,15 @@ export class SubscriptionService {
     try {
       const cached = await this.redis.client.get(STATE_CACHE_KEY);
       if (cached) return JSON.parse(cached) as SubscriptionSnapshot;
-    } catch {
-      // Redis is only a cache: fall back to Postgres.
+    } catch (error) {
+      // Redis is only a cache (an unreadable value counts too): fall back to Postgres.
+      this.cacheWarn.warn('read', error, 'reading Postgres');
     }
     const snap = await this.load();
     try {
       await this.redis.client.set(STATE_CACHE_KEY, JSON.stringify(snap), 'EX', STATE_CACHE_SECONDS);
-    } catch {
-      // ignore: the next request reads Postgres again
+    } catch (error) {
+      this.cacheWarn.warn('write', error, 'the next request reads Postgres again');
     }
     return snap;
   }
@@ -112,8 +116,8 @@ export class SubscriptionService {
   async invalidate(): Promise<void> {
     try {
       await this.redis.client.del(STATE_CACHE_KEY);
-    } catch {
-      this.logger.warn('could not clear the cached subscription state');
+    } catch (error) {
+      this.cacheWarn.warn('clear', error, 'the old state may be served up to 60 s');
     }
   }
 

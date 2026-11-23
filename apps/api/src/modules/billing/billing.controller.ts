@@ -249,7 +249,7 @@ export class CronController {
   @HttpCode(HttpStatus.OK)
   @RateLimit({ name: 'cron', limit: 30, windowSeconds: 900 })
   run(@Req() req: Request): Promise<BillingRunResultDto> {
-    assertCronSecret(this.config.CRON_SECRET, req.headers.authorization);
+    assertCronSecret(this.config, req.headers.authorization, 'cron/billing');
     return this.billing.run();
   }
 }

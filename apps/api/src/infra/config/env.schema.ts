@@ -119,6 +119,14 @@ export const envSchema = z
      * service). Unset = the cron endpoints answer 503. Generate with: openssl rand -base64 48
      */
     CRON_SECRET: z.string().min(32, { message: 'must have at least 32 characters' }).optional(),
+    /**
+     * B20: the previous `CRON_SECRET`, accepted too while it is rotated (runbook in
+     * docs/deploy/railway.md §8). Remove it once no cron logs "previous secret" any more.
+     */
+    CRON_SECRET_PREVIOUS: z
+      .string()
+      .min(32, { message: 'must have at least 32 characters' })
+      .optional(),
     // ---- B11 · email ----
     /** `log` (development/tests: nothing leaves the API), `mailtrap` (production) or
      * `mailtrap-sandbox` (development: emails land in a Mailtrap test inbox). */
@@ -169,6 +177,20 @@ export const envSchema = z
           });
         }
       }
+    }
+    if (env.CRON_SECRET_PREVIOUS && env.CRON_SECRET_PREVIOUS === env.CRON_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CRON_SECRET_PREVIOUS'],
+        message: 'must differ from CRON_SECRET (it is the old value during a rotation)',
+      });
+    }
+    if (env.CRON_SECRET_PREVIOUS && !env.CRON_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CRON_SECRET_PREVIOUS'],
+        message: 'requires CRON_SECRET (the new value)',
+      });
     }
     if (env.MAIL_PROVIDER === 'mailtrap-sandbox' && !env.MAILTRAP_SANDBOX_INBOX_ID) {
       ctx.addIssue({

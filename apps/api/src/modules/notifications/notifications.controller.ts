@@ -127,7 +127,7 @@ export class NotificationsCronController {
   @HttpCode(HttpStatus.OK)
   @RateLimit({ name: 'cron-email', limit: 60, windowSeconds: 900 })
   email(@Req() req: Request): Promise<EmailDispatchResultDto> {
-    assertCronSecret(this.config.CRON_SECRET, req.headers.authorization);
+    assertCronSecret(this.config, req.headers.authorization, 'cron/email');
     return this.dispatcher.drain(10);
   }
 
@@ -136,7 +136,7 @@ export class NotificationsCronController {
   @HttpCode(HttpStatus.OK)
   @RateLimit({ name: 'cron-jobs', limit: 30, windowSeconds: 900 })
   runReminders(@Req() req: Request): Promise<RemindersRunResultDto> {
-    assertCronSecret(this.config.CRON_SECRET, req.headers.authorization);
+    assertCronSecret(this.config, req.headers.authorization, 'cron/reminders');
     return this.reminders.run();
   }
 
@@ -145,7 +145,7 @@ export class NotificationsCronController {
   @HttpCode(HttpStatus.OK)
   @RateLimit({ name: 'cron-jobs', limit: 30, windowSeconds: 900 })
   runMaintenance(@Req() req: Request): Promise<MaintenanceRunResultDto> {
-    assertCronSecret(this.config.CRON_SECRET, req.headers.authorization);
+    assertCronSecret(this.config, req.headers.authorization, 'cron/maintenance');
     return this.maintenance.run();
   }
 }

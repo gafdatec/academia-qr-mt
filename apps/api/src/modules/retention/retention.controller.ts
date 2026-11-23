@@ -27,7 +27,7 @@ export class RetentionCronController {
     @Req() req: Request,
     @Query({ schema: PurgeRunQuerySchema }) query: PurgeRunQuery,
   ): Promise<PurgeRunResultDto> {
-    assertCronSecret(this.config.CRON_SECRET, req.headers.authorization);
+    assertCronSecret(this.config, req.headers.authorization, 'cron/purge');
     return this.retention.run(query.dryRun);
   }
 }
