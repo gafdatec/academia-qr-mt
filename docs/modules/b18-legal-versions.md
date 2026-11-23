@@ -1,6 +1,6 @@
 # B18 — Versioned legal documents (`packages/shared`, `apps/api`, `packages/database`, `packages/email`)
 
-**Status: IMPLEMENTED in B18 (2026-11-22), pending human verification (`scripts/verify-b18.sh`).** Base: B17 + F22. Decision 40. Screens: F23. Acceptance, profile and the three templates: `docs/modules/b17-subscription.md`.
+**Status: CLOSED (2026-11-22).** verify-b18 61/61; commits `d9ae09e`, `8dec7e5`, `43b5a0a`, `3c0cfb3`; CI green. Base: B17 + F22. Decision 40. Screens: F23. Acceptance, profile and the three templates: `docs/modules/b17-subscription.md`.
 
 **Catalog** (`packages/shared/src/legal/versions.ts`)
 - `LEGAL_VERSIONS`: every version of `terms`, `dpa`, `privacy`, oldest first. Each `LegalTemplate` now has `changes` (1–10 lines of plain Spanish, v1.0 = "Primera versión."). `LEGAL_TEMPLATES` = newest entry (titles only); what is **in force** is `currentLegalTemplate(catalog, id, limaToday)` = newest version whose `effectiveFrom` has come (a future date publishes it in advance as `UPCOMING`).
