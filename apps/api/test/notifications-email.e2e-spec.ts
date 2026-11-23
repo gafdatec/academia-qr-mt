@@ -270,6 +270,7 @@ describe('Email outbox: recipients, dispatcher, support view (e2e)', () => {
         'PAYMENT_OVERDUE',
         'LEGAL_ACCEPTANCE', // B17
         'LEGAL_PRIVACY_UPDATE', // B18
+        'RETENTION_NOTICE', // B19
       ],
     });
     expect(stats.body.sentToday).toBeGreaterThanOrEqual(1);
