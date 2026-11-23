@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Academia Demo
 
-> Versión 2.34 · 23-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.35 · 23-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.35 (B20):** **limpieza antes del despliegue** (sin cambios de base de datos, dependencias ni pantallas) · **rotación de `CRON_SECRET` sin cortes**: variable opcional `CRON_SECRET_PREVIOUS` en `api`; mientras existe, todos los `POST /cron/*` aceptan el valor anterior y el nuevo (siempre se comparan ambos en tiempo constante) y cada uso del anterior deja un warn con el nombre del cron, nunca el secreto; debe tener 32+ caracteres, ser distinta de `CRON_SECRET` y no se acepta sin ella · procedimiento en `docs/deploy/railway.md` §8 (auditoría B19-A, MEDIO) · **errores de Redis en la caché `sub:state`**: ya no se tragan en silencio; un warn como máximo por minuto y por operación (leer, guardar, borrar), con la clase y el código del error y cuántos se omitieron, sin el mensaje ni los datos (`ThrottledWarn`, auditoría B17-A MEDIO-02) · **tests**: `b17-license.e2e-spec.ts` es idempotente (dirección nueva en cada corrida) y la ficha del alumno ya no deja un TypeError en stderr (el test respondía el alumno a todas las rutas). Decisión 43. Detalle: `docs/modules/b20-pre-deploy-cleanup.md`.
 >
 > **Cambios v2.34 (B19):** **conservación de datos personales** (Ley 29733, decisión 42) · los alumnos que dejaron la academia se **anonimizan 2 años después de su primera baja** (retiro, o eliminación sin retiro; reactivar anula la cuenta): nombres, documento (`OTHER` + `X…`), fecha de nacimiento (queda el 1 de enero del mismo año), foto (se borra del bucket), notas, cuenta del portal y QR (nueva versión); asistencias y pagos se conservan sin datos personales · **aviso 30 días antes** al admin del sistema (notificación + correo `RETENTION_NOTICE`, solo conteos); nadie se anonimiza sin un aviso de al menos 30 días · **apoderados** con su último hijo · **pagos**: guardan nombre del alumno y del apoderado principal (con DNI) 5 años desde el pago (`payer_snapshot`) · **auditoría**: única excepción al trigger de solo inserción, para redactar snapshots (marcador o valores "Anonimizado") · `POST /cron/purge` (`?dryRun=1`), servicio Railway `cron-purge` 04:10 Lima · columnas `students.left_at` (trigger), `purge_notice_at`, `anonymized_at`, `guardians.anonymized_at`, `payments.payer_snapshot`/`payer_cleared_at`; enums `ANONYMIZE`, `RETENTION_NOTICE`; error `PERSON_ANONYMIZED` · migración `20261123000000_b19_retention`. Detalle: `docs/modules/b19-retention.md`.
 >
@@ -501,6 +503,7 @@ UI: mobile-first, azul marino y blanco con **modo oscuro** (F12), WCAG 2.2 AA, e
 | Anti doble-escaneo | B8: `pg_advisory_xact_lock` por alumno en Postgres (no usa Redis) | transacción |
 | Caché de deuda | `debt:{studentId}` | 10 min (se invalida al pagar, anular, condonar o emitir cargos) |
 | Búsqueda | B12: **sin caché** (guardaría datos personales y casi no se repite la misma consulta; bastan los índices trigram) | — |
+| Estado de la suscripción | B17: `sub:state` (licencia, inicio de la prueba y documentos pendientes; se borra en cada cambio). B20: sus errores de Redis se registran como máximo una vez por minuto por operación | 60 s |
 | Dashboard | `dash:{alcance}:{fecha}` (alcance = local, `all` o hash de los locales del SITE_ADMIN; solo números y los 5 mayores deudores) | 2 min |
 
 Redis no es fuente de verdad; si cae, todo sigue funcionando contra Postgres.
@@ -520,7 +523,7 @@ Redis no es fuente de verdad; si cae, todo sigue funcionando contra Postgres.
 - Zona horaria de las sesiones de BD = **UTC** (migración `20261107000000_database_timezone_utc`): `@prisma/adapter-pg` no respeta el offset de `timestamptz`; las fechas de negocio en Lima se calculan en la app.
 - Logs (pino) sin datos personales: solo método + ruta (sin query string), redacción de cabeceras de autenticación, contraseñas, tokens, DNI, email, celular, nombres, fecha de nacimiento y dirección. `x-request-id` en cada respuesta.
 - Auditoría: altas/bajas/cambios, anulaciones, condonaciones, cancelaciones de clase, overrides, exportaciones, sincronizaciones offline, revocación de dispositivos.
-- Cron protegido con `CRON_SECRET` (comparación en tiempo constante). Dependabot + `pnpm audit` en CI.
+- Cron protegido con `CRON_SECRET` (comparación en tiempo constante); durante una rotación también acepta `CRON_SECRET_PREVIOUS` (B20, `docs/deploy/railway.md` §8). Dependabot + `pnpm audit` en CI.
 - **Al final de cada tarea**: auditoría con la skill `security-audit` de Cloudflare.
 
 ---
@@ -615,6 +618,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **B17** | Planes y suscripción (SaaS, decisiones 33–36): licencia firmada Ed25519 por GafdaTec, estados Prueba/Activa/Gracia/Suspendida, bloqueo del personal por morosidad, límite de alumnos del plan (altas, restauración, reactivación y carga masiva), avisos de vencimiento y de 90 % del límite, datos legales de la academia y aceptación de los documentos legales llenados automáticamente (decisión 37) · **Implementado en B17** | B16 |
 | **B18** | Documentos legales versionados (términos del servicio, política de privacidad para familias, acuerdo de encargo de tratamiento — Ley 29733 y DS 016-2024-JUS): historial de versiones con cambios y fecha de vigencia, versiones publicadas congeladas, plazo de 14 días desde que la instalación muestra la versión, rutas públicas de índice y versiones, aviso por correo a los apoderados cuando cambia la política de privacidad y enlace a ella en los correos a familias (la aceptación con registro quién/cuándo/versión ya estaba en B17) · **Implementado en B18** | B17 |
 | **B19** | Conservación de datos (Ley 29733): anonimización de alumnos 2 años después de su baja con aviso 30 días antes al admin del sistema, apoderados con su último hijo, pagador de los pagos por 5 años, redacción de la auditoría · **Implementado en B19** | B18 |
+| **B20** | Limpieza antes del despliegue: rotación de `CRON_SECRET` sin cortes (`CRON_SECRET_PREVIOUS` + procedimiento), log con límite de los errores de Redis en `sub:state`, e2e `b17-license` idempotente y sin TypeError en los tests de la ficha del alumno · **Implementado en B20** | B19 |
 | **F1** | Next.js base: Tailwind 4, shadcn/ui, tema, api-client, TanStack Query, login/recuperar | B4 |
 | **F2** | Layout admin: sidebar por rol, selector de local, notificaciones, dashboard + búsqueda inteligente | F1, B12* |
 | **F3** | Locales (ubicación/mapa) y usuarios | F2, B5 |
@@ -703,6 +707,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 40. **Versiones de los documentos legales** (22-nov-2026, B18; aviso a familias decidido por el usuario): cada documento tiene un historial; un cambio de texto siempre es una versión nueva revisada por el abogado (las publicadas no se editan). El admin del sistema tiene 14 días para aceptar términos y encargo de tratamiento desde que su instalación muestra la versión (o desde su fecha de vigencia si es posterior). Cuando cambia la política de privacidad se avisa por correo una vez a cada apoderado; la primera versión que ve una instalación no se avisa. La purga automática de alumnos retirados a los 2 años queda como tarea aparte (B19, decisión 42).
 41. **Pantallas legales** (22-nov-2026, F23): los términos y la política de privacidad tienen páginas públicas con todas sus versiones. El admin del sistema ve un diálogo al ingresar mientras haya documentos pendientes; puede posponerlo ("Revisar después") hasta su siguiente ingreso, porque el plazo de 14 días ya lo hace cumplir la API (suspende al personal al vencer). El diálogo no guarda nada en el navegador.
 42. **Conservación y anonimización** (23-nov-2026, B19; decisiones del usuario): anonimizar, nunca borrar; el plazo de 2 años cuenta desde la primera baja (retiro, o eliminación sin retiro) y se anula si el alumno vuelve; aviso al admin del sistema 30 días antes (nadie se anonimiza sin ese aviso); los apoderados se anonimizan con su último hijo; los pagos guardan al pagador (nombre del alumno, nombre y DNI del apoderado principal) 5 años desde el pago; la auditoría se redacta (es la única modificación que permite). Las deudas abiertas no detienen la anonimización. Proceso diario `POST /cron/purge`.
+
+43. **Limpieza antes del despliegue** (23-nov-2026, B20; decisiones del usuario): la rotación de `CRON_SECRET` se hace con doble secreto (`CRON_SECRET_PREVIOUS` aceptado mientras dura, con un warn por cada uso) más un procedimiento escrito, en lugar de un secreto por cron; los errores de Redis en `sub:state` se registran con un warn como máximo por minuto por operación, sin datos y sin cambiar `/health`.
 
 **Abiertas:**
 

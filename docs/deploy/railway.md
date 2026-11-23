@@ -62,6 +62,7 @@
 | `APP_DB_PASSWORD` | `${{shared.APP_DB_PASSWORD}}` |
 | `REDIS_URL` | `${{Redis.REDIS_URL}}` (red privada, `redis://…railway.internal`) |
 | `JWT_ACCESS_SECRET`, `CRON_SECRET` | `${{shared.…}}` |
+| `CRON_SECRET_PREVIOUS` | **B20**, solo durante una rotación de `CRON_SECRET` (§8): el valor anterior, como texto sellado; se borra al terminar |
 | `QR_SIGNING_PRIVATE_KEY` | **la genera el usuario** (abajo) y la pega en el panel |
 | `STORAGE_DRIVER` | `s3` |
 | `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` | `${{student-photos.ENDPOINT}}` / `${{student-photos.BUCKET}}` / `${{student-photos.REGION}}` |
@@ -138,7 +139,22 @@ Notas: en la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar
 ## 8. Rotación de secretos
 
 - `JWT_ACCESS_SECRET`: invalida los tokens de acceso vigentes (duran 15 min); la web los renueva con el token de refresco o pide ingresar de nuevo.
-- `CRON_SECRET`, `APP_DB_PASSWORD`: regenerar la variable compartida y redesplegar `api` (el pre-deploy actualiza la contraseña de `alq_app`) y los cron.
+- `APP_DB_PASSWORD`: regenerar la variable compartida y redesplegar `api` (el pre-deploy actualiza la contraseña de `alq_app`).
+- `CRON_SECRET` (B20, sin cortes; hacerlo si se filtró o una vez al año):
+  1. En `api` → *Variables*, copiar el valor **actual** de `CRON_SECRET` (ojo: está en la variable compartida) y crear `CRON_SECRET_PREVIOUS` con ese valor como **variable sellada**. Desplegar `api`; el log de arranque no debe mostrar errores de configuración (32+ caracteres y distinta de `CRON_SECRET`).
+  2. En *Shared Variables*, regenerar `CRON_SECRET` con `${{ secret(64, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") }}` y aplicar los cambios a `api` y a los **cinco** cron (`cron-billing`, `cron-maintenance`, `cron-reminders`, `cron-purge`, `cron-email`) en el mismo despliegue. Mientras unos tengan el valor nuevo y otros el anterior, la API acepta los dos.
+     - **Si el despliegue de algún servicio falla** (build, caída de Railway): corregirlo y redesplegar **ese** servicio antes de seguir. Un cron que quedó con el valor anterior sigue funcionando mientras exista `CRON_SECRET_PREVIOUS`; por eso **nunca** se pasa al paso 5 con un despliegue fallido o pendiente.
+  3. Ejecutar a mano `cron-maintenance` (*Run now*; repetirlo en el mismo día no hace nada distinto de su corrida diaria) y revisar su log: `maintenance -> HTTP 200`. No usar `cron-purge` para esta prueba: corre la anonimización de verdad.
+  4. **Comprobar los cinco cron, uno por uno**, antes de borrar nada. Marcar cada uno solo cuando su log muestre una corrida **posterior al paso 2** con `<job> -> HTTP 200`:
+     - [ ] `cron-maintenance` (paso 3)
+     - [ ] `cron-billing` (`billing -> HTTP 200`, corrida de las 00:05 Lima)
+     - [ ] `cron-reminders` (`reminders -> HTTP 200`, 08:00 Lima)
+     - [ ] `cron-purge` (`purge -> HTTP 200`, 04:10 Lima; esperar su corrida programada, no usar *Run now*)
+     - [ ] `cron-email` (`email -> HTTP 200`, corre cada minuto)
+     - Si el horario de Railway se saltó una corrida, esperar la siguiente: no hay atajo para `cron-purge`.
+     - Además, en los logs de `api` desde el paso 2 **no debe aparecer** `authenticated with CRON_SECRET_PREVIOUS`. Si aparece, el cron nombrado en la línea sigue con el valor anterior: redesplegarlo, desmarcarlo y volver a comprobarlo.
+  5. Con los cinco marcados y sin esas líneas, **borrar `CRON_SECRET_PREVIOUS`** de `api` y desplegar. Desde ahí el valor anterior responde 401. Comprobación final: *Run now* en `cron-maintenance` → `maintenance -> HTTP 200`.
+  - Si el secreto se filtró: hacer los pasos el mismo día; `cron-billing`, `cron-reminders`, `cron-maintenance` y `cron-email` se pueden correr con *Run now* (repetirlos en el día no duplica cargos, recordatorios ni limpieza); `cron-purge` igual debe esperar su corrida de las 04:10. No dejar `CRON_SECRET_PREVIOUS` más de lo necesario: mientras exista, el valor filtrado sigue sirviendo.
 - Bucket: "reset credentials" en Railway; las referencias `${{bucket.…}}` toman los valores nuevos al redesplegar.
 - `QR_SIGNING_PRIVATE_KEY`: solo si se filtró; invalida todos los QR (las familias deben volver a abrir el portal).
 
