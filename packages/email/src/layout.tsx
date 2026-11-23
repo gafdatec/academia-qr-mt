@@ -8,7 +8,7 @@ import { Html } from '@react-email/html';
 import { Preview } from '@react-email/preview';
 import { Section } from '@react-email/section';
 import { Text } from '@react-email/text';
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 
 /** WHITE-LABEL: name and color of the academy (packages/shared/src/brand.ts). */
 export const BRAND = ACADEMY.name;
@@ -41,7 +41,21 @@ export const styles = {
 } as const;
 
 /**
- * Shared frame of every email: brand header, content and the "do not reply" footer. Emails to
+ * B21 (decision 45): true when the API sends a Reply-To (`MAIL_REPLY_TO`, the academy's real
+ * address). Set once by `renderEmail` for every template, so no template has to pass it.
+ */
+export const ReplyContext = createContext(false);
+
+/** Footer line: invite to reply only when the reply really reaches the academy. */
+export function footerNote(canReply: boolean): string {
+  return canReply
+    ? `Este es un correo automático de ${BRAND}. Si tienes alguna consulta, responde a este mensaje: le llegará a la academia.`
+    : `Este es un correo automático de ${BRAND}. Por favor, no respondas a este mensaje.`;
+}
+
+/**
+ * Shared frame of every email: brand header, content and the footer (reply or "do not reply",
+ * B21). Emails to
  * families pass `privacyUrl` (B18): the footer links the academy's privacy policy.
  */
 export function Layout({
@@ -55,6 +69,7 @@ export function Layout({
   children: ReactNode;
   privacyUrl?: string;
 }) {
+  const canReply = useContext(ReplyContext);
   return (
     <Html lang="es">
       <Head />
@@ -80,9 +95,7 @@ export function Layout({
             </Heading>
             {children}
             <Hr style={{ borderColor: '#e5e7eb', margin: '24px 0 12px' }} />
-            <Text style={styles.muted}>
-              Este es un correo automático de {BRAND}. Por favor, no respondas a este mensaje.
-            </Text>
+            <Text style={styles.muted}>{footerNote(canReply)}</Text>
             {privacyUrl ? (
               <Text style={styles.muted}>
                 Cómo cuidamos tus datos: <a href={privacyUrl}>Política de privacidad</a>

@@ -2,6 +2,7 @@ import { LEGAL_PAGE_PATHS } from '@alq/shared';
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 import type { z } from 'zod';
+import { ReplyContext } from './layout.js';
 import {
   AttendancePayloadSchema,
   ClassCancelledPayloadSchema,
@@ -26,6 +27,11 @@ import { RetentionNoticeEmail } from './templates/retention-notice.js';
 export interface RenderOptions {
   /** Public web origin (APP_URL). Links in emails only point here. */
   appUrl: string;
+  /**
+   * B21: the API sends a Reply-To (`MAIL_REPLY_TO`). The footer then invites to reply instead of
+   * saying "no respondas". Default false.
+   */
+  canReply?: boolean;
 }
 
 export interface RenderedEmail {
@@ -139,7 +145,11 @@ export async function renderEmail(
   opts: RenderOptions,
 ): Promise<RenderedEmail> {
   if (!isRenderable(template)) throw new EmailPayloadError(template, ['template']);
-  const el = element(template, payload, opts);
+  const el = (
+    <ReplyContext.Provider value={opts.canReply === true}>
+      {element(template, payload, opts)}
+    </ReplyContext.Provider>
+  );
   const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);
   return { html, text };
 }

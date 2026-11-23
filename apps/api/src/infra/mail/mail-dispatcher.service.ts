@@ -127,6 +127,8 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       const rendered = await renderEmail(row.template, row.payload, {
         appUrl: this.config.APP_URL,
+        // B21: with a Reply-To the footer invites to reply (it reaches the academy).
+        canReply: Boolean(this.config.MAIL_REPLY_TO),
       });
       const { messageId } = await this.provider.send({
         outboxId: row.id,

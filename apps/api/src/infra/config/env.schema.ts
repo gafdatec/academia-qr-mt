@@ -34,6 +34,10 @@ const emailTemplateList = z
   .pipe(z.array(z.enum(RENDERABLE_TEMPLATES)))
   .transform((list) => [...new Set(list)]);
 
+/** B21-A: C0 controls (CR and LF included) and DEL never belong in a sender name. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
 /**
  * Sender: `no-responder@dominio.pe` or `Nombre <no-responder@dominio.pe>` (the format of the
  * B1 `.env.example`). The display name, when present, wins over MAIL_FROM_NAME.
@@ -48,6 +52,14 @@ const mailFrom = z
     const name = match?.[1]?.trim() || undefined;
     if (!z.email().safeParse(email).success) {
       ctx.addIssue({ code: 'custom', message: 'must be an email or "Name <email>"' });
+      return z.NEVER;
+    }
+    // B21-A MEDIO-02: no control characters (CR/LF…) in the display name.
+    if (name !== undefined && CONTROL_CHARS.test(name)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'the name must not contain line breaks or control characters',
+      });
       return z.NEVER;
     }
     return { email, name };
@@ -140,7 +152,13 @@ export const envSchema = z
       .optional(),
     /** Sender address on the verified domain (required unless MAIL_PROVIDER=log). */
     MAIL_FROM: mailFrom.optional(),
-    MAIL_FROM_NAME: z.string().trim().min(2).max(80).default(BRAND.name),
+    MAIL_FROM_NAME: z
+      .string()
+      .trim()
+      .min(2)
+      .max(80)
+      .refine((v) => !CONTROL_CHARS.test(v), 'must not contain line breaks or control characters')
+      .default(BRAND.name),
     MAIL_REPLY_TO: z.email().max(160).optional(),
     EMAIL_ENABLED_TEMPLATES: emailTemplateList.prefault(DEFAULT_ENABLED_EMAIL_TEMPLATES.join(',')),
     /** Send right after each commit and every 30 s in the API process (default: off in tests). */
