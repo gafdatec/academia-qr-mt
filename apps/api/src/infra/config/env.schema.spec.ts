@@ -198,6 +198,8 @@ describe('loadConfig', () => {
         'PAYMENT_OVERDUE',
         // B17: proof of the accepted legal documents
         'LEGAL_ACCEPTANCE',
+        // B18: new version of the privacy policy, once per guardian
+        'LEGAL_PRIVACY_UPDATE',
       ]);
       expect(config.MAIL_AUTO_DISPATCH).toBe(true);
       expect(loadConfig({ ...base, NODE_ENV: 'test' }).MAIL_AUTO_DISPATCH).toBe(false);
