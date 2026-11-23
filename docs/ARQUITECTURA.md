@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Academia Demo
 
-> Versión 2.35 · 23-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.36 · 23-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.36 (F24):** dos pendientes de producto, sin cambios de base de datos ni dependencias · **lector USB al abrir el escáner**: mientras se guarda la copia sin conexión la página puede tardar en atender las teclas; una pausa de hasta 1 s (máx. 3 por lectura) dentro de un texto que empieza como código de la academia (`ALQR1`, también con Bloq Mayús) ya no corta la lectura; una persona escribiendo sigue sin contar como lectura y un código nuevo nunca se pega a uno cortado · **"Datos por anonimizar"** (`/admin/datos-por-anonimizar`, admin del sistema y admin general, solo lectura): `GET /retention/upcoming` lista, en el orden del trabajo diario (B19), los alumnos que se anonimizarán (avisados o por avisar en la próxima revisión), con local, DNI enmascarado, fecha de baja, fecha de aviso, **día de la anonimización** (lo que ocurra después: 2 años desde la baja o 30 días desde el aviso) y sus apoderados (si se anonimizan con él o se conservan por otros hijos); respeta el selector de local · el aviso de B19 (notificación y correo) enlaza a esta pantalla · recurso de permisos `retention`. Decisión 44. Detalle: `docs/modules/f24-reader-retention-list.md`.
 >
 > **Cambios v2.35 (B20):** **limpieza antes del despliegue** (sin cambios de base de datos, dependencias ni pantallas) · **rotación de `CRON_SECRET` sin cortes**: variable opcional `CRON_SECRET_PREVIOUS` en `api`; mientras existe, todos los `POST /cron/*` aceptan el valor anterior y el nuevo (siempre se comparan ambos en tiempo constante) y cada uso del anterior deja un warn con el nombre del cron, nunca el secreto; debe tener 32+ caracteres, ser distinta de `CRON_SECRET` y no se acepta sin ella · procedimiento en `docs/deploy/railway.md` §8 (auditoría B19-A, MEDIO) · **errores de Redis en la caché `sub:state`**: ya no se tragan en silencio; un warn como máximo por minuto y por operación (leer, guardar, borrar), con la clase y el código del error y cuántos se omitieron, sin el mensaje ni los datos (`ThrottledWarn`, auditoría B17-A MEDIO-02) · **tests**: `b17-license.e2e-spec.ts` es idempotente (dirección nueva en cada corrida) y la ficha del alumno ya no deja un TypeError en stderr (el test respondía el alumno a todas las rutas). Decisión 43. Detalle: `docs/modules/b20-pre-deploy-cleanup.md`.
 >
@@ -219,6 +221,7 @@ academia-qr/
 | Notificaciones | ✅ | 👁 | ✅ su local | 👁 propias | 👁 propias |
 | Auditoría | ✅ | 👁 | — | — | — |
 | Carga masiva desde Excel (B15) | ✅ | — | — | — | — |
+| Datos por anonimizar (F24) | 👁 | 👁 | — | — | — |
 
 **Implementación (backend, B4):** guards globales en este orden: `OriginGuard` (CSRF) → `AuthGuard` (cookie `alq_at`; sesión y usuario se leen de Postgres en cada request) → `RateLimitGuard` (`@RateLimit`) → `ReadOnlyGuard` (GENERAL_ADMIN solo GET) → `PermissionGuard` (`@Permission(recurso, acción)` contra la matriz `PERMISSIONS` de `packages/shared/src/permissions.ts`; **sin decorador = 403**; acción `manage` = gestión solo staff de un recurso que las familias leen/escriben para sí mismas, B7) → `SiteScopeGuard` (`x-site-id` validado contra `user_sites`; un SITE_ADMIN con un solo local lo recibe automáticamente). Excepciones explícitas: `@Public()` y `@SelfService()` (la propia cuenta). Cada servicio recibe `AccessContext { userId, role, sessionId, allSites, siteIds[], activeSiteId, guardianId, studentId }` y **todos** los `where` de personal lo incluyen (`scopeWhere(ctx)`; `assertSiteAccess(ctx, siteId)` para ids del body), previniendo IDOR. Apoderado/alumno se filtran por propiedad (`guardianId`/`studentId`); `scopeWhere` los rechaza.
 
@@ -643,6 +646,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F19** | Pantallas anchas, parte 2: fichas de apoderado y grupo, demás listas, diálogos en dos columnas, reportes y portal de familias y alumnos en PC; página y filtros de las listas en la URL (el texto buscado nunca) · **Implementado en F19** | F18 |
 | **F22** | Pantallas de suscripción (B17): "Mi plan" (plan, uso de alumnos, vencimiento, activar licencia con los documentos, datos de facturación y contrato, botón "Mejorar plan"), avisos de prueba, gracia, documentos y 90 % / 100 % del límite, pantalla de servicio suspendido para el personal (el portal de familias sigue igual) · **Implementado en F22** | B17 |
 | **F23** | Pantallas legales (B18): páginas públicas `/legal/terminos` y `/legal/privacidad` (versión vigente, versiones anteriores y próxima), aceptación obligatoria del admin del sistema en su primer ingreso y al cambiar de versión (con "qué cambió"), enlaces en login y portal (los correos ya enlazan la política desde B18) · **Implementado en F23** | B18, F22 |
+| **F24** | Pendientes de producto: lector USB que no se corta al abrir el escáner (pausas de la página dentro del código) y pantalla "Datos por anonimizar" con los alumnos que anonimizará B19 · **Implementado en F24** | F21, B19 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -709,6 +713,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 42. **Conservación y anonimización** (23-nov-2026, B19; decisiones del usuario): anonimizar, nunca borrar; el plazo de 2 años cuenta desde la primera baja (retiro, o eliminación sin retiro) y se anula si el alumno vuelve; aviso al admin del sistema 30 días antes (nadie se anonimiza sin ese aviso); los apoderados se anonimizan con su último hijo; los pagos guardan al pagador (nombre del alumno, nombre y DNI del apoderado principal) 5 años desde el pago; la auditoría se redacta (es la única modificación que permite). Las deudas abiertas no detienen la anonimización. Proceso diario `POST /cron/purge`.
 
 43. **Limpieza antes del despliegue** (23-nov-2026, B20; decisiones del usuario): la rotación de `CRON_SECRET` se hace con doble secreto (`CRON_SECRET_PREVIOUS` aceptado mientras dura, con un warn por cada uso) más un procedimiento escrito, en lugar de un secreto por cron; los errores de Redis en `sub:state` se registran con un warn como máximo por minuto por operación, sin datos y sin cambiar `/health`.
+
+44. **Lector USB al abrir el escáner y lista de datos por anonimizar** (23-nov-2026, F24; decisión del usuario: ambos pendientes en una sola tarea): una pausa de la página de hasta 1 s (máx. 3) dentro de un texto que empieza como código `ALQR1` no corta la lectura del lector; la lista de quiénes se anonimizarán la ven el admin del sistema y el admin general (como la auditoría), sin acciones: para detener la anonimización se reactiva o restaura al alumno desde su ficha.
 
 **Abiertas:**
 
