@@ -67,6 +67,18 @@ describe('adminNavFor', () => {
     expect(isNavItemActive('/admin/mi-plan', '/admin/mi-plan')).toBe(true);
   });
 
+  it('lists the data about to be anonymized for system and general admins (F24)', () => {
+    for (const role of ['SYSTEM_ADMIN', 'GENERAL_ADMIN'] as const) {
+      expect(ids(role)).toContain('retention');
+    }
+    for (const role of ['SITE_ADMIN', 'GUARDIAN', 'STUDENT'] as const) {
+      expect(ids(role)).not.toContain('retention');
+    }
+    const item = ADMIN_NAV.flatMap((s) => s.items).find((i) => i.id === 'retention');
+    expect(item?.href).toBe('/admin/datos-por-anonimizar');
+    expect(item?.label).toBe('Datos por anonimizar');
+  });
+
   it('opens the bulk load only to the system admin (F17, permission imports)', () => {
     expect(ids('SYSTEM_ADMIN')).toContain('imports');
     for (const role of ['GENERAL_ADMIN', 'SITE_ADMIN', 'GUARDIAN', 'STUDENT'] as const) {

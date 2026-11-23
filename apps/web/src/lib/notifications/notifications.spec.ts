@@ -26,6 +26,13 @@ describe('notificationHref', () => {
     });
     expect(notificationHref(conflicts, ADMIN)).toBe('/admin/sincronizacion');
     expect(notificationHref(conflicts, PORTAL)).toBeNull();
+    // F24: the retention notice (count + date) opens the list of who.
+    const retention = notification({
+      type: 'SYSTEM',
+      data: { retention: true, students: 3, anonymizeOn: '2026-12-23' },
+    });
+    expect(notificationHref(retention, ADMIN)).toBe('/admin/datos-por-anonimizar');
+    expect(notificationHref(retention, PORTAL)).toBeNull();
   });
 
   it('never builds a link from something that is not a UUID', () => {

@@ -6,6 +6,7 @@ import {
   looksLikeCapsLock,
   looksLikeWrongLayout,
   WEDGE_MAX_GAP_MS,
+  WEDGE_STALL_MS,
 } from './keyboard-wedge';
 import { createRepeatGuard, REPEAT_NOTICE_MS, REPEAT_SILENT_MS } from './repeat-guard';
 import { FLASH_MS, flashOf, isDone, isNewRecord, repeatFlash } from './scan-flash';
@@ -42,7 +43,8 @@ describe('F21 · keyboard wedge (USB / Bluetooth readers)', () => {
     CODE.split('').forEach((key, i) => {
       wedge.push(key, i * 5);
     });
-    expect(wedge.push('Enter', CODE.length * 5 + 500)).toBeNull();
+    // F24: a busy page may delay the Enter up to WEDGE_STALL_MS; later than that it is not one.
+    expect(wedge.push('Enter', CODE.length * 5 + WEDGE_STALL_MS + 1)).toBeNull();
   });
 
   it('a pause restarts the burst; Shift and other named keys do not break it', () => {
