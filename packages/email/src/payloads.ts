@@ -8,6 +8,7 @@ export const RENDERABLE_TEMPLATES = [
   'CLASS_CANCELLED',
   'PAYMENT_OVERDUE',
   'LEGAL_ACCEPTANCE',
+  'LEGAL_PRIVACY_UPDATE',
 ] as const;
 export type RenderableTemplate = (typeof RENDERABLE_TEMPLATES)[number];
 
@@ -100,6 +101,20 @@ export const LegalAcceptancePayloadSchema = z.object({
     .max(3),
 });
 
+/**
+ * Written by B18 `LegalNotices` when a new version of the privacy policy is in force: one email
+ * per guardian and version. `privacyUrl` must be on APP_URL (checked when rendering).
+ */
+export const LegalPrivacyUpdatePayloadSchema = z.object({
+  guardianFirstName: name,
+  academyName: name,
+  version: z.string().regex(/^\d{1,3}\.\d{1,3}$/),
+  effectiveFrom: isoDate,
+  changes: z.array(z.string().min(1).max(300)).min(1).max(10),
+  privacyUrl: z.url(),
+});
+
+export type LegalPrivacyUpdatePayload = z.infer<typeof LegalPrivacyUpdatePayloadSchema>;
 export type LegalAcceptancePayload = z.infer<typeof LegalAcceptancePayloadSchema>;
 export type PaymentOverduePayload = z.infer<typeof PaymentOverduePayloadSchema>;
 export type AttendancePayload = z.infer<typeof AttendancePayloadSchema>;

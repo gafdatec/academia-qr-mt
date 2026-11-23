@@ -7,17 +7,8 @@ import {
   PLAN_CATALOG,
   TRIAL_DAYS,
 } from '../subscription.js';
-import { DPA_TEMPLATE } from './dpa.js';
 import type { LegalParams } from './params.js';
-import { PRIVACY_TEMPLATE } from './privacy.js';
-import { TERMS_TEMPLATE } from './terms.js';
 import type { LegalDocumentId, LegalTemplate, RenderedLegalDocument } from './types.js';
-
-export const LEGAL_TEMPLATES: Readonly<Record<LegalDocumentId, LegalTemplate>> = {
-  terms: TERMS_TEMPLATE,
-  dpa: DPA_TEMPLATE,
-  privacy: PRIVACY_TEMPLATE,
-};
 
 /** Profile data the documents need (the DB row or the API DTO both fit). */
 export interface LegalProfileData {
@@ -139,6 +130,7 @@ export function renderLegal(template: LegalTemplate, vars: LegalVariables): Rend
     version: template.version,
     effectiveFrom: template.effectiveFrom,
     required: template.required,
+    changes: template.changes,
     content,
   };
 }

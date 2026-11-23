@@ -9,6 +9,7 @@ export const TERMS_TEMPLATE: LegalTemplate = {
   title: 'Términos y Condiciones del Servicio',
   version: '1.0',
   effectiveFrom: '2026-11-22',
+  changes: ['Primera versión.'],
   required: true,
   body: `# Términos y Condiciones del Servicio
 

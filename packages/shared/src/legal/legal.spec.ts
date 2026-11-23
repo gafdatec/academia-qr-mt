@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { legalMarkdownToHtml } from './markdown.js';
 import { LEGAL_PARAMS, type LegalParams } from './params.js';
-import {
-  LEGAL_TEMPLATES,
-  type LegalProfileData,
-  LegalRenderError,
-  legalVariables,
-  renderLegal,
-} from './render.js';
+import { type LegalProfileData, LegalRenderError, legalVariables, renderLegal } from './render.js';
 import { LEGAL_DOCUMENT_IDS } from './types.js';
+import { LEGAL_TEMPLATES } from './versions.js';
 
 const params: LegalParams = {
   provider: {

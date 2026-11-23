@@ -5,11 +5,20 @@ import { Details, ddmmyyyy, Layout, styles } from '../layout.js';
 import type { AttendancePayload } from '../payloads.js';
 
 /** "Su hijo asistió" — one per student and day, with the overdue-fee alert when there is debt. */
-export function AttendanceEmail({ p, portalUrl }: { p: AttendancePayload; portalUrl: string }) {
+export function AttendanceEmail({
+  p,
+  portalUrl,
+  privacyUrl,
+}: {
+  p: AttendancePayload;
+  portalUrl: string;
+  privacyUrl?: string;
+}) {
   const student = `${p.studentFirstName} ${p.studentLastName}`;
   const late = p.status === 'LATE';
   return (
     <Layout
+      privacyUrl={privacyUrl}
       preview={`${p.studentFirstName} registró asistencia el ${ddmmyyyy(p.sessionDate)}`}
       title="Asistencia registrada"
     >

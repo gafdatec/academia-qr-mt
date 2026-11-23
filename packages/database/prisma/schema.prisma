@@ -164,6 +164,7 @@ enum EmailTemplate {
   ACCOUNT_WELCOME
   CLASS_CANCELLED
   LEGAL_ACCEPTANCE
+  LEGAL_PRIVACY_UPDATE
 }
 
 enum EmailStatus {
@@ -1062,6 +1063,23 @@ model LegalAcceptance {
 
   @@index([documentId, acceptedAt(sort: Desc)])
   @@map("legal_acceptances")
+}
+
+/// B18: when this installation first served each version of each legal document (the 14 days
+/// to accept a new version count from here, never from a date before the deploy) and, for the
+/// privacy policy, when the guardians were told about the new version.
+model LegalPublication {
+  documentId         String    @map("document_id") @db.VarChar(20)
+  version            String    @db.VarChar(10)
+  effectiveFrom      DateTime  @map("effective_from") @db.Date
+  firstSeenAt        DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+  /// Privacy policy only: emails queued to the guardians (null = not yet; the first version
+  /// seen by an installation is marked at once: nothing changed for the families).
+  familiesNotifiedAt DateTime? @map("families_notified_at") @db.Timestamptz(3)
+  familiesNotified   Int?      @map("families_notified")
+
+  @@id([documentId, version])
+  @@map("legal_publications")
 }
 
 /// Append-only audit trail. Never updated or deleted by the app.

@@ -9,6 +9,7 @@ export const PRIVACY_TEMPLATE: LegalTemplate = {
   title: 'Política de Privacidad',
   version: '1.0',
   effectiveFrom: '2026-11-22',
+  changes: ['Primera versión.'],
   required: false,
   body: `# Política de Privacidad
 

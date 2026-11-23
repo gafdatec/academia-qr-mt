@@ -3,7 +3,6 @@ import {
   API_PREFIX,
   BRAND,
   LEGAL_DOCUMENT_IDS,
-  LEGAL_TEMPLATES,
   type LegalAcceptanceInput,
   type LegalProfileData,
   maskDocument,
@@ -66,7 +65,7 @@ export class LegalAcceptancesWriter {
       docs.push(c);
     }
     const missing = current
-      .filter((c) => LEGAL_TEMPLATES[c.doc.documentId].required && !done.has(c.hash))
+      .filter((c) => c.doc.required && !done.has(c.hash))
       .filter((c) => !inputs.some((i) => i.documentId === c.doc.documentId))
       .map((c) => c.doc.documentId);
     if (missing.length > 0) {

@@ -17,12 +17,13 @@ describe('notifications contracts', () => {
     expect(NotificationListQuerySchema.safeParse({ unread: 'yes' }).success).toBe(false);
   });
 
-  it('attendance and password reset are on by default (11-nov-2026); debt reminders by hand too (B13); legal proof (B17)', () => {
+  it('attendance and password reset are on by default (11-nov-2026); debt reminders by hand too (B13); legal proof (B17) and privacy updates (B18)', () => {
     expect(DEFAULT_ENABLED_EMAIL_TEMPLATES).toEqual([
       'ATTENDANCE_CONFIRMATION',
       'PASSWORD_RESET',
       'PAYMENT_OVERDUE',
       'LEGAL_ACCEPTANCE',
+      'LEGAL_PRIVACY_UPDATE',
     ]);
     for (const t of DEFAULT_ENABLED_EMAIL_TEMPLATES) expect(EMAIL_TEMPLATES).toContain(t);
   });

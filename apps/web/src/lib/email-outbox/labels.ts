@@ -12,6 +12,8 @@ export const TEMPLATE_LABELS: Record<EmailTemplateName, string> = {
   CLASS_CANCELLED: 'Clase cancelada',
   // B17: required by the exhaustive Record (the "Mi plan" screens are F22)
   LEGAL_ACCEPTANCE: 'Aceptación de documentos legales',
+  // B18: new version of the privacy policy, one per guardian
+  LEGAL_PRIVACY_UPDATE: 'Política de privacidad actualizada',
 };
 
 export const STATUS_LABELS: Record<EmailStatusName, string> = {

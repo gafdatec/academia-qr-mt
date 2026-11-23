@@ -40,15 +40,20 @@ export const styles = {
   cellValue: { color: '#111827', fontSize: '14px', fontWeight: 600, padding: '4px 0' },
 } as const;
 
-/** Shared frame of every email: brand header, content and the "do not reply" footer. */
+/**
+ * Shared frame of every email: brand header, content and the "do not reply" footer. Emails to
+ * families pass `privacyUrl` (B18): the footer links the academy's privacy policy.
+ */
 export function Layout({
   preview,
   title,
   children,
+  privacyUrl,
 }: {
   preview: string;
   title: string;
   children: ReactNode;
+  privacyUrl?: string;
 }) {
   return (
     <Html lang="es">
@@ -78,6 +83,11 @@ export function Layout({
             <Text style={styles.muted}>
               Este es un correo automático de {BRAND}. Por favor, no respondas a este mensaje.
             </Text>
+            {privacyUrl ? (
+              <Text style={styles.muted}>
+                Cómo cuidamos tus datos: <a href={privacyUrl}>Política de privacidad</a>
+              </Text>
+            ) : null}
           </Section>
         </Container>
       </Body>

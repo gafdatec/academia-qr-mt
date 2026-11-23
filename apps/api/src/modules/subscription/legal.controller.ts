@@ -5,6 +5,8 @@ import {
   LegalAcceptSchema,
   type LegalDocumentDto,
   type LegalDocumentId,
+  type LegalIndexItemDto,
+  type LegalVersionDto,
   type SubscriptionStatusDto,
 } from '@alq/shared';
 import {
@@ -16,6 +18,7 @@ import {
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
+  type PipeTransform,
   Post,
   Req,
 } from '@nestjs/common';
@@ -28,11 +31,17 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.guard.js';
 import { LegalService } from './legal.service.js';
 
 const PUBLIC_IDS = Object.fromEntries(LEGAL_DOCUMENT_IDS.map((id) => [id, id]));
-const docPipe = () =>
-  new ParseEnumPipe(PUBLIC_IDS, {
-    exceptionFactory: () =>
-      new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', { detail: 'Document not found.' }),
-  });
+const notFound = () =>
+  new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', { detail: 'Document not found.' });
+const docPipe = () => new ParseEnumPipe(PUBLIC_IDS, { exceptionFactory: notFound });
+
+/** B18: "major.minor" or 404 (never reaches the catalog lookup with anything else). */
+class VersionPipe implements PipeTransform<string, string> {
+  transform(value: string): string {
+    if (!/^\d{1,3}\.\d{1,3}$/.test(value)) throw notFound();
+    return value;
+  }
+}
 
 /**
  * Legal documents filled with the academy data (decision 37). Static routes first: `:doc`
@@ -42,6 +51,14 @@ const docPipe = () =>
 @AllowWhenSuspended()
 export class LegalController {
   constructor(private readonly legal: LegalService) {}
+
+  /** B18 · public index of the public documents (title, page, version, upcoming version). */
+  @Get()
+  @Public()
+  @RateLimit({ name: 'legal-public', limit: 120, windowSeconds: 900 })
+  index(): Promise<LegalIndexItemDto[]> {
+    return this.legal.index();
+  }
 
   /**
    * The three documents as the activation screen shows them (with their SHA-256). SYSTEM_ADMIN
@@ -80,7 +97,26 @@ export class LegalController {
     return this.legal.documentHtml(id);
   }
 
-  /** Public: `/legal/terms` and `/legal/privacy` (the web page `/legal/privacidad`, B18/F23). */
+  /** B18 · public: versions of `terms` / `privacy`, newest first (DPA → 404). */
+  @Get(':doc/versions')
+  @Public()
+  @RateLimit({ name: 'legal-public', limit: 120, windowSeconds: 900 })
+  versions(@Param('doc', docPipe()) doc: LegalDocumentId): Promise<LegalVersionDto[]> {
+    return this.legal.versions(doc);
+  }
+
+  /** B18 · public: one published version (previous, current or upcoming). */
+  @Get(':doc/versions/:version')
+  @Public()
+  @RateLimit({ name: 'legal-public', limit: 120, windowSeconds: 900 })
+  version(
+    @Param('doc', docPipe()) doc: LegalDocumentId,
+    @Param('version', new VersionPipe()) version: string,
+  ): Promise<LegalDocumentDto> {
+    return this.legal.publicDocument(doc, version);
+  }
+
+  /** Public: `/legal/terms` and `/legal/privacy` (the web pages `LEGAL_PAGE_PATHS`, F23). */
   @Get(':doc')
   @Public()
   @RateLimit({ name: 'legal-public', limit: 120, windowSeconds: 900 })

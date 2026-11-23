@@ -1,3 +1,4 @@
+import { LEGAL_PAGE_PATHS } from '@alq/shared';
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 import type { z } from 'zod';
@@ -5,6 +6,7 @@ import {
   AttendancePayloadSchema,
   ClassCancelledPayloadSchema,
   LegalAcceptancePayloadSchema,
+  LegalPrivacyUpdatePayloadSchema,
   PasswordResetPayloadSchema,
   PaymentOverduePayloadSchema,
   PaymentReceiptPayloadSchema,
@@ -14,6 +16,7 @@ import {
 import { AttendanceEmail } from './templates/attendance.js';
 import { ClassCancelledEmail } from './templates/class-cancelled.js';
 import { LegalAcceptanceEmail } from './templates/legal-acceptance.js';
+import { LegalPrivacyUpdateEmail } from './templates/legal-privacy-update.js';
 import { PasswordResetEmail } from './templates/password-reset.js';
 import { PaymentOverdueEmail } from './templates/payment-overdue.js';
 import { PaymentReceiptEmail } from './templates/payment-receipt.js';
@@ -64,10 +67,18 @@ function element(
   payload: unknown,
   opts: RenderOptions,
 ): ReactElement {
+  // B18: every email to families links the privacy policy page (F23) on APP_URL.
+  const privacyUrl = new URL(LEGAL_PAGE_PATHS.privacy, opts.appUrl).toString();
   switch (template) {
     case 'ATTENDANCE_CONFIRMATION': {
       const p = parse(template, AttendancePayloadSchema, payload);
-      return <AttendanceEmail p={p} portalUrl={new URL('/portal', opts.appUrl).toString()} />;
+      return (
+        <AttendanceEmail
+          p={p}
+          portalUrl={new URL('/portal', opts.appUrl).toString()}
+          privacyUrl={privacyUrl}
+        />
+      );
     }
     case 'PASSWORD_RESET': {
       const p = parse(template, PasswordResetPayloadSchema, payload);
@@ -75,14 +86,25 @@ function element(
       return <PasswordResetEmail p={p} />;
     }
     case 'PAYMENT_RECEIPT':
-      return <PaymentReceiptEmail p={parse(template, PaymentReceiptPayloadSchema, payload)} />;
+      return (
+        <PaymentReceiptEmail
+          p={parse(template, PaymentReceiptPayloadSchema, payload)}
+          privacyUrl={privacyUrl}
+        />
+      );
     case 'CLASS_CANCELLED':
-      return <ClassCancelledEmail p={parse(template, ClassCancelledPayloadSchema, payload)} />;
+      return (
+        <ClassCancelledEmail
+          p={parse(template, ClassCancelledPayloadSchema, payload)}
+          privacyUrl={privacyUrl}
+        />
+      );
     case 'PAYMENT_OVERDUE':
       return (
         <PaymentOverdueEmail
           p={parse(template, PaymentOverduePayloadSchema, payload)}
           portalUrl={new URL('/portal', opts.appUrl).toString()}
+          privacyUrl={privacyUrl}
         />
       );
     case 'LEGAL_ACCEPTANCE': {
@@ -90,6 +112,13 @@ function element(
       const bad = p.documents.findIndex((d) => !sameOrigin(d.url, opts.appUrl));
       if (bad >= 0) throw new EmailPayloadError(template, [`documents.${bad}.url`]);
       return <LegalAcceptanceEmail p={p} />;
+    }
+    case 'LEGAL_PRIVACY_UPDATE': {
+      const p = parse(template, LegalPrivacyUpdatePayloadSchema, payload);
+      if (!sameOrigin(p.privacyUrl, opts.appUrl)) {
+        throw new EmailPayloadError(template, ['privacyUrl']);
+      }
+      return <LegalPrivacyUpdateEmail p={p} />;
     }
   }
 }

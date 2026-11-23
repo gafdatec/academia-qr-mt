@@ -10,6 +10,7 @@ export const DPA_TEMPLATE: LegalTemplate = {
   title: 'Contrato de Encargo de Tratamiento de Datos Personales',
   version: '1.0',
   effectiveFrom: '2026-11-22',
+  changes: ['Primera versión.'],
   required: true,
   body: `# Contrato de Encargo de Tratamiento de Datos Personales
 

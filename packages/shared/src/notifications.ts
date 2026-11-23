@@ -59,6 +59,7 @@ export const EMAIL_TEMPLATES = [
   'ACCOUNT_WELCOME',
   'CLASS_CANCELLED',
   'LEGAL_ACCEPTANCE',
+  'LEGAL_PRIVACY_UPDATE',
 ] as const;
 export type EmailTemplateName = (typeof EMAIL_TEMPLATES)[number];
 
@@ -73,6 +74,8 @@ export const DEFAULT_ENABLED_EMAIL_TEMPLATES: readonly EmailTemplateName[] = [
   'PAYMENT_OVERDUE',
   // B17: proof of the accepted legal documents (academy + copy to Gafda)
   'LEGAL_ACCEPTANCE',
+  // B18: new version of the privacy policy, once per guardian and version (user 22-nov-2026)
+  'LEGAL_PRIVACY_UPDATE',
 ];
 
 /** Mirrors the Prisma `EmailStatus` enum. */
@@ -134,6 +137,8 @@ export interface RemindersRunResultDto {
   siteSummaries: number;
   /** B17: plan notices to the SYSTEM_ADMIN (expiry, grace, 90 % / 100 % of the limit). */
   subscriptionNotices: number;
+  /** B18: emails queued to guardians for a new version of the privacy policy. */
+  privacyNotices: number;
 }
 
 export interface MaintenanceRunResultDto {

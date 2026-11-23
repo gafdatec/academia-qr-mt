@@ -11,9 +11,19 @@ const METHODS: Record<string, string> = {
   OTHER: 'Otro',
 };
 
-export function PaymentReceiptEmail({ p }: { p: PaymentReceiptPayload }) {
+export function PaymentReceiptEmail({
+  p,
+  privacyUrl,
+}: {
+  p: PaymentReceiptPayload;
+  privacyUrl?: string;
+}) {
   return (
-    <Layout preview={`Recibo ${p.receiptNumber}: S/ ${p.amount}`} title="Pago recibido">
+    <Layout
+      privacyUrl={privacyUrl}
+      preview={`Recibo ${p.receiptNumber}: S/ ${p.amount}`}
+      title="Pago recibido"
+    >
       <Text style={styles.text}>Hola, {p.guardianFirstName}:</Text>
       <Text style={styles.text}>
         Registramos el pago de {p.studentFirstName} {p.studentLastName}. Gracias.

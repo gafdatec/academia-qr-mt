@@ -7,13 +7,19 @@ import type { PaymentOverduePayload } from '../payloads.js';
 export function PaymentOverdueEmail({
   p,
   portalUrl,
+  privacyUrl,
 }: {
   p: PaymentOverduePayload;
   portalUrl: string;
+  privacyUrl?: string;
 }) {
   const student = `${p.studentFirstName} ${p.studentLastName}`;
   return (
-    <Layout preview={`Pago pendiente de ${student}: S/ ${p.totalOverdue}`} title="Pago pendiente">
+    <Layout
+      privacyUrl={privacyUrl}
+      preview={`Pago pendiente de ${student}: S/ ${p.totalOverdue}`}
+      title="Pago pendiente"
+    >
       <Text style={styles.text}>Hola, {p.guardianFirstName}:</Text>
       <Text style={styles.text}>
         Te recordamos que {student} tiene pagos vencidos en {p.siteName}.
