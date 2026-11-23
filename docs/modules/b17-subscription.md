@@ -1,6 +1,6 @@
 # B17 — Plans and subscription (`apps/api`, `packages/shared`, `packages/database`, `scripts/license`)
 
-**Status: IMPLEMENTED in B17 (2026-11-22), pending human verification (`scripts/verify-b17.sh`).** Decisions 33–38 in `docs/ARQUITECTURA.md`. Web = F22. Multi-academy stays out of scope (one installation per academy). Screens: F22 (`docs/modules/f22-subscription-screens.md`).
+**Status: CLOSED (2026-11-22).** Versions of the legal documents, public version routes, the 14-day rule from the first day served and the privacy notice to families: B18 (`docs/modules/b18-legal-versions.md`). Decisions 33–38 in `docs/ARQUITECTURA.md`. Web = F22. Multi-academy stays out of scope (one installation per academy). Screens: F22 (`docs/modules/f22-subscription-screens.md`).
 
 ## Implementation summary (B17)
 - Code: `apps/api/src/modules/subscription/` — `SubscriptionCoreModule` (global: `SubscriptionService` state + Redis `sub:state` 60 s with Postgres fallback, `PlanLimitService`, `LegalDocumentsService`, `SubscriptionNotices`) and `SubscriptionModule` (controllers, `LicenseActivationService` incl. `LICENSE_TOKEN` at boot, `AcademyProfileService`, `LegalService`, `LegalAcceptancesWriter`). `SubscriptionGuard` is registered in `AuthCoreModule` right after `AuthGuard`; open routes declare `@AllowWhenSuspended()` (plus `@Public` / `@SelfService`).
