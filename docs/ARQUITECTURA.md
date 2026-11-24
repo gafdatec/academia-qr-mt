@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Academia Demo
 
-> Versión 2.38 · 23-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.39 · 24-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.39 (B23):** **onboarding dentro de la aplicación (backend)**: catálogo único de guías en `@alq/shared` (`ONBOARDING_TOURS` con versión y roles; `ONBOARDING_CHECKLISTS` por rol en el orden de uso del sistema) · tabla `user_onboarding` (una fila por usuario y guía, estado PENDING/COMPLETED/DISMISSED, último paso; RLS, CHECKs; sin datos personales, sin auditoría, nunca se borra) · `GET /onboarding/me`, `PUT /onboarding/tours/:key`, `POST /onboarding/reset`, `POST /onboarding/dismiss-all`, todos `@SelfService` (cada usuario solo su avance; también el admin general y las familias) · "Primeros pasos" se marca con datos reales del alcance del usuario (consultas `exists`, solo sí/no). Pantallas en F25. Decisión 47. Detalle: `docs/modules/b23-onboarding.md`.
 >
 > **Cambios v2.38 (B22):** el plan sin límite se llama **Ilimitado** (antes Multisede) en "Mi plan", avisos, solicitudes de mejora y la tabla de planes de los términos. El código interno sigue siendo `MULTISITE` (licencias firmadas, base de datos, `issue-license.mjs`): sin migración ni licencias nuevas. La plantilla de los términos no cambia (toma el nombre del catálogo), pero su texto llenado sí: una instalación que ya aceptó verá otra vez el diálogo de documentos pendientes y su admin debe aceptar. Decisión 46. Detalle: `docs/modules/b22-plan-rename.md`.
 >
@@ -454,6 +456,7 @@ Comprobantes electrónicos SUNAT: fuera de alcance v1.
 - Búsqueda, dashboard y reportes (B12): `GET /search`, `GET /dashboard?date` · `GET /reports/students|attendance|payments|overdue?format=csv|xlsx` (descarga con auditoría `EXPORT`) (detalle en `docs/modules/b12-search-reports.md`).
 - Cobros y recuperaciones (B10): `GET/POST /charges`, `GET /charges/:id`, `POST /charges/:id/waive` · `GET/POST /payments` (201 nuevo, 200 si el `clientRef` ya existía), `GET /payments/:id`, `POST /payments/:id/void` · `GET /students/:id/billing` · `POST /cron/billing` (`Authorization: Bearer CRON_SECRET`) · `GET/POST /class-cancellations`, `POST /class-cancellations/:id/revoke` · `GET /students/:id/makeup-credits` (detalle en `docs/modules/b10-billing.md`).
 - QR y asistencia (B8): `GET /students/:id/qr`, `POST /students/:id/qr/rotate`, `GET /qr/public-key` · `POST /attendance/scan`, `POST /attendance`, `GET /attendance`, `GET /attendance/session`, `GET/PATCH /attendance/:id` · `GET /students/:id/attendance` (detalle en `docs/modules/b8-qr-attendance.md`).
+- Onboarding (B23): `GET /onboarding/me`, `PUT /onboarding/tours/:key`, `POST /onboarding/reset|dismiss-all` (propios, `@SelfService`) (detalle en `docs/modules/b23-onboarding.md`).
 - Recursos: `auth`, `me`, `sites`, `users`, `devices`, `students`, `guardians`, `groups` (+ `schedules`), `fee-plans`, `enrollments`, `students/:id/qr` (+ `rotate`), `attendance/scan`, `attendance`, `offline/roster`, `offline/sync`, `charges` (+ `waive`), `payments` (+ `void`), `class-cancellations`, `makeup-credits`, `notifications`, `search`, `reports/*` (CSV/XLSX), `audit-logs`, `cron/*` (`CRON_SECRET`), `health`.
 
 ---
@@ -628,6 +631,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **B20** | Limpieza antes del despliegue: rotación de `CRON_SECRET` sin cortes (`CRON_SECRET_PREVIOUS` + procedimiento), log con límite de los errores de Redis en `sub:state`, e2e `b17-license` idempotente y sin TypeError en los tests de la ficha del alumno · **Implementado en B20** | B19 |
 | **B21** | Correo por academia: remitente con el nombre de la academia en el subdominio de envío compartido de GafdaTec, "Responder a" al correo de la academia (`MAIL_REPLY_TO`) y pie de los correos que invita a responder cuando existe; guía de Railway al día (variables, DNS, §8 con cuatro cron) · **Implementado en B21** | B11, B14 |
 | **B22** | Plan Multisede renombrado a **Ilimitado** (solo el nombre visible; código `MULTISITE`) · **Implementado en B22** | B17 |
+| **B23** | Onboarding (backend): catálogo de guías por rol con versión, avance por usuario (`user_onboarding`), "Primeros pasos" calculado con datos reales, reiniciar / no volver a mostrar · **Implementado en B23** | B4 |
 | **F1** | Next.js base: Tailwind 4, shadcn/ui, tema, api-client, TanStack Query, login/recuperar | B4 |
 | **F2** | Layout admin: sidebar por rol, selector de local, notificaciones, dashboard + búsqueda inteligente | F1, B12* |
 | **F3** | Locales (ubicación/mapa) y usuarios | F2, B5 |
@@ -725,6 +729,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 45. **Correo por academia** (23-nov-2026, B21; decisión del usuario): una sola cuenta de Mailtrap de GafdaTec y un subdominio de envío para todas las instalaciones; remitente con el nombre de la academia (`MAIL_FROM`, parte local = `INSTANCE_ID`) y "Responder a" su correo real (`MAIL_REPLY_TO`). No se usa el dominio propio de cada academia (habría que verificar sus DNS y todas comparten la reputación de la cuenta). Reemplaza la parte de correo de la decisión 29.
 
 46. **Plan Ilimitado** (23-nov-2026, B22; decisión del usuario): el plan sin límite de alumnos se llama "Ilimitado" en lugar de "Multisede" (vale también para una sola sede). Solo cambia el nombre visible; el código `MULTISITE` se mantiene para no invalidar licencias ni migrar la base. Precios y límites sin cambios.
+
+47. **Onboarding dentro de la aplicación** (24-nov-2026, B23; pedido del usuario): guías por pantalla y rol en el orden de uso del sistema, bienvenida en el primer ingreso y lista "Primeros pasos". El avance se guarda en la base por usuario (no en el navegador: sigue al usuario entre equipos); una versión nueva de una guía la vuelve a ofrecer. Rutas `@SelfService`; los datos de la lista se consultan en el alcance del usuario y solo devuelven sí/no.
 
 **Abiertas:**
 
