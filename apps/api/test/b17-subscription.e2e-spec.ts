@@ -174,7 +174,7 @@ describe('B17 · subscription state and student limit (e2e)', () => {
     expect(await c.fx.db.student.count({ where: { documentNumber: { in: [s1, s2] } } })).toBe(0);
   });
 
-  it('without license limit (trial / Multisede) creation is never limited', async () => {
+  it('without license limit (trial / Ilimitado) creation is never limited', async () => {
     vi.spyOn(c.app.get(SubscriptionService), 'currentLimit').mockResolvedValue(null);
     await c.api.createStudent(
       'site',

@@ -91,18 +91,18 @@ describe('MyPlanScreen (F22)', () => {
       <MyPlanScreen />,
       api({ status: subscriptionStatus({ plan: 'STANDARD', studentLimit: 250 }) }),
     );
-    const multi = await screen.findByRole('listitem', { name: 'Plan Multisede' });
-    const wa = within(multi).getByRole('link', { name: 'Mejorar a Multisede por WhatsApp' });
+    const multi = await screen.findByRole('listitem', { name: 'Plan Ilimitado' });
+    const wa = within(multi).getByRole('link', { name: 'Mejorar a Ilimitado por WhatsApp' });
     const href = wa.getAttribute('href') ?? '';
     expect(href.startsWith('https://wa.me/51916501927?text=')).toBe(true);
     // Intl prints "S/" with a no-break space
     expect(decodeURIComponent(href.split('text=')[1] ?? '').replaceAll('\u00a0', ' ')).toBe(
-      'Hola, soy de Academia Demo (instalación academia-demo). Quiero cambiar del plan Estándar al plan Multisede (alumnos sin límite, S/ 234.82 al mes con IGV).',
+      'Hola, soy de Academia Demo (instalación academia-demo). Quiero cambiar del plan Estándar al plan Ilimitado (alumnos sin límite, S/ 234.82 al mes con IGV).',
     );
     expect(wa.getAttribute('rel')).toBe('noopener noreferrer');
-    const mail = within(multi).getByRole('link', { name: 'Mejorar a Multisede por correo' });
+    const mail = within(multi).getByRole('link', { name: 'Mejorar a Ilimitado por correo' });
     expect(mail.getAttribute('href')).toContain(
-      'mailto:gafdatec@example.com?subject=Mejorar%20al%20plan%20Multisede',
+      'mailto:gafdatec@example.com?subject=Mejorar%20al%20plan%20Ilimitado',
     );
     const basic = screen.getByRole('listitem', { name: 'Plan Básico' });
     expect(within(basic).queryByRole('link')).toBeNull();
