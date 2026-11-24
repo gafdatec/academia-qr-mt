@@ -24,6 +24,7 @@ export * from './license.js';
 export * from './money.js';
 export * from './notifications.js';
 export * from './offline.js';
+export * from './onboarding.js';
 export * from './people.js';
 export * from './permissions.js';
 export * from './qr.js';

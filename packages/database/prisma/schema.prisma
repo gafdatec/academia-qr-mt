@@ -225,6 +225,13 @@ enum LegalIdType {
   RUC
 }
 
+/// B23 · progress of one in-app guide (PENDING again after "Reiniciar guías").
+enum OnboardingStatus {
+  PENDING
+  COMPLETED
+  DISMISSED
+}
+
 // -----------------------------------------------------------------------------
 // IDENTITY & ACCESS
 // -----------------------------------------------------------------------------
@@ -272,6 +279,7 @@ model User {
   activatedLicenses    SubscriptionLicense[] @relation("LicenseActivator")
   academyProfileEdits  AcademyProfile[]      @relation("AcademyProfileEditor")
   legalAcceptances     LegalAcceptance[]     @relation("LegalAcceptor")
+  onboarding           UserOnboarding[]
   auditLogs            AuditLog[]
 
   @@index([role, status])
@@ -1095,6 +1103,26 @@ model LegalPublication {
 
   @@id([documentId, version])
   @@map("legal_publications")
+}
+
+/// B23 · in-app onboarding of one user: one row per guide of `@alq/shared` ONBOARDING_TOURS
+/// (plus the `welcome` / `checklist` flags). UI state, no personal data: never audited and never
+/// deleted by the app ("Reiniciar guías" sets every row back to PENDING).
+model UserOnboarding {
+  userId    String           @map("user_id") @db.Uuid
+  tourKey   String           @map("tour_key") @db.VarChar(40)
+  /// Catalog version the row was saved for (an older one counts as PENDING).
+  version   Int
+  status    OnboardingStatus
+  /// Last step reached (0-based), for "closed at step 3 of 6".
+  step      Int              @default(0)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tourKey])
+  @@map("user_onboarding")
 }
 
 /// Append-only audit trail. Never updated or deleted by the app.
