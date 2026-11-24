@@ -59,7 +59,7 @@ export class SubscriptionNotices {
       notices.push({
         key: `sub-limit-90:${license.licenseId}`,
         title: `Usas el ${NEAR_LIMIT_PERCENT} % de tu plan`,
-        body: `Tienes ${used} de ${limit} alumnos del plan. Puedes mejorar a Estándar o Multisede en "Mi plan".`,
+        body: `Tienes ${used} de ${limit} alumnos del plan. Puedes mejorar a Estándar o Ilimitado en "Mi plan".`,
       });
     }
     if (notices.length === 0) return 0;

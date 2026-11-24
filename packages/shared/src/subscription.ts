@@ -33,7 +33,8 @@ export const PLAN_CATALOG: readonly PlanCatalogEntry[] = [
   },
   {
     plan: 'MULTISITE',
-    name: 'Multisede',
+    // B22 (decision 46): shown as "Ilimitado"; the code stays MULTISITE (licenses, database).
+    name: 'Ilimitado',
     studentLimit: null,
     monthlyPrice: '199.00',
     annualPrice: '1990.00',
