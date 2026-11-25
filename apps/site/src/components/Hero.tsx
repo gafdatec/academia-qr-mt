@@ -62,30 +62,32 @@ export function Hero({ trialDays }: { trialDays: number }) {
   return (
     <section ref={root} className="hero" aria-labelledby="hero-title">
       <CourtLines />
-      <header className="nav">
-        <a href="/" className="nav-brand" aria-label="Acadexy, inicio">
-          <Logo />
-        </a>
-        <nav aria-label="Principal">
-          <ul className="nav-links">
-            <li>
-              <a href="#como-funciona">Cómo funciona</a>
-            </li>
-            <li>
-              <a href="#deportes">Deportes</a>
-            </li>
-            <li>
-              <a href="#precios">Precios</a>
-            </li>
-            <li>
-              <a href="#preguntas">Preguntas</a>
-            </li>
-          </ul>
-        </nav>
-        <a className="btn btn-card btn-sm" href={WA_TRIAL} target="_blank" rel="noopener">
-          Prueba gratis
-        </a>
-      </header>
+      <div className="nav-bar">
+        <header className="nav">
+          <a href="/" className="nav-brand" aria-label="Acadexy, inicio">
+            <Logo />
+          </a>
+          <nav aria-label="Principal">
+            <ul className="nav-links">
+              <li>
+                <a href="#como-funciona">Cómo funciona</a>
+              </li>
+              <li>
+                <a href="#deportes">Deportes</a>
+              </li>
+              <li>
+                <a href="#precios">Precios</a>
+              </li>
+              <li>
+                <a href="#preguntas">Preguntas</a>
+              </li>
+            </ul>
+          </nav>
+          <a className="btn btn-brand btn-sm" href={WA_TRIAL} target="_blank" rel="noopener">
+            Prueba gratis
+          </a>
+        </header>
+      </div>
 
       <div className="hero-grid">
         <div className="hero-copy">
@@ -106,7 +108,7 @@ export function Hero({ trialDays }: { trialDays: number }) {
             alguien debe la cuota, lo sabes en la entrada.
           </p>
           <div className="hero-ctas" data-reveal>
-            <a className="btn btn-card" href={WA_TRIAL} target="_blank" rel="noopener">
+            <a className="btn btn-brand" href={WA_TRIAL} target="_blank" rel="noopener">
               Pedir mi prueba de {trialDays} días
             </a>
             <a className="btn btn-ghost" href="#como-funciona">

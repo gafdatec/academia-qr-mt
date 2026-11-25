@@ -40,6 +40,7 @@ export function buildJsonLd(origin: string) {
         name: SITE.company,
         legalName: SITE.legalName,
         url: origin,
+        logo: `${origin}/brand/logo.png`,
         email: SITE.email,
         taxID: SITE.ruc,
         address: {
@@ -62,6 +63,7 @@ export function buildJsonLd(origin: string) {
         name: SITE.name,
         url: origin,
         description: SITE.description,
+        image: `${origin}/og.png`,
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         inLanguage: 'es-PE',

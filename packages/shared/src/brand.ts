@@ -12,12 +12,14 @@ import { z } from 'zod';
  *   `apps/web/public/brand/` and set `{ src: '/brand/logo.svg', alt: '<name>' }`.
  */
 export const BRAND_CONFIG = {
-  name: 'Academia Demo',
-  shortName: 'Academia Demo',
-  subtitle: 'Escuela deportiva',
-  initials: 'AD',
-  primaryColor: '#3b4fd8',
-  logo: null as { src: string; alt: string } | null,
+  // F28: the demo installation of the base repo shows the product brand (Acadexy). A copy for an
+  // academy replaces these values with the academy's own (docs/BRANDING.md).
+  name: 'Acadexy',
+  shortName: 'Acadexy',
+  subtitle: 'Demo',
+  initials: 'AX',
+  primaryColor: '#0066fd',
+  logo: { src: '/brand/logo.png', alt: 'Acadexy' } as { src: string; alt: string } | null,
   defaultProvince: 'Lima',
 };
 

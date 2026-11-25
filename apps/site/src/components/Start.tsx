@@ -36,7 +36,7 @@ export function Start({ demo, trialDays }: { demo: string | null; trialDays: num
                 Pedir una demostración
               </a>
             )}
-            <a className="btn btn-card" href={WA_TRIAL} target="_blank" rel="noopener">
+            <a className="btn btn-brand" href={WA_TRIAL} target="_blank" rel="noopener">
               Pedir mi prueba gratis
             </a>
           </div>

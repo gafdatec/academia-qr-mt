@@ -1,12 +1,15 @@
-/* F27 · Acadexy site. Idea: the entrance of any academy (QR, arrivals, yellow card).
-   Navy of a club polo, white chalk lines of many courts, and the yellow card as the one accent. */
+/* F27/F28 · Acadexy site. Idea: the entrance of any academy (QR, arrivals, yellow card).
+   Colors of the Acadexy logo (navy #021648 and blue #0066fd); yellow only for the overdue-fee
+   "yellow card", white chalk lines of many courts. */
 :root {
-  --ink: #0e1f33;
-  --ink-2: #18304c;
+  --ink: #021648;
+  --ink-2: #0a2a6e;
+  --brand: #0066fd;
+  --brand-hover: #0052d4;
+  --brand-soft: #e5efff;
   --paper: #f3f5f7;
   --white: #ffffff;
   --card: #ffc83d;
-  --card-hover: #ffd76e;
   --ok: #0f8f6f;
   --alert: #d93d42;
   --line: #dbe1e8;
@@ -82,7 +85,7 @@ img {
 }
 
 :focus-visible {
-  outline: 3px solid var(--card);
+  outline: 3px solid #4d94ff;
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -133,13 +136,13 @@ img {
   font-size: 0.95rem;
 }
 
-.btn-card {
-  background: var(--card);
-  color: var(--ink);
+.btn-brand {
+  background: var(--brand);
+  color: var(--white);
 }
 
-.btn-card:hover {
-  background: var(--card-hover);
+.btn-brand:hover {
+  background: var(--brand-hover);
 }
 
 .btn-ink {
@@ -159,17 +162,19 @@ img {
   background: rgb(255 255 255 / 0.08);
 }
 
-/* Logo */
+/* Logo (drawn for light backgrounds: on navy it sits on a white plate) */
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
 }
 
-.logo-word {
-  font-weight: 800;
-  font-size: 1.45rem;
-  font-variation-settings: "wdth" var(--wide);
-  letter-spacing: -0.02em;
-  line-height: 1;
+.logo img {
+  width: auto;
+  height: 2.75rem;
+}
+
+.logo-plate {
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--white);
 }

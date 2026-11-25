@@ -36,7 +36,7 @@ export function Pricing() {
               </p>
               <p className="plan-note">{p.note}</p>
               <a
-                className={`btn ${p.recommended ? 'btn-card' : 'btn-ink'}`}
+                className={`btn ${p.recommended ? 'btn-brand' : 'btn-ink'}`}
                 href={waLink(
                   `Hola, quiero la prueba gratis de Acadexy con el plan ${p.name} (${p.students.toLowerCase()}).`,
                 )}

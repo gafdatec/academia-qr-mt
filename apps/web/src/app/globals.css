@@ -19,29 +19,29 @@
     sans-serif;
 
   /* fixed brand scale (same in both themes) */
-  --color-brand-950: #0a0b51;
-  --color-brand-900: #121669;
-  --color-brand-800: #1c2680;
-  --color-brand-700: #2a3a9c;
-  --color-brand-500: #4b64d9;
-  --color-brand-100: #dfe7fe;
+  --color-brand-950: #001645;
+  --color-brand-900: #00215d;
+  --color-brand-800: #002e7b;
+  --color-brand-700: #073f9c;
+  --color-brand-500: #2d6bd8;
+  --color-brand-100: #dce9fe;
 
   /* semantic tokens — light values (dark values: [data-theme="dark"] below) */
-  --color-mist: #f0f3fc; /* page background */
+  --color-mist: #eff4fc; /* page background */
   --color-surface: #ffffff; /* cards, dialogs, menus, top bar */
-  --color-line: #ced4e5; /* dividers and card borders (decorative) */
-  --color-field: #757f9f; /* borders of inputs and selects (>= 3:1) */
-  --color-ink: #11172b; /* body text */
-  --color-muted: #4a5472; /* secondary text */
-  --color-heading: #121669; /* titles and strong text */
-  --color-accent: #2a3a9c; /* links, icons */
-  --color-accent-soft: #dfe7fe; /* hover, selected rows, chips */
-  --color-primary: #121669; /* primary buttons, selected chips */
-  --color-primary-hover: #1c2680;
-  --color-primary-active: #0a0b51;
+  --color-line: #cbd5e5; /* dividers and card borders (decorative) */
+  --color-field: #6f819f; /* borders of inputs and selects (>= 3:1) */
+  --color-ink: #0d182b; /* body text */
+  --color-muted: #455671; /* secondary text */
+  --color-heading: #00215d; /* titles and strong text */
+  --color-accent: #073f9c; /* links, icons */
+  --color-accent-soft: #dce9fe; /* hover, selected rows, chips */
+  --color-primary: #00215d; /* primary buttons, selected chips */
+  --color-primary-hover: #002e7b;
+  --color-primary-active: #001645;
   --color-on-primary: #ffffff;
-  --color-focus: #4b64d9; /* focus ring (>= 3:1 against the background) */
-  --color-info: #4b64d9; /* chart bars, unread dot */
+  --color-focus: #2d6bd8; /* focus ring (>= 3:1 against the background) */
+  --color-info: #2d6bd8; /* chart bars, unread dot */
 
   --color-danger: #b42318;
   --color-danger-soft: #fef3f2;
@@ -52,26 +52,26 @@
   --color-warning-soft: #fffaeb;
   --color-success-solid: #067647; /* scanner answers (white text), F21 */
   --color-warning-solid: #b54708;
-  --color-info-solid: #3f55c8;
+  --color-info-solid: #1d5bc7;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-mist: #0c0f18;
-  --color-surface: #141824;
-  --color-line: #2b3248;
-  --color-field: #727fa5;
-  --color-ink: #e4e8f2;
-  --color-muted: #adb4c8;
-  --color-heading: #f2f5fc;
-  --color-accent: #a1b7fe;
-  --color-accent-soft: #222c4c;
-  --color-primary: #4c64ca;
-  --color-primary-hover: #4258bd;
-  --color-primary-active: #3a4eaa;
+  --color-mist: #0a1018;
+  --color-surface: #121824;
+  --color-line: #273347;
+  --color-field: #6c81a5;
+  --color-ink: #e2e8f2;
+  --color-muted: #aab5c8;
+  --color-heading: #f1f5fc;
+  --color-accent: #93bbff;
+  --color-accent-soft: #1c2d4c;
+  --color-primary: #336aca;
+  --color-primary-hover: #285ebd;
+  --color-primary-active: #2153aa;
   --color-on-primary: #ffffff;
-  --color-focus: #93adff;
-  --color-info: #7591f4;
+  --color-focus: #84b1fe;
+  --color-info: #6197f4;
 
   --color-danger: #ff9a8f;
   --color-danger-soft: #3a1a1d;
@@ -82,7 +82,7 @@
   --color-warning-soft: #33250f;
   --color-success-solid: #087443;
   --color-warning-solid: #b54708;
-  --color-info-solid: #4258bd;
+  --color-info-solid: #285ebd;
 }
 
 @layer base {
@@ -314,14 +314,14 @@
 @utility theme-light {
   color-scheme: light;
   --color-surface: #ffffff;
-  --color-line: #ced4e5;
-  --color-field: #757f9f;
-  --color-ink: #11172b;
-  --color-muted: #4a5472;
-  --color-heading: #121669;
-  --color-accent: #2a3a9c;
-  --color-accent-soft: #dfe7fe;
-  --color-focus: #4b64d9;
+  --color-line: #cbd5e5;
+  --color-field: #6f819f;
+  --color-ink: #0d182b;
+  --color-muted: #455671;
+  --color-heading: #00215d;
+  --color-accent: #073f9c;
+  --color-accent-soft: #dce9fe;
+  --color-focus: #2d6bd8;
   --color-danger: #b42318;
   --color-danger-soft: #fef3f2;
   --color-success: #067647;

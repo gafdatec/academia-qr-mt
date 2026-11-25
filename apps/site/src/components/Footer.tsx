@@ -9,7 +9,7 @@ export function Footer({ year }: { year: number }) {
           <h2 id="cta-title">Tu próxima clase puede empezar con asistencia automática.</h2>
           <p>Escríbenos y preparamos la prueba gratis de tu academia.</p>
           <div className="hero-ctas">
-            <a className="btn btn-card" href={WA_TRIAL} target="_blank" rel="noopener">
+            <a className="btn btn-brand" href={WA_TRIAL} target="_blank" rel="noopener">
               Pedir mi prueba por WhatsApp
             </a>
             <a className="btn btn-ghost" href={`mailto:${SITE.email}`}>
@@ -21,7 +21,7 @@ export function Footer({ year }: { year: number }) {
       <footer className="footer">
         <div className="wrap footer-grid">
           <div>
-            <Logo />
+            <Logo plate />
             <p className="footer-tag">
               Asistencia con QR, cuotas y portal de familias para academias deportivas.
             </p>

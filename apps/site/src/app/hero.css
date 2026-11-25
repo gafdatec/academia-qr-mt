@@ -20,6 +20,13 @@
   stroke-width: 3;
 }
 
+.nav-bar {
+  position: relative;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 1px 0 rgb(2 22 72 / 0.08);
+}
+
 .nav {
   display: flex;
   align-items: center;
@@ -61,7 +68,7 @@
   gap: var(--s-5);
   width: min(100% - 2.5rem, var(--maxw));
   margin-inline: auto;
-  padding-top: var(--s-4);
+  padding-top: var(--s-5);
 }
 
 .hero-title {
