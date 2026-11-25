@@ -5,7 +5,11 @@ import {
   isAtLimit,
   isNearLimit,
   PLAN_CATALOG,
+  planEntry,
   salesContact,
+  studentLimitOf,
+  TRIAL_PLAN,
+  TRIAL_STUDENT_LIMIT,
 } from './subscription.js';
 
 const base = { trialStartedOn: '2026-11-01', license: null, legalDeadline: null };
@@ -87,6 +91,23 @@ describe('student limit', () => {
     for (const p of PLAN_CATALOG) {
       expect(Number(p.annualPrice)).toBe(Number(p.monthlyPrice) * 10);
     }
+  });
+
+  it('B24: the free trial has the Básico limit (80 students)', () => {
+    expect(TRIAL_PLAN).toBe('BASIC');
+    expect(TRIAL_STUDENT_LIMIT).toBe(planEntry('BASIC').studentLimit);
+    expect(TRIAL_STUDENT_LIMIT).toBe(80);
+  });
+
+  it('B24: the limit in force is the license one (null = Ilimitado), else the trial one', () => {
+    expect(studentLimitOf(null)).toBe(TRIAL_STUDENT_LIMIT);
+    expect(studentLimitOf({ studentLimit: 250 })).toBe(250);
+    expect(studentLimitOf({ studentLimit: null })).toBeNull();
+    // a license with a smaller limit than the trial still wins
+    expect(studentLimitOf({ studentLimit: 10 })).toBe(10);
+    expect(studentLimitOf(null, null)).toBeNull();
+    expect(isNearLimit(72, studentLimitOf(null))).toBe(true);
+    expect(isAtLimit(80, studentLimitOf(null))).toBe(true);
   });
 
   it('sales contact: prefilled WhatsApp and mailto links', () => {

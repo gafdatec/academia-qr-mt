@@ -8,11 +8,25 @@ import { Injectable } from '@nestjs/common';
 import { SubscriptionService } from '../../src/modules/subscription/subscription.service.js';
 
 /**
- * Default of `createTestApp` (B17): the guard always sees an ACTIVE subscription, so suites that
- * move their clock far ahead are never suspended. Limits and status still use the real service.
+ * `createTestApp({ realSubscription: true })` (B24): the real service, except that the free
+ * trial has no student limit. The e2e database is shared by every suite (hundreds of students),
+ * so the 80-student trial limit would reject creates at random; the suites that test a limit
+ * spy `currentLimit`, `licenseIn` or `trialStudentLimit` themselves.
  */
 @Injectable()
-export class AlwaysActiveSubscription extends SubscriptionService {
+export class NoTrialLimitSubscription extends SubscriptionService {
+  override trialStudentLimit(): number | null {
+    return null;
+  }
+}
+
+/**
+ * Default of `createTestApp` (B17): the guard always sees an ACTIVE subscription, so suites that
+ * move their clock far ahead are never suspended. Limits and status still use the real service
+ * (without the trial limit, see {@link NoTrialLimitSubscription}).
+ */
+@Injectable()
+export class AlwaysActiveSubscription extends NoTrialLimitSubscription {
   override async stateNow(): Promise<ComputedState> {
     return { state: 'ACTIVE', reason: null, accessUntil: '9999-12-31' };
   }

@@ -16,6 +16,7 @@ import {
 import { SubscriptionService } from '../../src/modules/subscription/subscription.service.js';
 import {
   AlwaysActiveSubscription,
+  NoTrialLimitSubscription,
   TEST_INSTANCE_ID,
   TEST_LEGAL_PARAMS,
   TEST_LICENSE_PUBLIC_KEY,
@@ -25,6 +26,8 @@ export interface TestAppOptions {
   /**
    * B17: the real subscription state (trial / license / suspension). Off by default: the other
    * suites move their clock weeks or months ahead and must never be suspended by it.
+   * B24: in both cases the free trial has no student limit (shared database; see
+   * `NoTrialLimitSubscription`).
    */
   realSubscription?: boolean;
   /** B18: versions of the legal documents (default: the real `LEGAL_VERSIONS`). */
@@ -80,9 +83,9 @@ export async function createTestApp(
   if (options.legalCatalog) {
     builder = builder.overrideProvider(LEGAL_CATALOG_TOKEN).useValue(options.legalCatalog);
   }
-  if (!options.realSubscription) {
-    builder = builder.overrideProvider(SubscriptionService).useClass(AlwaysActiveSubscription);
-  }
+  builder = builder
+    .overrideProvider(SubscriptionService)
+    .useClass(options.realSubscription ? NoTrialLimitSubscription : AlwaysActiveSubscription);
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({
     bodyParser: false,
