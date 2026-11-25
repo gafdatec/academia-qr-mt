@@ -49,6 +49,7 @@ export function UploadStep({
   return (
     <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:items-start xl:gap-6 xl:space-y-0">
       <section
+        data-tour="import-template"
         aria-labelledby={`${id}-tpl`}
         className="space-y-3 rounded-xl border border-line bg-surface p-5"
       >
@@ -70,7 +71,7 @@ export function UploadStep({
         </a>
       </section>
 
-      <section aria-labelledby={`${id}-up`} className="space-y-3">
+      <section data-tour="import-upload" aria-labelledby={`${id}-up`} className="space-y-3">
         <h2 id={`${id}-up`} className="sr-only">
           Subir el Excel
         </h2>

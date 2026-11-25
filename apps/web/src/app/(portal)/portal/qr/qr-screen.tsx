@@ -89,7 +89,7 @@ export function QrScreen() {
     <div className="mx-auto max-w-md space-y-5 text-center">
       <h1 className="text-2xl font-bold tracking-tight text-heading">Código QR de asistencia</h1>
       {owners.length > 1 ? (
-        <fieldset>
+        <fieldset data-tour="portal-qr-picker">
           <legend className="sr-only">Alumno</legend>
           <div className="flex flex-wrap justify-center gap-2">
             {owners.map((o) => (
@@ -142,7 +142,7 @@ function QrCard({ qr, owner }: { qr: FamilyQr; owner: QrOwner }) {
     );
   }
   return (
-    <div className="space-y-4">
+    <div data-tour="portal-qr-card" className="space-y-4">
       <div className="theme-light rounded-2xl border border-line bg-surface p-4 shadow-sm">
         {/* biome-ignore lint/performance/noImgElement: inline data URL of the API's SVG (an image never runs scripts) */}
         <img

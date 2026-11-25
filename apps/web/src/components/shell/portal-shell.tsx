@@ -7,6 +7,9 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LegalLinks } from '@/components/legal/legal-links';
+import { HelpMenu } from '@/components/onboarding/help-menu';
+import { OnboardingLayer } from '@/components/onboarding/onboarding-layer';
+import { OnboardingProvider } from '@/components/onboarding/onboarding-provider';
 import { Button } from '@/components/ui/button';
 import { useSessionSource } from '@/lib/offline/offline-context';
 import { isFamilyOfflineRoute } from '@/lib/offline/session-cache';
@@ -46,13 +49,14 @@ function isCurrent(link: PortalLink, pathname: string, all: readonly PortalLink[
  * Layout of the family portal (F9): top bar with the notifications bell (F10) and the account
  * menu, and up to three sections. F19: up to 1280 px wide on PC (768 px below 1280 px). With the
  * phone's offline session (no connection) only the saved QR opens; the rest asks for Internet.
+ * F25: guides of the portal (welcome, hints, "?" menu, "Primeros pasos"), never offline.
  */
 export function PortalShell({ me, children }: { me: MeResponse; children: ReactNode }) {
   const pathname = usePathname();
   const offlineSession = useSessionSource() === 'device';
   const links = portalLinks(me.role);
   return (
-    <>
+    <OnboardingProvider me={me} enabled={!offlineSession}>
       <a
         href="#contenido"
         className="sr-only z-[60] rounded-lg bg-surface px-4 py-2 font-semibold text-heading focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -66,6 +70,7 @@ export function PortalShell({ me, children }: { me: MeResponse; children: ReactN
             <span className="sr-only">: inicio del portal</span>
           </Link>
           <div className="flex items-center gap-1">
+            {offlineSession ? null : <HelpMenu />}
             {offlineSession ? null : <PortalNotificationsBell />}
             <UserMenu me={me} />
           </div>
@@ -113,6 +118,7 @@ export function PortalShell({ me, children }: { me: MeResponse; children: ReactN
         className="mx-auto max-w-3xl px-4 py-6 focus:outline-none sm:px-6 sm:py-8 xl:max-w-7xl xl:px-8"
       >
         {offlineSession && !isFamilyOfflineRoute(pathname) ? <PortalOfflineNotice /> : children}
+        {offlineSession ? null : <OnboardingLayer />}
       </main>
       {/* F23: the academy's privacy policy and terms (B18), also linked from every family email. */}
       <footer className="border-t border-line print:hidden">
@@ -120,7 +126,7 @@ export function PortalShell({ me, children }: { me: MeResponse; children: ReactN
           <LegalLinks />
         </div>
       </footer>
-    </>
+    </OnboardingProvider>
   );
 }
 

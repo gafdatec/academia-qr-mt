@@ -48,6 +48,7 @@ function BellPopover({ scope }: { scope: NotificationScope }) {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
+        data-tour="notifications"
         aria-label={unread > 0 ? `Notificaciones: ${unread} sin leer` : 'Notificaciones'}
         className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-heading hover:bg-accent-soft"
       >

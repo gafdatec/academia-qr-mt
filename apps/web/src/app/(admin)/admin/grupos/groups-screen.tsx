@@ -87,7 +87,7 @@ export function GroupsScreen() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header data-tour="page-header" className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">
             Grupos y horarios
@@ -105,6 +105,7 @@ export function GroupsScreen() {
           </Button>
           {canWrite ? (
             <Button
+              data-tour="page-action"
               onClick={() => {
                 setCreated(null);
                 setCreating(true);
@@ -129,7 +130,10 @@ export function GroupsScreen() {
         </Alert>
       ) : null}
 
-      <div className="space-y-3 xl:flex xl:flex-wrap xl:items-end xl:gap-x-6 xl:gap-y-3 xl:space-y-0">
+      <div
+        data-tour="page-filters"
+        className="space-y-3 xl:flex xl:flex-wrap xl:items-end xl:gap-x-6 xl:gap-y-3 xl:space-y-0"
+      >
         <div className="flex flex-wrap items-end gap-3">
           <div className="relative w-full max-w-md xl:w-96">
             <Search
@@ -212,7 +216,10 @@ export function GroupsScreen() {
           <p className="text-sm text-muted" aria-live="polite">
             {list.data.total === 1 ? '1 grupo' : `${list.data.total} grupos`}
           </p>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          <ul
+            data-tour="page-list"
+            className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface"
+          >
             {list.data.items.map((group) => (
               <li key={group.id}>
                 <GroupRow group={group} showSite={!fixed && siteId === null} />

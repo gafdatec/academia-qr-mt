@@ -5,6 +5,7 @@ import { ChevronRight, QrCode } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { NextClassLine } from '@/components/catalog/next-class-line';
+import { GettingStarted } from '@/components/onboarding/getting-started';
 import { PersonAvatar } from '@/components/people/person-avatar';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -48,6 +49,8 @@ export function PortalHome() {
             : 'Aquí ves tu código QR, tu horario y tus asistencias.'}
         </p>
       </div>
+      {/* F25: the family's first steps (QR, portal, profile); hidden once the user closes it. */}
+      <GettingStarted />
       {students.isPending ? (
         <Spinner label="Cargando" />
       ) : students.isError ? (
@@ -70,7 +73,10 @@ export function PortalHome() {
         <ChildRecord studentId={students.data.items[0].id} embedded />
       ) : (
         // F19: on PC the children's cards side by side (2 columns from 1280 px, 3 from 1536 px).
-        <ul className="grid gap-3 xl:grid-cols-2 xl:gap-4 2xl:grid-cols-3">
+        <ul
+          data-tour="portal-children"
+          className="grid gap-3 xl:grid-cols-2 xl:gap-4 2xl:grid-cols-3"
+        >
           {students.data.items.map((student) => (
             <ChildCard key={student.id} student={student} showAccount={isGuardian} />
           ))}

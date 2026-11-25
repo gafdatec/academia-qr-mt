@@ -50,7 +50,7 @@ function tiles(d: DashboardSummary): Tile[] {
 /** Headline numbers of the day (stat tiles: a single number does not need a chart). */
 export function KpiTiles({ data }: { data: DashboardSummary }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <ul data-tour="kpis" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {tiles(data).map((tile) => (
         <li key={tile.label} className="rounded-xl border border-line bg-surface p-4">
           <p className="flex items-center gap-2 text-sm font-semibold text-muted">

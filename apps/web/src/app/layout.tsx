@@ -1,3 +1,5 @@
+// F25: base styles of the guides (driver.js); globals.css themes them (`.alq-tour`).
+import 'driver.js/dist/driver.css';
 import './globals.css';
 import { APP_NAME, APP_SHORT_NAME, BRAND, brandCss, brandPalette } from '@alq/shared';
 import type { Metadata, Viewport } from 'next';

@@ -86,7 +86,7 @@ export function GuardiansScreen() {
 
   return (
     <div className="space-y-5">
-      <header className="space-y-1">
+      <header data-tour="page-header" className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Apoderados</h1>
         <p className="text-muted">
           {site ? `Familias del local ${site.code} · ${site.name}` : 'Familias de tus locales'}.
@@ -94,7 +94,10 @@ export function GuardiansScreen() {
         </p>
       </header>
 
-      <div className="space-y-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-6 xl:gap-y-3 xl:space-y-0">
+      <div
+        data-tour="page-filters"
+        className="space-y-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-6 xl:gap-y-3 xl:space-y-0"
+      >
         <div className="relative max-w-xl xl:w-[28rem] xl:flex-none">
           <Search
             aria-hidden="true"
@@ -153,7 +156,10 @@ export function GuardiansScreen() {
           <p className="text-sm text-muted" aria-live="polite">
             {list.data.total === 1 ? '1 apoderado' : `${list.data.total} apoderados`}
           </p>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          <ul
+            data-tour="page-list"
+            className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface"
+          >
             {list.data.items.map((guardian) => (
               <li key={guardian.id}>
                 <GuardianRow guardian={guardian} />

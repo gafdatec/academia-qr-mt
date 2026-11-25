@@ -93,7 +93,12 @@ export function ImportHistory() {
   const [open, setOpen] = useState<string | null>(null);
 
   return (
-    <section id={HISTORY_ID} aria-labelledby={`${HISTORY_ID}-title`} className="space-y-3">
+    <section
+      id={HISTORY_ID}
+      data-tour="import-history"
+      aria-labelledby={`${HISTORY_ID}-title`}
+      className="space-y-3"
+    >
       <h2 id={`${HISTORY_ID}-title`} className="text-xl font-bold text-heading">
         Cargas anteriores
       </h2>

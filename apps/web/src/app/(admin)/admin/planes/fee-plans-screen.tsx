@@ -78,7 +78,7 @@ export function FeePlansScreen() {
         <ArrowLeft aria-hidden="true" className="size-4" />
         Grupos y horarios
       </Link>
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header data-tour="page-header" className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">
             Planes de cuota
@@ -88,7 +88,7 @@ export function FeePlansScreen() {
           </p>
         </div>
         {canWrite ? (
-          <Button onClick={() => setEditing({ plan: null })}>
+          <Button data-tour="page-action" onClick={() => setEditing({ plan: null })}>
             <Plus aria-hidden="true" />
             Nuevo plan
           </Button>
@@ -96,7 +96,10 @@ export function FeePlansScreen() {
       </header>
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 
-      <div className="space-y-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-6 xl:gap-y-3 xl:space-y-0">
+      <div
+        data-tour="page-filters"
+        className="space-y-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-6 xl:gap-y-3 xl:space-y-0"
+      >
         <div className="relative max-w-md xl:w-96 xl:flex-none">
           <Search
             aria-hidden="true"
@@ -142,7 +145,10 @@ export function FeePlansScreen() {
         </p>
       ) : (
         <div className="space-y-4">
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          <ul
+            data-tour="page-list"
+            className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface"
+          >
             {list.data.items.map((plan) => (
               <li key={plan.id} className="flex flex-wrap items-center gap-3 p-4">
                 <div className="min-w-0 flex-1 space-y-1">

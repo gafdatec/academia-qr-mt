@@ -75,7 +75,7 @@ export function SitesScreen() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header data-tour="page-header" className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Locales</h1>
           <p className="text-muted">
@@ -85,7 +85,7 @@ export function SitesScreen() {
           </p>
         </div>
         {canWrite ? (
-          <Button onClick={() => setEditing('new')}>
+          <Button data-tour="page-action" onClick={() => setEditing('new')}>
             <Plus aria-hidden="true" />
             Nuevo local
           </Button>
@@ -94,7 +94,10 @@ export function SitesScreen() {
 
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div
+        data-tour="page-filters"
+        className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+      >
         <div className="relative sm:w-72">
           <Search
             aria-hidden="true"
@@ -150,7 +153,7 @@ export function SitesScreen() {
           <p className="text-sm text-muted" aria-live="polite">
             {list.data.total === 1 ? '1 local' : `${list.data.total} locales`}
           </p>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul data-tour="page-list" className="grid gap-3 sm:grid-cols-2">
             {list.data.items.map((site) => (
               <li key={site.id}>
                 <SiteCard

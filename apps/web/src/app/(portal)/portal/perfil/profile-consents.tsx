@@ -26,6 +26,7 @@ export function ProfileConsents({
 
   return (
     <section
+      data-tour="portal-profile-consents"
       aria-labelledby="profile-consents-title"
       className="space-y-4 rounded-xl border border-line bg-surface p-4 sm:p-5"
     >

@@ -37,7 +37,7 @@ function Reports() {
   const scope = site ? site.name : sites.length > 1 ? 'Todos los locales' : (sites[0]?.name ?? '');
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
+      <header data-tour="page-header" className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Reportes</h1>
         <p className="text-muted">
           Descarga los datos en Excel o CSV. Local: <strong className="text-ink">{scope}</strong>{' '}
@@ -45,7 +45,10 @@ function Reports() {
         </p>
       </header>
 
-      <p className="flex gap-2 rounded-lg border border-line bg-surface px-3 py-3 text-sm text-muted">
+      <p
+        data-tour="reports-privacy"
+        className="flex gap-2 rounded-lg border border-line bg-surface px-3 py-3 text-sm text-muted"
+      >
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
         <span>
           Los reportes incluyen DNI de menores y celulares de los apoderados: guárdalos en un lugar
@@ -54,7 +57,7 @@ function Reports() {
       </p>
 
       {/* F19: 2 × 2 on laptops, the four in one row from 1536 px */}
-      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+      <div data-tour="reports-cards" className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
         <StudentsReportCard today={today} />
         <AttendanceReportCard today={today} />
         <PaymentsReportCard today={today} />

@@ -60,7 +60,10 @@ export function CameraView({
   };
 
   return (
-    <div className="relative mx-auto h-[42dvh] max-h-[26rem] min-h-56 w-full max-w-md overflow-hidden rounded-2xl bg-brand-950 sm:aspect-square sm:h-auto sm:max-h-none">
+    <div
+      data-tour="scanner-camera"
+      className="relative mx-auto h-[42dvh] max-h-[26rem] min-h-56 w-full max-w-md overflow-hidden rounded-2xl bg-brand-950 sm:aspect-square sm:h-auto sm:max-h-none"
+    >
       <video
         ref={video}
         muted

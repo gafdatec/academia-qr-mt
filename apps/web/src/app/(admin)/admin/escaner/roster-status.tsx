@@ -14,6 +14,7 @@ export function RosterStatus({ copy, online }: { copy: SiteRoster; online: boole
   const stale = roster ? rosterIsStale(roster) : false;
   return (
     <div
+      data-tour="scanner-roster"
       className={cn(
         'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm',
         !roster || stale

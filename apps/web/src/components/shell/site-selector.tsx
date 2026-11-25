@@ -19,14 +19,17 @@ export function SiteSelector() {
   }
   if (fixed) {
     return (
-      <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-heading">
+      <p
+        data-tour="site-selector"
+        className="flex min-w-0 items-center gap-2 text-sm font-semibold text-heading"
+      >
         <MapPin aria-hidden="true" className="size-4 shrink-0 text-accent" />
         <span className="truncate">{site?.name}</span>
       </p>
     );
   }
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div data-tour="site-selector" className="flex min-w-0 items-center gap-2">
       <label
         htmlFor={id}
         className="sr-only sm:not-sr-only sm:text-sm sm:font-semibold sm:text-muted"

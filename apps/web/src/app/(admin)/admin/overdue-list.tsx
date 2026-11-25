@@ -8,6 +8,7 @@ export function OverdueList({ items }: { items: DashboardSummary['overdueTop'] }
   const id = useId();
   return (
     <section
+      data-tour="overdue"
       aria-labelledby={`${id}-t`}
       className="rounded-xl border border-line bg-surface p-4 sm:p-5"
     >

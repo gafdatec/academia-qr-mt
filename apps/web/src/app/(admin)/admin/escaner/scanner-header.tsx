@@ -34,7 +34,10 @@ export function ScannerHeader({
   // F21: the reader types into the active window (this one must have the focus).
   const readerReady = useWindowFocused();
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2">
+    <header
+      data-tour="scanner-header"
+      className="flex flex-wrap items-center justify-between gap-2"
+    >
       <div className="min-w-0">
         <h1 className="text-xl font-bold tracking-tight text-heading sm:text-2xl">Escáner QR</h1>
         <p className="truncate text-sm text-muted sm:text-base">
@@ -44,6 +47,7 @@ export function ScannerHeader({
       <div className="flex flex-wrap items-center gap-2">
         <ReaderChip ready={readerReady} />
         <Button
+          data-tour="scanner-sound"
           size="sm"
           variant="secondary"
           aria-pressed={soundOn}

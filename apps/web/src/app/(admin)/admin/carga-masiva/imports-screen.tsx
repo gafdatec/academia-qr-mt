@@ -138,7 +138,7 @@ function BulkLoad() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
+      <header data-tour="page-header" className="space-y-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">
             Carga masiva

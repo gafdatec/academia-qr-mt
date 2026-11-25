@@ -44,6 +44,7 @@ export function SmartSearch() {
 
   return (
     <section
+      data-tour="search"
       aria-labelledby={`${id}-title`}
       className="space-y-4 rounded-xl border border-line bg-surface p-4 sm:p-5"
     >

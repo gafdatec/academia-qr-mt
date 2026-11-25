@@ -51,7 +51,7 @@ export function MyPlanScreen() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
+      <header data-tour="page-header" className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Mi plan</h1>
         <p className="text-muted">
           {detail.data
@@ -82,21 +82,25 @@ export function MyPlanScreen() {
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
           <div className="space-y-6">
-            <PlanStatusCard
-              status={current}
-              period={period}
-              canActivate={owner}
-              onActivate={() => setOpen('activate')}
-            />
+            <div data-tour="plan-status">
+              <PlanStatusCard
+                status={current}
+                period={period}
+                canActivate={owner}
+                onActivate={() => setOpen('activate')}
+              />
+            </div>
             {detail.data ? <InstanceCode instanceId={detail.data.instanceId} /> : null}
             {detail.data ? (
-              <PlanCatalog
-                catalog={detail.data.catalog}
-                current={current.plan}
-                pricesIncludeIgv={detail.data.pricesIncludeIgv}
-                instanceId={detail.data.instanceId}
-                sales={owner ? detail.data.salesContact : null}
-              />
+              <div data-tour="plan-catalog">
+                <PlanCatalog
+                  catalog={detail.data.catalog}
+                  current={current.plan}
+                  pricesIncludeIgv={detail.data.pricesIncludeIgv}
+                  instanceId={detail.data.instanceId}
+                  sales={owner ? detail.data.salesContact : null}
+                />
+              </div>
             ) : null}
             {!reader ? (
               <p className="text-sm text-muted">

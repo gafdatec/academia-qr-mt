@@ -5,6 +5,7 @@ import { CircleAlert, Info, Lock, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { OnboardingLayer } from '@/components/onboarding/onboarding-layer';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/format';
 import { isNavItemActive } from '@/lib/navigation/admin-nav';
@@ -24,6 +25,8 @@ import { LegalUpdateDialog } from './legal-update-dialog';
  * line on top of the screen when something needs attention. Without a status (loading, error,
  * offline session) nothing changes: the API still enforces the plan.
  * F23: the SYSTEM_ADMIN gets the mandatory legal dialog while documents are pending.
+ * F25: the onboarding layer lives here, so a suspended plan never shows guides; it waits while
+ * the plan status loads and while the legal dialog is open (the legal decision comes first).
  */
 export function SubscriptionGate({
   me,
@@ -54,6 +57,7 @@ export function SubscriptionGate({
   return (
     <>
       {legal}
+      {enabled ? <OnboardingLayer paused={status.isPending || legal !== null} /> : null}
       {notice ? <SubscriptionBanner notice={notice} /> : null}
       {children}
     </>

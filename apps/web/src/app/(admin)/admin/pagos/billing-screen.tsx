@@ -38,7 +38,7 @@ export function BillingScreen() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header data-tour="page-header" className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">
             Cuotas y pagos
@@ -49,11 +49,15 @@ export function BillingScreen() {
         </div>
         {canWrite ? (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => actions.charge(null)}>
+            <Button
+              data-tour="page-action-2"
+              variant="secondary"
+              onClick={() => actions.charge(null)}
+            >
               <FilePlus2 aria-hidden="true" />
               Nuevo cargo
             </Button>
-            <Button onClick={() => actions.pay({ student: null })}>
+            <Button data-tour="page-action" onClick={() => actions.pay({ student: null })}>
               <HandCoins aria-hidden="true" />
               Registrar pago
             </Button>
@@ -61,7 +65,9 @@ export function BillingScreen() {
         ) : null}
       </header>
       {notice ? <Alert tone="success">{notice}</Alert> : null}
-      <FilterChips legend="Qué ver" options={VIEWS} value={view} onChange={setView} />
+      <div data-tour="billing-views" className="w-fit max-w-full">
+        <FilterChips legend="Qué ver" options={VIEWS} value={view} onChange={setView} />
+      </div>
       {view === 'charges' ? (
         <ChargesPanel
           onPay={

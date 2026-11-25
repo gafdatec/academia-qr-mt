@@ -171,6 +171,8 @@ export const queryKeys = {
     preview: ['subscription', 'legal-preview'] as const,
     acceptances: ['subscription', 'legal-acceptances'] as const,
   },
+  /** F25 · own onboarding progress (B23 `/onboarding/me`): per user, never with `x-site-id`. */
+  onboarding: (userId: string) => ['onboarding', userId] as const,
   /** F23 · public legal pages (B18): no session, no `x-site-id`. */
   legal: {
     all: ['legal'] as const,

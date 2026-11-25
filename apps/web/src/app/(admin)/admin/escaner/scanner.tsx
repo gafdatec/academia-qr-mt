@@ -249,7 +249,7 @@ export function Scanner({ site }: { site: MeSite }) {
           </>
         }
       />
-      <p className="text-center text-sm text-muted" aria-live="polite">
+      <p data-tour="scanner-hint" className="text-center text-sm text-muted" aria-live="polite">
         {busy
           ? 'Registrando…'
           : offlineMode

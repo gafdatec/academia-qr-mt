@@ -73,7 +73,10 @@ export function ProfileScreen() {
             onDone={setNotice}
           />
           <ProfileConsents guardian={profile.data} onDone={setNotice} />
-          <section className="space-y-3 rounded-xl border border-line bg-surface p-4 sm:p-5">
+          <section
+            data-tour="portal-profile-password"
+            className="space-y-3 rounded-xl border border-line bg-surface p-4 sm:p-5"
+          >
             <h2 className="text-lg font-bold text-heading">Contraseña</h2>
             <Button asChild variant="secondary">
               <Link href={`${ROUTES.changePassword}?next=${encodeURIComponent('/portal/perfil')}`}>
@@ -90,7 +93,10 @@ export function ProfileScreen() {
 
 function Identity({ guardian }: { guardian: GuardianDto }) {
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-4 sm:p-5">
+    <section
+      data-tour="portal-profile-data"
+      className="space-y-3 rounded-xl border border-line bg-surface p-4 sm:p-5"
+    >
       <h2 className="text-lg font-bold text-heading">Mis datos</h2>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <Item label="Nombre">{fullName(guardian)}</Item>
@@ -166,7 +172,10 @@ function ContactForm({
   });
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+    <section
+      data-tour="portal-profile-contact"
+      className="rounded-xl border border-line bg-surface p-4 sm:p-5"
+    >
       <form noValidate onSubmit={onSubmit} className="space-y-4">
         <h2 className="text-lg font-bold text-heading">Contacto</h2>
         {update.error ? <Alert tone="error">{errorMessage(update.error)}</Alert> : null}

@@ -111,18 +111,18 @@ export function ChildRecord({
           )
         }
         schedule={
-          <Panel>
+          <Panel tour="portal-schedule">
             <ChildSchedule studentId={student.id} showFees={isGuardian} />
           </Panel>
         }
         attendance={
-          <Panel>
+          <Panel tour="portal-attendance">
             <ChildAttendance studentId={student.id} enrollmentDate={student.enrollmentDate} />
           </Panel>
         }
         billing={
           isGuardian ? (
-            <Panel>
+            <Panel tour="portal-billing">
               <ChildBilling studentId={student.id} />
             </Panel>
           ) : null
@@ -147,8 +147,13 @@ function ChildUniformPanel({ studentId }: { studentId: string }) {
   );
 }
 
-function Panel({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">{children}</div>;
+/** `tour`: anchor of the portal guide (F25). */
+function Panel({ children, tour }: { children: React.ReactNode; tour?: string }) {
+  return (
+    <div data-tour={tour} className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+      {children}
+    </div>
+  );
 }
 
 function ChildHeader({ student, embedded }: { student: StudentDto; embedded: boolean }) {
@@ -158,7 +163,10 @@ function ChildHeader({ student, embedded }: { student: StudentDto; embedded: boo
     photo.data && isSafePhotoUrl(photo.data.url, window.location.origin) ? photo.data.url : null;
   const Title = embedded ? 'h2' : 'h1';
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
+    <div
+      data-tour="portal-child-header"
+      className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface p-4 sm:p-5"
+    >
       <div className="size-20 shrink-0 overflow-hidden rounded-2xl bg-accent-soft">
         {url ? (
           // biome-ignore lint/performance/noImgElement: signed private URL, next/image would proxy and cache it

@@ -16,7 +16,10 @@ export function RollCallPicker({ date, showSite }: { date: string; showSite: boo
   const [groupId, setGroupId] = useState('');
   const items = groups.data?.items ?? [];
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+    <section
+      data-tour="roll-call"
+      className="space-y-3 rounded-xl border border-line bg-surface p-4"
+    >
       <h2 className="font-semibold text-heading">Lista de una clase</h2>
       <p className="text-sm text-muted">
         Quiénes debían venir, quiénes llegaron y quiénes faltan. Desde ahí se registra a mano.

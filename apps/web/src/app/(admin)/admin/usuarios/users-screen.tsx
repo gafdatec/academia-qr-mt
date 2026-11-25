@@ -112,12 +112,13 @@ function UsersManager({ meId }: { meId: string }) {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header data-tour="page-header" className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Usuarios</h1>
           <p className="text-muted">Cuentas del personal y acceso al portal de las familias.</p>
         </div>
         <Button
+          data-tour="page-action"
           onClick={() => {
             setNotice(null);
             setEditing('new');
@@ -130,7 +131,10 @@ function UsersManager({ meId }: { meId: string }) {
 
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[minmax(18rem,1.5fr)_repeat(3,minmax(0,1fr))]">
+      <div
+        data-tour="page-filters"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[minmax(18rem,1.5fr)_repeat(3,minmax(0,1fr))]"
+      >
         <div className="relative sm:col-span-2 lg:col-span-1">
           <Search
             aria-hidden="true"
@@ -211,7 +215,10 @@ function UsersManager({ meId }: { meId: string }) {
           <p className="text-sm text-muted" aria-live="polite">
             {list.data.total === 1 ? '1 usuario' : `${list.data.total} usuarios`}
           </p>
-          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+          <ul
+            data-tour="page-list"
+            className="divide-y divide-line rounded-xl border border-line bg-surface"
+          >
             {list.data.items.map((user) => (
               <li key={user.id}>
                 <UserRow user={user} self={user.id === meId} onAction={onAction} />

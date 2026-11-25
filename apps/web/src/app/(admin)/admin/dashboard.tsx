@@ -1,5 +1,6 @@
 'use client';
 
+import { GettingStarted } from '@/components/onboarding/getting-started';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -20,6 +21,7 @@ import { SmartSearch } from './smart-search';
 /**
  * Admin home (F2): smart search first (the most frequent task), then today's numbers.
  * F18: from 1536 px the search and the day's summary sit side by side.
+ * F25: "Primeros pasos" under the greeting (B23 checklist of the role).
  */
 export function Dashboard() {
   const me = useSession();
@@ -42,6 +44,9 @@ export function Dashboard() {
           ) : null}
         </p>
       </header>
+
+      {/* F25: setup checklist of the role (hidden by the user, or when the API has no data). */}
+      <GettingStarted />
 
       {me.sites.length === 0 ? (
         <Alert tone="info">

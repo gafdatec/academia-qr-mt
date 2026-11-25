@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { OfflineOnlyNotice, OfflineSessionBanner } from '@/components/offline/offline-only-notice';
 import { SyncChip } from '@/components/offline/sync-chip';
+import { HelpMenu } from '@/components/onboarding/help-menu';
+import { OnboardingProvider } from '@/components/onboarding/onboarding-provider';
 import { SubscriptionGate } from '@/components/subscription/subscription-gate';
 import { useSidebarCollapsed } from '@/lib/layout/sidebar';
 import { OfflineProvider, useSessionSource } from '@/lib/offline/offline-context';
@@ -26,6 +28,8 @@ import { UserMenu } from './user-menu';
  * F18: on wide screens the content uses the width (up to 1760 px) and the sidebar folds to icons.
  * F22: plan state (B17): a banner when something needs attention, and the "service suspended"
  * notice instead of every screen but "Mi plan" (not with the phone's offline session).
+ * F25: in-app onboarding (guides, welcome, "Primeros pasos") and the help menu "?"; never with
+ * the phone's offline session, and only inside the plan gate (see `SubscriptionGate`).
  */
 export function AdminShell({ me, children }: { me: MeResponse; children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
@@ -36,57 +40,62 @@ export function AdminShell({ me, children }: { me: MeResponse; children: ReactNo
   return (
     <ActiveSiteProvider me={me}>
       <OfflineProvider me={me}>
-        <a
-          href="#contenido"
-          className="sr-only z-[60] rounded-lg bg-surface px-4 py-2 font-semibold text-heading focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-        >
-          Saltar al contenido
-        </a>
-        <div className={cn('min-h-dvh', collapsed ? 'lg:pl-16' : 'lg:pl-64')}>
-          <aside
-            aria-label="Menú principal"
-            className={cn(
-              'fixed inset-y-0 left-0 z-40 on-brand hidden bg-brand-900 text-white lg:block',
-              collapsed ? 'w-16' : 'w-64',
-            )}
+        <OnboardingProvider me={me} enabled={!offlineSession}>
+          <a
+            href="#contenido"
+            className="sr-only z-[60] rounded-lg bg-surface px-4 py-2 font-semibold text-heading focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
           >
-            <SidebarNav role={me.role} collapsed={collapsed} onCollapsedChange={setCollapsed} />
-          </aside>
-          <MobileNav role={me.role} open={navOpen} onOpenChange={setNavOpen} />
-          <header className="sticky top-0 z-30 border-b border-line bg-surface">
-            <div className="flex min-h-16 items-center gap-2 px-3 sm:px-6">
-              <button
-                type="button"
-                aria-label="Abrir menú"
-                aria-expanded={navOpen}
-                onClick={() => setNavOpen(true)}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-heading hover:bg-accent-soft lg:hidden"
-              >
-                <Menu aria-hidden="true" className="size-5" />
-              </button>
-              <div className="min-w-0 flex-1">
-                <SiteSelector />
+            Saltar al contenido
+          </a>
+          <div className={cn('min-h-dvh', collapsed ? 'lg:pl-16' : 'lg:pl-64')}>
+            <aside
+              data-tour="nav"
+              aria-label="Menú principal"
+              className={cn(
+                'fixed inset-y-0 left-0 z-40 on-brand hidden bg-brand-900 text-white lg:block',
+                collapsed ? 'w-16' : 'w-64',
+              )}
+            >
+              <SidebarNav role={me.role} collapsed={collapsed} onCollapsedChange={setCollapsed} />
+            </aside>
+            <MobileNav role={me.role} open={navOpen} onOpenChange={setNavOpen} />
+            <header className="sticky top-0 z-30 border-b border-line bg-surface">
+              <div className="flex min-h-16 items-center gap-2 px-3 sm:px-6">
+                <button
+                  type="button"
+                  aria-label="Abrir menú"
+                  data-tour="nav-toggle"
+                  aria-expanded={navOpen}
+                  onClick={() => setNavOpen(true)}
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-heading hover:bg-accent-soft lg:hidden"
+                >
+                  <Menu aria-hidden="true" className="size-5" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <SiteSelector />
+                </div>
+                <SyncChip />
+                {offlineSession ? null : <HelpMenu />}
+                {offlineSession ? null : <NotificationsBell />}
+                <UserMenu me={me} />
               </div>
-              <SyncChip />
-              {offlineSession ? null : <NotificationsBell />}
-              <UserMenu me={me} />
-            </div>
-            {offlineSession ? <OfflineSessionBanner /> : null}
-          </header>
-          <main
-            id="contenido"
-            tabIndex={-1}
-            className="mx-auto max-w-6xl px-4 py-6 focus:outline-none sm:px-6 lg:py-8 xl:max-w-[110rem] xl:px-8"
-          >
-            {offlineSession && !isOfflineRoute(pathname) ? (
-              <OfflineOnlyNotice />
-            ) : (
-              <SubscriptionGate me={me} enabled={!offlineSession}>
-                {children}
-              </SubscriptionGate>
-            )}
-          </main>
-        </div>
+              {offlineSession ? <OfflineSessionBanner /> : null}
+            </header>
+            <main
+              id="contenido"
+              tabIndex={-1}
+              className="mx-auto max-w-6xl px-4 py-6 focus:outline-none sm:px-6 lg:py-8 xl:max-w-[110rem] xl:px-8"
+            >
+              {offlineSession && !isOfflineRoute(pathname) ? (
+                <OfflineOnlyNotice />
+              ) : (
+                <SubscriptionGate me={me} enabled={!offlineSession}>
+                  {children}
+                </SubscriptionGate>
+              )}
+            </main>
+          </div>
+        </OnboardingProvider>
       </OfflineProvider>
     </ActiveSiteProvider>
   );
