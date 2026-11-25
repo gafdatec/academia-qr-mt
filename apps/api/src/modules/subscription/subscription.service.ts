@@ -9,6 +9,8 @@ import {
   limaToday,
   type SubscriptionPlan,
   type SubscriptionStatusDto,
+  studentLimitOf,
+  TRIAL_STUDENT_LIMIT,
 } from '@alq/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../infra/clock/clock.js';
@@ -150,16 +152,34 @@ export class SubscriptionService {
     return this.computed(await this.snapshot());
   }
 
-  /** Limit of the license in force, read inside the caller's transaction (never cached). */
+  /**
+   * B24: students allowed while there is no license (Básico, decision 52). Only the e2e doubles
+   * override it, because their shared database holds students of every suite.
+   */
+  trialStudentLimit(): number | null {
+    return TRIAL_STUDENT_LIMIT;
+  }
+
+  /** B24: the license's limit (null = Ilimitado) or, without a license, the trial's. */
+  limitFor(license: Pick<CurrentLicense, 'studentLimit'> | null): number | null {
+    return studentLimitOf(license, this.trialStudentLimit());
+  }
+
+  /** License in force, read inside the caller's transaction (never cached). */
+  async licenseIn(db: Db): Promise<CurrentLicense | null> {
+    return currentLicense(db);
+  }
+
+  /** Limit in force (license or trial), read inside the caller's transaction (never cached). */
   async currentLimit(db: Db): Promise<number | null> {
-    return (await currentLicense(db))?.studentLimit ?? null;
+    return this.limitFor(await this.licenseIn(db));
   }
 
   async status(): Promise<SubscriptionStatusDto> {
     const snap = await this.snapshot();
     const s = this.computed(snap);
     const used = await countPlanStudents(this.prisma.client);
-    const limit = snap.license?.studentLimit ?? null;
+    const limit = this.limitFor(snap.license);
     const until = snap.license?.paidUntil ?? s.accessUntil;
     return {
       state: s.state,

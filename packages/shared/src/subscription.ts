@@ -48,6 +48,32 @@ export function planEntry(plan: SubscriptionPlan): PlanCatalogEntry {
 }
 
 export const TRIAL_DAYS = 7;
+
+/**
+ * B24 (decision 52): the free trial always has the student limit of the Básico plan, whatever
+ * plan the academy means to hire, so a trial never costs more to run than the cheapest plan.
+ */
+export const TRIAL_PLAN: SubscriptionPlan = 'BASIC';
+
+function trialStudentLimit(): number {
+  const limit = planEntry(TRIAL_PLAN).studentLimit;
+  if (limit === null) throw new Error(`the trial plan ${TRIAL_PLAN} must have a student limit`);
+  return limit;
+}
+
+/** Students allowed while there is no license (80 = Básico). */
+export const TRIAL_STUDENT_LIMIT: number = trialStudentLimit();
+
+/**
+ * Student limit in force (B24): the license's (null = Ilimitado) or, without a license, the
+ * trial's. The license is the only source of truth once there is one.
+ */
+export function studentLimitOf(
+  license: { studentLimit: number | null } | null,
+  trialLimit: number | null = TRIAL_STUDENT_LIMIT,
+): number | null {
+  return license ? license.studentLimit : trialLimit;
+}
 /** From this share of the limit the academy is told it may upgrade (decision 35). */
 export const NEAR_LIMIT_PERCENT = 90;
 /** Days a SYSTEM_ADMIN has to accept a new version of the legal documents (decision 37). */
@@ -122,6 +148,10 @@ export interface SubscriptionStatusDto {
   accessUntil: string;
   /** Days left until `paidUntil` (trial: until its end); negative in GRACE. */
   daysLeft: number;
+  /**
+   * Limit in force: the license's (null = Ilimitado) or, without a license (`plan` null), the
+   * trial's {@link TRIAL_STUDENT_LIMIT} (B24).
+   */
   studentLimit: number | null;
   studentsUsed: number;
   nearLimit: boolean;

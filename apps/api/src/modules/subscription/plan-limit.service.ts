@@ -15,7 +15,7 @@ export interface PlanSlots {
 }
 
 /**
- * Student limit of the plan (B17): create, restore, WITHDRAWN → ACTIVE/SUSPENDED and the bulk
+ * Student limit of the plan (B17) or, without a license, of the free trial (B24): create, restore, WITHDRAWN → ACTIVE/SUSPENDED and the bulk
  * load call {@link assertRoom} inside their write transaction. The transaction-scoped advisory
  * lock serializes them, so two parallel creates can never both take the last free slot.
  */
@@ -30,9 +30,13 @@ export class PlanLimitService {
     if (limit === null) return;
     const used = await countPlanStudents(tx);
     if (used + adding > limit) {
+      // B24: tell the screen whether the limit is the free trial's (only read when rejecting).
+      const trial = (await this.subscription.licenseIn(tx)) === null;
       throw new AppException(HttpStatus.CONFLICT, 'PLAN_STUDENT_LIMIT', {
-        detail: `The plan allows ${limit} students and ${used} are in use: upgrade the plan or withdraw students.`,
-        extensions: { limit, used, adding },
+        detail: trial
+          ? `The free trial allows ${limit} students and ${used} are in use: hire a plan or withdraw students.`
+          : `The plan allows ${limit} students and ${used} are in use: upgrade the plan or withdraw students.`,
+        extensions: { limit, used, adding, trial },
       });
     }
   }

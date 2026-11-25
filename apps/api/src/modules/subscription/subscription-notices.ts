@@ -1,4 +1,11 @@
-import { addDaysIso, isAtLimit, isNearLimit, legalDate, NEAR_LIMIT_PERCENT } from '@alq/shared';
+import {
+  addDaysIso,
+  computeSubscriptionState,
+  isAtLimit,
+  isNearLimit,
+  legalDate,
+  NEAR_LIMIT_PERCENT,
+} from '@alq/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { countPlanStudents, SubscriptionService } from './subscription.service.js';
@@ -15,7 +22,9 @@ interface Notice {
 /**
  * In-app notices for every SYSTEM_ADMIN, run by `/cron/reminders` (B17): 5 and 1 days before
  * `paidUntil`, every day of the grace period, and once at 90 % and once at 100 % of the limit
- * (per license, so an upgrade warns again). Idempotent through `notifications.dedupe_key`.
+ * (per license, so an upgrade warns again). B24: without a license the 90 % / 100 % notices
+ * use the free trial's limit, once per trial and only while the trial lasts. Idempotent through
+ * `notifications.dedupe_key`.
  */
 @Injectable()
 export class SubscriptionNotices {
@@ -29,39 +38,25 @@ export class SubscriptionNotices {
   async run(today: string): Promise<number> {
     const snap = await this.subscription.load();
     const license = snap.license;
-    if (!license) return 0;
     const notices: Notice[] = [];
-    const daysLeft = EXPIRY_NOTICE_DAYS.find((d) => addDaysIso(today, d) === license.paidUntil);
-    if (daysLeft !== undefined) {
-      notices.push({
-        key: `sub-expiring:${license.licenseId}:${daysLeft}`,
-        title: 'Tu suscripción está por vencer',
-        body: `Tu suscripción vence en ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'} (${legalDate(license.paidUntil)}). Renuévala en "Mi plan" para no perder el acceso.`,
+    if (license) {
+      notices.push(...this.expiry(today, license.licenseId, license.paidUntil, license.graceDays));
+    } else {
+      const trial = computeSubscriptionState({
+        today,
+        trialStartedOn: snap.trialStartedOn,
+        license: null,
+        legalDeadline: null,
       });
+      // A trial that ended suspends the staff: "Mi plan" already says what to do.
+      if (trial.state !== 'TRIAL') return 0;
     }
-    const graceEnd = addDaysIso(license.paidUntil, license.graceDays);
-    if (today > license.paidUntil && today <= graceEnd) {
-      notices.push({
-        key: `sub-grace:${license.licenseId}:${today}`,
-        title: 'Tu suscripción venció',
-        body: `Tu suscripción venció el ${legalDate(license.paidUntil)}. Si no se renueva, el acceso del personal se suspenderá el ${legalDate(addDaysIso(graceEnd, 1))}.`,
-      });
-    }
-    const limit = license.studentLimit;
+    const limit = this.subscription.limitFor(license);
     const used = await countPlanStudents(this.prisma.client);
-    if (isAtLimit(used, limit)) {
-      notices.push({
-        key: `sub-limit-100:${license.licenseId}`,
-        title: 'Llegaste al límite de alumnos',
-        body: `Tienes ${used} de ${limit} alumnos del plan: no se pueden registrar más. Mejora tu plan en "Mi plan".`,
-      });
-    } else if (isNearLimit(used, limit)) {
-      notices.push({
-        key: `sub-limit-90:${license.licenseId}`,
-        title: `Usas el ${NEAR_LIMIT_PERCENT} % de tu plan`,
-        body: `Tienes ${used} de ${limit} alumnos del plan. Puedes mejorar a Estándar o Ilimitado en "Mi plan".`,
-      });
-    }
+    const limitNotice = license
+      ? this.planLimit(license.licenseId, used, limit)
+      : this.trialLimit(used, limit);
+    if (limitNotice) notices.push(limitNotice);
     if (notices.length === 0) return 0;
     const admins = await this.prisma.client.user.findMany({
       where: { role: 'SYSTEM_ADMIN', status: 'ACTIVE', deletedAt: null },
@@ -85,5 +80,63 @@ export class SubscriptionNotices {
     });
     if (count > 0) this.logger.log(`subscription notices: ${count} notification(s)`);
     return count;
+  }
+
+  private expiry(today: string, licenseId: string, paidUntil: string, graceDays: number): Notice[] {
+    const notices: Notice[] = [];
+    const daysLeft = EXPIRY_NOTICE_DAYS.find((d) => addDaysIso(today, d) === paidUntil);
+    if (daysLeft !== undefined) {
+      notices.push({
+        key: `sub-expiring:${licenseId}:${daysLeft}`,
+        title: 'Tu suscripción está por vencer',
+        body: `Tu suscripción vence en ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'} (${legalDate(paidUntil)}). Renuévala en "Mi plan" para no perder el acceso.`,
+      });
+    }
+    const graceEnd = addDaysIso(paidUntil, graceDays);
+    if (today > paidUntil && today <= graceEnd) {
+      notices.push({
+        key: `sub-grace:${licenseId}:${today}`,
+        title: 'Tu suscripción venció',
+        body: `Tu suscripción venció el ${legalDate(paidUntil)}. Si no se renueva, el acceso del personal se suspenderá el ${legalDate(addDaysIso(graceEnd, 1))}.`,
+      });
+    }
+    return notices;
+  }
+
+  private planLimit(licenseId: string, used: number, limit: number | null): Notice | null {
+    if (isAtLimit(used, limit)) {
+      return {
+        key: `sub-limit-100:${licenseId}`,
+        title: 'Llegaste al límite de alumnos',
+        body: `Tienes ${used} de ${limit} alumnos del plan: no se pueden registrar más. Mejora tu plan en "Mi plan".`,
+      };
+    }
+    if (isNearLimit(used, limit)) {
+      return {
+        key: `sub-limit-90:${licenseId}`,
+        title: `Usas el ${NEAR_LIMIT_PERCENT} % de tu plan`,
+        body: `Tienes ${used} de ${limit} alumnos del plan. Puedes mejorar a Estándar o Ilimitado en "Mi plan".`,
+      };
+    }
+    return null;
+  }
+
+  /** B24: the trial has the Básico limit, so only a bigger plan makes room for more students. */
+  private trialLimit(used: number, limit: number | null): Notice | null {
+    if (isAtLimit(used, limit)) {
+      return {
+        key: 'sub-limit-100:trial',
+        title: 'Llegaste al límite de la prueba gratis',
+        body: `Tienes ${used} de ${limit} alumnos de la prueba gratis: no se pueden registrar más. Para tener más alumnos, elige el plan Estándar o Ilimitado en "Mi plan".`,
+      };
+    }
+    if (isNearLimit(used, limit)) {
+      return {
+        key: 'sub-limit-90:trial',
+        title: `Usas el ${NEAR_LIMIT_PERCENT} % de la prueba gratis`,
+        body: `Tienes ${used} de ${limit} alumnos de la prueba gratis. Para tener más de ${limit} alumnos, elige el plan Estándar o Ilimitado en "Mi plan".`,
+      };
+    }
+    return null;
   }
 }
