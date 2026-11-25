@@ -41,6 +41,12 @@ describe('JSON-LD', () => {
     expect(faq.mainEntity).toHaveLength(FAQS.length);
   });
 
+  it('names the logo and the share image on the site origin', () => {
+    const graph = buildJsonLd('https://acadexy.app')['@graph'];
+    expect((graph[0] as { logo: string }).logo).toBe('https://acadexy.app/brand/logo.png');
+    expect((graph[1] as { image: string }).image).toBe('https://acadexy.app/og.png');
+  });
+
   it('never lets the script tag be closed from the content', () => {
     expect(jsonLdScript('https://acadexy.app')).not.toContain('<');
   });

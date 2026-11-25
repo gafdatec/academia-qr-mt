@@ -1,3 +1,4 @@
+import { BRAND } from '@alq/shared';
 import { describe, expect, it } from 'vitest';
 import { InvalidEnvironmentError, loadConfig, type RawEnv } from './env.schema.js';
 
@@ -226,9 +227,10 @@ describe('loadConfig', () => {
     });
 
     it('MAIL_FROM accepts an address or "Name <address>" (B1 .env format)', () => {
+      // Without a display name the sender name is the brand name (MAIL_FROM_NAME default).
       expect(loadConfig({ ...base, MAIL_FROM: 'no-reply@example.com' })).toMatchObject({
         MAIL_FROM: 'no-reply@example.com',
-        MAIL_FROM_NAME: 'Academia Demo',
+        MAIL_FROM_NAME: BRAND.name,
       });
       expect(
         loadConfig({ ...base, MAIL_FROM: 'Academia Demo <no-reply@example.com>' }),
