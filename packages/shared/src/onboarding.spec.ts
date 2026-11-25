@@ -42,6 +42,16 @@ describe('B23 · onboarding catalog', () => {
       expect(guides).not.toContain('checklist');
     }
     expect(guidesFor('SYSTEM_ADMIN')).toContain('admin.users');
+    // F26: every staff role gets the three record guides; families never.
+    for (const role of ['SYSTEM_ADMIN', 'GENERAL_ADMIN', 'SITE_ADMIN'] as const) {
+      expect(guidesFor(role)).toEqual(
+        expect.arrayContaining([
+          'admin.student-record',
+          'admin.guardian-record',
+          'admin.group-record',
+        ]),
+      );
+    }
     expect(guidesFor('GUARDIAN')).toEqual(['portal.home', 'portal.qr', 'portal.profile']);
   });
 

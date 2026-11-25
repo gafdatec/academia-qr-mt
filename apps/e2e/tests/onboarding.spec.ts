@@ -102,6 +102,49 @@ test.describe('personal del local', () => {
   });
 });
 
+test.describe('fichas (F26)', () => {
+  test.use({ storageState: sessionFile('siteAdmin') });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/admin');
+    await onboarding(page, 'reset');
+    await page.reload();
+    await page.getByTestId('onboarding-welcome').getByRole('button', { name: 'Ahora no' }).click();
+  });
+  test.afterEach(async ({ page }) => {
+    await onboarding(page, 'dismiss-all');
+  });
+
+  for (const { list, guide } of [
+    { list: '/admin/alumnos', guide: 'Ficha del alumno' },
+    { list: '/admin/apoderados', guide: 'Ficha del apoderado' },
+    { list: '/admin/grupos', guide: 'Ficha del grupo' },
+  ]) {
+    test(`${guide}: guía en la primera ficha, no en las siguientes`, async ({ page }) => {
+      await page.goto(list);
+      const records = page.locator('[data-tour="page-list"] a[href*="/ficha"]');
+      await expect(records.nth(1)).toBeVisible();
+      const second = await records.nth(1).getAttribute('href');
+      await records.first().click();
+      await expect(page).toHaveURL(/\/ficha\?/);
+
+      const hint = page.getByTestId('onboarding-hint');
+      await expect(hint).toContainText(`¿Primera vez en ${guide}?`);
+      await hint.getByRole('button', { name: 'Ver guía' }).click();
+      await expect(card(page)).toContainText(`Guía · ${guide}`);
+      await finishGuide(page);
+
+      // Another record of the same kind: the guide was seen, no hint (still in the "?" menu).
+      await page.goto(second ?? list);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.waitForTimeout(2_000);
+      await expect(hint).toBeHidden();
+      await page.getByRole('button', { name: 'Ayuda y guías' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Guía de esta pantalla' })).toBeVisible();
+    });
+  }
+});
+
 test.describe('portal de la familia', () => {
   test.use({ storageState: sessionFile('guardian') });
 

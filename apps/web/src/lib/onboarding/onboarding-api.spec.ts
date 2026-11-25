@@ -1,7 +1,7 @@
 import type { OnboardingStateDto } from '@alq/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyTour } from './onboarding-api';
-import { tourConfig } from './tour-runner';
+import { revealTarget, tourConfig } from './tour-runner';
 
 const STATE: OnboardingStateDto = {
   welcome: 'PENDING',
@@ -52,5 +52,40 @@ describe('F25 · guide settings', () => {
       animate: true,
     });
     expect(tourConfig(true)).toMatchObject({ animate: false, smoothScroll: false });
+  });
+});
+
+describe('F26 · targets under the sticky top bar', () => {
+  const element = (top: number, height: number) => {
+    const scrollIntoView = vi.fn();
+    return {
+      node: {
+        getBoundingClientRect: () => ({ top, bottom: top + height, height }),
+        scrollIntoView,
+      } as unknown as Element,
+      scrollIntoView,
+    };
+  };
+
+  it('centers an element hidden by the top bar or below the screen; leaves visible ones', () => {
+    const under = element(30, 200);
+    expect(revealTarget(under.node, 900, () => false)).toBe(true);
+    expect(under.scrollIntoView).toHaveBeenCalledWith({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'auto',
+    });
+    const tall = element(-100, 1200);
+    revealTarget(tall.node, 900, () => false);
+    expect(tall.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+    const below = element(800, 300);
+    expect(revealTarget(below.node, 900, () => false)).toBe(true);
+    const fine = element(200, 300);
+    expect(revealTarget(fine.node, 900, () => false)).toBe(false);
+    expect(fine.scrollIntoView).not.toHaveBeenCalled();
+    // The help button lives in the sticky top bar: never scrolled.
+    const bar = element(12, 44);
+    expect(revealTarget(bar.node, 900, () => true)).toBe(false);
+    expect(bar.scrollIntoView).not.toHaveBeenCalled();
   });
 });

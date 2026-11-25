@@ -91,7 +91,11 @@ describe('F25 · guide catalog', () => {
     expect(guideForPath('SITE_ADMIN', '/admin/alumnos/')).toBe('admin.students');
     expect(guideForPath('SYSTEM_ADMIN', '/admin')).toBe('admin.overview');
     expect(guideForPath('GENERAL_ADMIN', '/admin/escaner')).toBeNull();
-    expect(guideForPath('SITE_ADMIN', '/admin/alumnos/ficha')).toBeNull();
+    // F26: one guide for every record of a kind (the id is in the query string).
+    expect(guideForPath('SITE_ADMIN', '/admin/alumnos/ficha')).toBe('admin.student-record');
+    expect(guideForPath('GENERAL_ADMIN', '/admin/apoderados/ficha')).toBe('admin.guardian-record');
+    expect(guideForPath('SYSTEM_ADMIN', '/admin/grupos/ficha')).toBe('admin.group-record');
+    expect(guideForPath('GUARDIAN', '/admin/grupos/ficha')).toBeNull();
     expect(guideForPath('GUARDIAN', '/portal/alumno')).toBe('portal.home');
     expect(guideForPath('STUDENT', '/portal/perfil')).toBeNull();
     expect(guideHome('portal.home')).toBe('/portal');
