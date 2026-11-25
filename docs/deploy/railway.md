@@ -176,3 +176,17 @@ Railway cobra USD 10 por GB de RAM al mes y USD 20 por vCPU al mes, por minuto d
 - **La API nunca debe tener dominio público.** La IP del cliente sale de `X-Real-IP`, que el borde de Railway sobrescribe en cada petición, y `CLIENT_IP_HEADER=x-real-ip` confía en ella. Si algún día se agrega un dominio público a `api`, cualquiera podría enviar su propio `X-Real-IP` y falsear los límites de peticiones y las IPs de la auditoría: antes habría que quitar `CLIENT_IP_HEADER` (y volver a `TRUST_PROXY`) o poner otro borde delante. Lo mismo si se cambia de proveedor: la variable solo es válida detrás del borde de Railway.
 - **`db-backup` tiene la conexión del dueño de la base (`DIRECT_URL`).** `pg_dump` necesita leerlo todo (también `_prisma_migrations` y los objetos del dueño). El servicio no tiene dominio, no recibe tráfico, solo corre unos segundos al día y no tiene credenciales del bucket de fotos. No darle más variables que las de §3, no exponerlo, y rotar `POSTGRES_PASSWORD` si se sospecha de él.
 - **`SEED_ADMIN_PASSWORD` es temporal.** Borrarla de `api` justo después del primer ingreso del admin (§6). Mientras exista, la contraseña inicial sigue en las variables del servicio; el admin igual debe cambiarla al entrar (`mustChangePassword`).
+
+## 11. Sitio de Acadexy (GafdaTec, F27)
+
+No es parte de la instalación de una academia: va en **un proyecto Railway aparte de GafdaTec** (p. ej. `acadexy`), con un solo servicio.
+
+| Servicio | Dockerfile | Arranque | Healthcheck | Watch paths |
+|---|---|---|---|---|
+| `site` | `apps/site/Dockerfile` | (CMD, Caddy) | `/` | `apps/site/**`, `packages/shared/**`, `pnpm-lock.yaml` |
+
+- Repo `gafdatec/academia-qr`, rama `main`, root `/`, *Wait for CI*.
+- Variables (se leen al construir, son públicas): `NEXT_PUBLIC_SITE_URL=https://acadexy.app`, `NEXT_PUBLIC_SITE_INDEXING=on` (solo cuando el sitio esté listo para Google), `NEXT_PUBLIC_DEMO_URL=https://demo.acadexy.app` (opcional; sin ella el botón pide la demostración por WhatsApp). Un cambio de variable necesita redesplegar.
+- Dominios: `acadexy.app` (ALIAS en la raíz) y `www` (CNAME; Caddy redirige a la raíz con 308). `.app` exige HTTPS (HSTS precargado); Railway emite el certificado.
+- Costo: Caddy sirviendo archivos estáticos, unos MB de RAM.
+- Después de publicar con `NEXT_PUBLIC_SITE_INDEXING=on`: verificar el dominio en Google Search Console y enviar `https://acadexy.app/sitemap.xml`.
