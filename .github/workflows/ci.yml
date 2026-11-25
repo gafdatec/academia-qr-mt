@@ -171,11 +171,13 @@ jobs:
             --build-arg API_INTERNAL_URL=http://api.railway.internal:4000 \
             --build-arg PHOTO_STORAGE_ORIGIN=https://student-photos.storage.example.com -t alq-web .
           docker build -f docker/ops/Dockerfile -t alq-ops .
+          docker build -f apps/site/Dockerfile -t alq-site .
       - name: Check the images (non-root, tools present, no env files)
         run: |
-          for i in alq-api alq-web alq-ops; do
+          for i in alq-api alq-web alq-ops alq-site; do
             test "$(docker run --rm --entrypoint id "$i" -u)" != "0" || { echo "$i runs as root"; exit 1; }
           done
           docker run --rm --entrypoint sh alq-api -c 'cd /opt/db && node node_modules/prisma/build/index.js version >/dev/null && test -f scripts/deploy-db.mjs && test -z "$(find /app /opt/db -path "*/node_modules" -prune -o \( -name .env -o -name ".env.*" \) -print)"'
           docker run --rm --entrypoint sh alq-ops -c 'pg_dump --version | grep -q " 18\." && rclone version >/dev/null && curl --version >/dev/null'
           docker run --rm --entrypoint sh alq-web -c 'test -f apps/web/server.js && test -d apps/web/.next/static'
+          docker run --rm --entrypoint sh alq-site -c 'test -f /srv/index.html && test -f /srv/og.png && grep -q noindex /srv/index.html'

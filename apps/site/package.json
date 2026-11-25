@@ -1,0 +1,30 @@
+{
+  "name": "@alq/site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3200",
+    "build": "next build",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "preview": "node scripts/preview.mjs"
+  },
+  "dependencies": {
+    "@alq/shared": "workspace:*",
+    "@fontsource-variable/archivo": "5.3.0",
+    "@gsap/react": "2.1.2",
+    "gsap": "3.15.1",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3",
+    "vite": "8.3.6",
+    "vitest": "5.1.0"
+  }
+}

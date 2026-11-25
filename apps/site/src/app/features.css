@@ -1,0 +1,196 @@
+/* F27 · payments, families and features. */
+/* Payments: yellow card */
+.section-card {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.card-feature,
+.families {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-5);
+}
+
+.card-copy p,
+.families-copy p {
+  max-width: 32rem;
+  margin-top: var(--s-3);
+  font-size: 1.1rem;
+}
+
+.card-copy p {
+  color: rgb(255 255 255 / 0.85);
+}
+
+.families-copy p {
+  color: var(--muted);
+}
+
+.ticks {
+  display: grid;
+  gap: 0.55rem;
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticks li {
+  position: relative;
+  padding-left: 1.9rem;
+}
+
+.ticks li::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  left: 0;
+  width: 1rem;
+  height: 1.3rem;
+  border-radius: 0.18rem;
+  background: var(--card);
+  rotate: 8deg;
+}
+
+.ledger {
+  margin: 0;
+  padding: var(--s-3);
+  border-radius: 1rem;
+  background: var(--white);
+  color: var(--ink);
+  rotate: 1.5deg;
+}
+
+.ledger figcaption {
+  margin-bottom: 0.8rem;
+  font-weight: 800;
+  font-size: 1.05rem;
+  font-variation-settings: "wdth" var(--wide);
+}
+
+.ledger table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.ledger th {
+  padding: 0.4rem 0.3rem;
+  border-bottom: 2px solid var(--line);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.ledger td {
+  padding: 0.75rem 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.ledger tr:last-child td {
+  border-bottom: 0;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 0.35rem;
+  font-weight: 700;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.tag-ok {
+  background: #d6f0e7;
+  color: #0a5c48;
+}
+
+.tag-soon {
+  background: var(--card);
+}
+
+.tag-late {
+  background: var(--alert);
+  color: var(--white);
+}
+
+/* Families */
+.families-visual {
+  position: relative;
+  margin: 0;
+}
+
+.families-photo {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 34rem;
+  border-radius: 1.4rem;
+  object-fit: cover;
+}
+
+.mail-card {
+  position: absolute;
+  left: -1.5rem;
+  bottom: 1.5rem;
+  width: min(20rem, 85%);
+  padding: 1rem 1.1rem;
+  border-left: 5px solid var(--ok);
+  border-radius: 0.8rem;
+  background: var(--white);
+  box-shadow: 0 20px 40px -18px rgb(14 31 51 / 0.5);
+}
+
+.mail-from {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.mail-subject {
+  margin-top: 0.2rem;
+  font-weight: 800;
+}
+
+.mail-body {
+  margin-top: 0.2rem;
+  font-size: 0.92rem;
+}
+
+/* Features */
+.features-title {
+  max-width: 40rem;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: var(--s-5) 0 0;
+  border-top: 3px solid var(--ink);
+}
+
+.feature {
+  padding: var(--s-3) var(--s-3) var(--s-4) 0;
+}
+
+.feature:nth-child(3n + 2),
+.feature:nth-child(3n) {
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--line);
+}
+
+.feature:nth-child(n + 4) {
+  border-top: 1px solid var(--line);
+}
+
+.feature dt {
+  font-weight: 800;
+  font-size: 1.2rem;
+  font-variation-settings: "wdth" 112;
+  line-height: 1.2;
+}
+
+.feature dd {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+}

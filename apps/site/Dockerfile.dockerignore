@@ -1,0 +1,16 @@
+**/node_modules
+**/.next
+**/out
+**/.turbo
+**/dist
+.git
+**/.env
+**/.env.*
+apps/api
+apps/web
+apps/landing
+apps/e2e
+packages/database
+packages/email
+packages/shared/dist
+docs
