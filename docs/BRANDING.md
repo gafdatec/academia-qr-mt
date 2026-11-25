@@ -4,6 +4,8 @@ El sistema no tiene marca propia. Cada academia que lo compra recibe **su propia
 (base de datos, bucket de fotos y claves QR separadas) y su identidad se configura en **un solo
 archivo**: `packages/shared/src/brand.ts`.
 
+> **F28:** el repositorio base trae como marca demo la de **Acadexy** (el producto de GafdaTec: logo en `apps/web/public/brand/logo.png`, color `#0066fd`). Es la que se ve en `demo.acadexy.app`. En la copia de cada academia se reemplaza por la suya con los pasos de abajo.
+
 ## 1. Cambiar nombre, iniciales, color y logo
 
 Edita `BRAND_CONFIG` en `packages/shared/src/brand.ts`:

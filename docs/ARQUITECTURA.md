@@ -1,7 +1,9 @@
-# Arquitectura — Sistema de Asistencia QR · Academia Demo
+# Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.42 · 25-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.43 · 25-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.43 (F28):** **marca Acadexy**: logo del usuario (A con corredor + "cadexy", azul marino `#021648` y azul `#0066fd`) en el sitio de venta (barra blanca con el logo, botones azules, imagen para compartir nueva, `logo` en el JSON-LD) · la instalación demo del repositorio base pasa a llamarse **Acadexy** (`brand.ts`: color `#0066fd`, logo en `apps/web/public/brand/logo.png`; valores por defecto de `globals.css` regenerados) · un logo para fondos claros va sobre una placa blanca en el menú, el panel de ingreso y el tema oscuro · **dominio `acadexy.app`** de GafdaTec: raíz y `www` = sitio de venta, `demo.acadexy.app` = instalación demo, `<INSTANCE_ID>.acadexy.app` = cada academia, correo desde `notificaciones.acadexy.app`. Sin cambios en la API ni en la base de datos. Decisión 51. Detalle: `docs/modules/f28-acadexy-brand.md`.
 >
 > **Cambios v2.42 (F27):** **sitio de venta de Acadexy** (nombre comercial del SaaS de GafdaTec, dominio `acadexy.app`), sin cambios en la API ni en la base de datos · nueva app `apps/site` (`@alq/site`, Next.js 16 `output: 'export'` servido por **Caddy**, como la landing de F14) para academias de **cualquier deporte** · una página: portada con la entrada de una academia (QR, llegadas, tarjeta amarilla de cuota vencida), cómo funciona, deportes, cuotas, familias, funciones, planes, cómo empezar (prueba → plan con los mismos datos), demo, preguntas y contacto; todos los botones abren WhatsApp con un texto listo · **planes, precios, IGV y días de prueba desde `@alq/shared`** (mismo catálogo que "Mi plan" y el JSON-LD) · SEO: canonical, Open Graph, JSON-LD `Organization` + `SoftwareApplication` (ofertas en PEN) + `FAQPage`, `robots.txt` y `sitemap.xml` solo con `NEXT_PUBLIC_SITE_INDEXING=on` · enlace opcional a la demo pública con `NEXT_PUBLIC_DEMO_URL` · GSAP según los skills oficiales (plugins registrados en un solo archivo, `useGSAP` con `scope`, `gsap.matchMedia()` para "reducir movimiento") · fotos ilustrativas generadas con IA en WebP. Decisión 50. Detalle: `docs/modules/f27-acadexy-site.md`.
 >
@@ -667,6 +669,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F25** | Onboarding (pantallas): bienvenida, guías interactivas por pantalla y rol (Driver.js + GSAP), sugerencias, menú de ayuda y "Primeros pasos" en el panel y el portal · **Implementado en F25** | B23 |
 | **F26** | Guías de las fichas del alumno, del apoderado y del grupo (una vez por tipo de ficha) · **Implementado en F26** | F25 |
 | **F27** | Sitio de venta de Acadexy (`apps/site`): página única multideporte con planes desde `@alq/shared`, SEO, GSAP, enlace a la demo y botones de WhatsApp · **Implementado en F27** | F26 |
+| **F28** | Marca Acadexy: logo y colores en el sitio, instalación demo con la marca Acadexy, dominio `acadexy.app` (sitio, demo y subdominio por academia) · **Implementado en F28** | F27 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -747,6 +750,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 49. **Guías de las fichas** (24-nov-2026, F26; pedido del usuario): la ficha de un alumno, apoderado o grupo tiene una guía propia que se ofrece solo la primera vez que se abre una ficha de ese tipo. El avance es por tipo de ficha (la ruta es la misma para todos los registros; el `id` va en la consulta), no por registro: abrir otras fichas no vuelve a ofrecerla.
 
 50. **Sitio de venta de Acadexy** (25-nov-2026, F27; pedido del usuario): el SaaS se vende como **Acadexy** (`acadexy.app`) con una página para academias de todos los deportes, no solo fútbol. Vive en el mismo repositorio (`apps/site`) para tomar precios, límites, IGV y días de prueba del catálogo compartido; se despliega en un proyecto Railway propio de GafdaTec, separado de las instalaciones de las academias. La prueba sigue siendo asistida (GafdaTec crea la instalación; los 7 días empiezan al desplegarla) y al pagar se activa la licencia en la misma instalación, sin perder datos. El alta en autoservicio queda para el Panel GafdaTec.
+
+51. **Marca y dominio Acadexy** (25-nov-2026, F28; decisión del usuario): logo propio de Acadexy en azul marino y azul; la demo del repositorio base usa esa marca. GafdaTec compró `acadexy.app`: el sitio en la raíz (sin indexar hasta que la página diga el tope de la prueba), la demo en `demo.` y cada academia en `<INSTANCE_ID>.acadexy.app`, igual que su remitente de correo. La prueba de 7 días tendrá tope de 80 alumnos (B24) y las pruebas no pagadas se borran 30 días después de suspendidas, con aviso previo.
 
 **Abiertas:**
 

@@ -1,3 +1,4 @@
 One summary file per task/module (10–20 lines): endpoints, decisions, gotchas. Agents read only the file of the module they work on.
 
 - `f27-acadexy-site.md` — Acadexy public site (`apps/site`), F27.
+- `f28-acadexy-brand.md` — Acadexy logo, colors, demo brand and domain, F28.

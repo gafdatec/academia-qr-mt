@@ -54,7 +54,7 @@
 |---|---|
 | `NODE_ENV` | `production` |
 | `PORT` | `4000` |
-| `APP_URL` | `https://sistema.academia.example.com` |
+| `APP_URL` | `https://<INSTANCE_ID>.acadexy.app` (F28: subdominio de la academia en el dominio de GafdaTec, §5) |
 | `CLIENT_IP_HEADER` | `x-real-ip` (IP del cliente que el borde de Railway sobrescribe en cada petición) |
 | `DATABASE_URL` | `postgresql://alq_app:${{shared.APP_DB_PASSWORD}}@${{Postgres.PGHOST}}:5432/${{Postgres.PGDATABASE}}` |
 | `DATABASE_POOL_MAX` | `5` |
@@ -70,9 +70,9 @@
 | `S3_URL_STYLE` | `virtual` |
 | `MAIL_PROVIDER` | `mailtrap` |
 | `MAILTRAP_API_TOKEN` | **lo pega el usuario** (token de envío del dominio en Mailtrap) |
-| `MAIL_FROM` | **B21**: nombre de la academia + dirección propia en el subdominio de envío de GafdaTec, con su `INSTANCE_ID` como parte local: `Academia X <academia-x@notificaciones.example.com>`. El nombre es lo que ve la familia en su bandeja (gana sobre `MAIL_FROM_NAME`) |
+| `MAIL_FROM` | **B21**: nombre de la academia + dirección propia en el subdominio de envío de GafdaTec, con su `INSTANCE_ID` como parte local: `Academia X <academia-x@notificaciones.acadexy.app>`. El nombre es lo que ve la familia en su bandeja (gana sobre `MAIL_FROM_NAME`) |
 | `MAIL_REPLY_TO` | **B21**, recomendada: correo **real** de la academia (puede ser Gmail), p. ej. `contacto@academiax.pe`. Las respuestas de las familias le llegan a ella y el pie de los correos invita a responder; sin esta variable el pie dice "no respondas" |
-| `SEED_ADMIN_EMAIL` | `admin@academia.example.com` |
+| `SEED_ADMIN_EMAIL` | correo real del administrador de la academia (p. ej. `admin@academiax.pe`) |
 | `SEED_ADMIN_PASSWORD` | **temporal**, la pega el usuario; se **borra** después del primer ingreso |
 | `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
 | `LICENSE_PUBLIC_KEY` | **B17**, obligatoria: clave pública de licencias de GafdaTec (la imprime `scripts/license/keygen.mjs`; la misma en todas las instalaciones) |
@@ -111,18 +111,25 @@ node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-licen
 - El pre-deploy de `api` (`deploy-db.mjs`) corre en cada despliegue: `prisma migrate deploy` (con `DIRECT_URL`), luego `prisma/deploy/roles.sql` (rol `alq_app`: `LOGIN BYPASSRLS`, sin superusuario, sin DDL ni `TRUNCATE`, sin acceso a `_prisma_migrations`) y, si existen `SEED_ADMIN_*`, el admin del sistema (`mustChangePassword`; nunca datos demo; nunca pisa uno existente). Si algo falla, el despliegue se detiene y sigue la versión anterior.
 - La API trabaja con `alq_app`. El usuario `postgres` solo lo usan el pre-deploy y el backup.
 
-## 5. Dominios y DNS (Namecheap → Advanced DNS)
+## 5. Dominios y DNS (F28: dominio `acadexy.app` de GafdaTec)
 
-| Host | Tipo | Valor | Servicio |
+GafdaTec es dueña de `acadexy.app` y da a cada academia un subdominio (decisiones 45 y 50). El DNS se administra donde se compró el dominio. `.app` exige HTTPS (HSTS precargado): Railway emite el certificado de cada dominio.
+
+| Host | Tipo | Valor | Proyecto Railway / servicio |
 |---|---|---|---|
-| `@` | **ALIAS** | destino que da Railway (`xxxx.up.railway.app`) | `landing` |
-| `www` | CNAME | destino que da Railway | `landing` (Caddy redirige a la raíz con 308) |
-| `sistema` | CNAME | destino que da Railway | `web` |
+| `@` | **ALIAS** | destino que da Railway (`xxxx.up.railway.app`) | `acadexy` / `site` (sitio de venta, §11) |
+| `www` | CNAME | destino que da Railway | `acadexy` / `site` (Caddy redirige a la raíz con 308) |
+| `demo` | CNAME | destino que da Railway | instalación demo / `web` (`INSTANCE_ID=demo`, datos de ejemplo) |
+| `<INSTANCE_ID>` | CNAME | destino que da Railway | instalación de la academia / `web` (p. ej. `academia-x.acadexy.app`) |
+| `notificaciones` | los que muestra Mailtrap | verificación, DKIM, SPF, DMARC | correo de envío de todas las instalaciones (abajo) |
 | `_railway-verify…` | TXT | los que muestra Railway (uno por dominio) | — |
 
-Notas: en la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar el CNAME de `@` en amarillo aunque funcione. No borrar y volver a crear un dominio muchas veces (Let's Encrypt limita 5 certificados por semana).
+Notas:
+- El subdominio de cada academia es su `INSTANCE_ID`, así el remitente (`<INSTANCE_ID>@notificaciones.acadexy.app`), la licencia y la dirección del sistema coinciden. Reservados (no usarlos como `INSTANCE_ID`): `www`, `demo`, `notificaciones`, `api`, `app`, `admin`, `mail`.
+- Una academia que ya tiene su propia web (como la landing de F14) puede seguir con su dominio y apuntar `sistema.<su dominio>` a su `web`; en ese caso `APP_URL` usa ese dominio.
+- En la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar el CNAME de `@` en amarillo aunque funcione. No borrar y volver a crear un dominio muchas veces (Let's Encrypt limita 5 certificados por semana).
 
-**Mailtrap (correo de envío, sin buzón; B21, decisión 45):** una sola cuenta de GafdaTec y **un solo subdominio de envío para todas las academias** (p. ej. `notificaciones.example.com`). Se configura **una vez**: agregarlo en Mailtrap como dominio de envío y copiar en el DNS del dominio de GafdaTec los registros que muestra (verificación, DKIM, SPF y DMARC). Como el subdominio **no recibe correo** (sin MX), el SPF solo autoriza a Mailtrap y el DMARC empieza con `p=none` sin dirección de reportes.
+**Mailtrap (correo de envío, sin buzón; B21, decisión 45):** una sola cuenta de GafdaTec y **un solo subdominio de envío para todas las academias** (`notificaciones.acadexy.app`). Se configura **una vez**: agregarlo en Mailtrap como dominio de envío y copiar en el DNS del dominio de GafdaTec los registros que muestra (verificación, DKIM, SPF y DMARC). Como el subdominio **no recibe correo** (sin MX), el SPF solo autoriza a Mailtrap y el DMARC empieza con `p=none` sin dirección de reportes.
 - **Academia nueva:** no se toca el DNS del correo. Basta con `MAIL_FROM` (su nombre + `<INSTANCE_ID>@notificaciones…`), `MAIL_REPLY_TO` (su correo real) y el mismo `MAILTRAP_API_TOKEN` de la cuenta. Mailtrap acepta cualquier dirección dentro del subdominio verificado: no hay buzones que crear.
 - **No usar el dominio propio de la academia** como remitente: habría que verificar sus DNS en Mailtrap y depender de que los configure bien.
 - **Una sola reputación:** todas las academias comparten la cuenta y el subdominio. Un envío masivo indebido o muchas direcciones inválidas en una afecta a todas: revisar en Mailtrap los rebotes y quejas por academia (categoría = plantilla; la dirección del remitente dice de qué instalación es).
@@ -138,7 +145,7 @@ Notas: en la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar
 1. Crear Postgres, Redis y los buckets; luego `api` (variables + pre-deploy), `web`, `landing` y los cron.
 2. Primer despliegue de `api`: el log del pre-deploy debe mostrar `deploy-db: OK` y `system admin created`.
 3. Dominios + DNS; esperar el certificado.
-4. Ingresar en `https://sistema.academia.example.com` como `admin@academia.example.com`, cambiar la contraseña, y **borrar `SEED_ADMIN_PASSWORD`** de `api`.
+4. Ingresar en `https://<INSTANCE_ID>.acadexy.app` con `SEED_ADMIN_EMAIL`, cambiar la contraseña, y **borrar `SEED_ADMIN_PASSWORD`** de `api`.
 5. Pruebas en producción (B14-E): escaneo con el celular, modo offline, pago, foto, correo real (B21: llega con el nombre de la academia, el pie invita a responder y la respuesta llega al correo de `MAIL_REPLY_TO`), ejecución manual de cada cron y del backup, restauración de prueba.
 
 ## 7. Backups y restauración
@@ -187,6 +194,7 @@ No es parte de la instalación de una academia: va en **un proyecto Railway apar
 
 - Repo `gafdatec/academia-qr`, rama `main`, root `/`, *Wait for CI*.
 - Variables (se leen al construir, son públicas): `NEXT_PUBLIC_SITE_URL=https://acadexy.app`, `NEXT_PUBLIC_SITE_INDEXING=on` (solo cuando el sitio esté listo para Google), `NEXT_PUBLIC_DEMO_URL=https://demo.acadexy.app` (opcional; sin ella el botón pide la demostración por WhatsApp). Un cambio de variable necesita redesplegar.
-- Dominios: `acadexy.app` (ALIAS en la raíz) y `www` (CNAME; Caddy redirige a la raíz con 308). `.app` exige HTTPS (HSTS precargado); Railway emite el certificado.
+- Dominios: `acadexy.app` (ALIAS en la raíz) y `www` (CNAME; Caddy redirige a la raíz con 308), ver §5. `.app` exige HTTPS (HSTS precargado); Railway emite el certificado.
+- Demo pública (F28): una instalación más del sistema con `INSTANCE_ID=demo`, `APP_URL=https://demo.acadexy.app`, `SEED_DEMO=true` y la marca del repositorio base (Acadexy). Cuando esté arriba, poner `NEXT_PUBLIC_DEMO_URL=https://demo.acadexy.app` en `site` y redesplegar.
 - Costo: Caddy sirviendo archivos estáticos, unos MB de RAM.
 - Después de publicar con `NEXT_PUBLIC_SITE_INDEXING=on`: verificar el dominio en Google Search Console y enviar `https://acadexy.app/sitemap.xml`.
