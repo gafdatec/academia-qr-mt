@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Academia Demo
 
-> Versión 2.40 · 24-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.41 · 24-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.41 (F26):** **guías de las fichas**: ficha del alumno (datos, foto, apoderados, matrículas, cuotas y pagos, recuperaciones y uniforme, asistencias, cuenta del portal, QR), ficha del apoderado (contacto, hijos, autorizaciones, cuenta) y ficha del grupo (acciones, horario semanal, alumnos matriculados) · una guía por tipo de ficha, ofrecida la primera vez que se abre cualquier ficha de ese tipo (en la práctica, la del primer registro creado) y nunca más sola (queda en el botón "?") · tres claves nuevas en `ONBOARDING_TOURS` (`admin.student-record`, `admin.guardian-record`, `admin.group-record`); la API las acepta sin cambios, sin migración ni dependencias · arreglo para todas las guías: una sección bajo la barra superior fija se centra antes de resaltarla. Decisión 49. Detalle: `docs/modules/f26-record-guides.md`.
 >
 > **Cambios v2.40 (F25):** **onboarding dentro de la aplicación (pantallas)** con Driver.js 1.14 (resaltado, posición, teclado) y GSAP 3.15 + `@gsap/react` (animaciones; respetan "reducir movimiento") · bienvenida por rol en el primer ingreso ("Empezar recorrido", "Ahora no", "No volver a mostrar las guías") · una sugerencia discreta por pantalla con guía no vista · guías de 3 a 9 pasos para cada pantalla del personal (panel, locales, usuarios, planes, grupos, alumnos, apoderados, carga masiva, escáner, asistencias, pagos, reportes, Mi plan) y del portal (inicio, código QR, perfil), en el orden de uso · botón de ayuda "?" en la barra superior · tarjeta "Primeros pasos" en el panel y en el portal (se marca sola con los datos de B23) · los pasos apuntan a atributos `data-tour` · nunca con el plan suspendido, con el diálogo legal abierto ni sin conexión. Decisión 48. Detalle: `docs/modules/f25-onboarding-screens.md`.
 >
@@ -660,6 +662,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F23** | Pantallas legales (B18): páginas públicas `/legal/terminos` y `/legal/privacidad` (versión vigente, versiones anteriores y próxima), aceptación obligatoria del admin del sistema en su primer ingreso y al cambiar de versión (con "qué cambió"), enlaces en login y portal (los correos ya enlazan la política desde B18) · **Implementado en F23** | B18, F22 |
 | **F24** | Pendientes de producto: lector USB que no se corta al abrir el escáner (pausas de la página dentro del código) y pantalla "Datos por anonimizar" con los alumnos que anonimizará B19 · **Implementado en F24** | F21, B19 |
 | **F25** | Onboarding (pantallas): bienvenida, guías interactivas por pantalla y rol (Driver.js + GSAP), sugerencias, menú de ayuda y "Primeros pasos" en el panel y el portal · **Implementado en F25** | B23 |
+| **F26** | Guías de las fichas del alumno, del apoderado y del grupo (una vez por tipo de ficha) · **Implementado en F26** | F25 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -736,6 +739,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 47. **Onboarding dentro de la aplicación** (24-nov-2026, B23; pedido del usuario): guías por pantalla y rol en el orden de uso del sistema, bienvenida en el primer ingreso y lista "Primeros pasos". El avance se guarda en la base por usuario (no en el navegador: sigue al usuario entre equipos); una versión nueva de una guía la vuelve a ofrecer. Rutas `@SelfService`; los datos de la lista se consultan en el alcance del usuario y solo devuelven sí/no.
 
 48. **Guías con Driver.js + GSAP** (24-nov-2026, F25; decisión del usuario): Driver.js (MIT, liviano, sin dependencias) para resaltar y posicionar; GSAP solo para animar (tarjeta de cada paso, bienvenida, sugerencia y "Primeros pasos"). Descartadas: Shepherd.js (AGPL/comercial), Intro.js (licencia comercial), Onborda (duplica animaciones con Framer Motion) y React Joyride (sin versiones desde 2024). Las guías se ofrecen, nunca se imponen: solo la bienvenida es un diálogo; el resto es una sugerencia que se cierra para siempre o el botón de ayuda.
+
+49. **Guías de las fichas** (24-nov-2026, F26; pedido del usuario): la ficha de un alumno, apoderado o grupo tiene una guía propia que se ofrece solo la primera vez que se abre una ficha de ese tipo. El avance es por tipo de ficha (la ruta es la misma para todos los registros; el `id` va en la consulta), no por registro: abrir otras fichas no vuelve a ofrecerla.
 
 **Abiertas:**
 
