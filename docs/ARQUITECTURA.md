@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Academia Demo
 
-> Versión 2.39 · 24-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.40 · 24-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.40 (F25):** **onboarding dentro de la aplicación (pantallas)** con Driver.js 1.14 (resaltado, posición, teclado) y GSAP 3.15 + `@gsap/react` (animaciones; respetan "reducir movimiento") · bienvenida por rol en el primer ingreso ("Empezar recorrido", "Ahora no", "No volver a mostrar las guías") · una sugerencia discreta por pantalla con guía no vista · guías de 3 a 9 pasos para cada pantalla del personal (panel, locales, usuarios, planes, grupos, alumnos, apoderados, carga masiva, escáner, asistencias, pagos, reportes, Mi plan) y del portal (inicio, código QR, perfil), en el orden de uso · botón de ayuda "?" en la barra superior · tarjeta "Primeros pasos" en el panel y en el portal (se marca sola con los datos de B23) · los pasos apuntan a atributos `data-tour` · nunca con el plan suspendido, con el diálogo legal abierto ni sin conexión. Decisión 48. Detalle: `docs/modules/f25-onboarding-screens.md`.
 >
 > **Cambios v2.39 (B23):** **onboarding dentro de la aplicación (backend)**: catálogo único de guías en `@alq/shared` (`ONBOARDING_TOURS` con versión y roles; `ONBOARDING_CHECKLISTS` por rol en el orden de uso del sistema) · tabla `user_onboarding` (una fila por usuario y guía, estado PENDING/COMPLETED/DISMISSED, último paso; RLS, CHECKs; sin datos personales, sin auditoría, nunca se borra) · `GET /onboarding/me`, `PUT /onboarding/tours/:key`, `POST /onboarding/reset`, `POST /onboarding/dismiss-all`, todos `@SelfService` (cada usuario solo su avance; también el admin general y las familias) · "Primeros pasos" se marca con datos reales del alcance del usuario (consultas `exists`, solo sí/no). Pantallas en F25. Decisión 47. Detalle: `docs/modules/b23-onboarding.md`.
 >
@@ -657,6 +659,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F22** | Pantallas de suscripción (B17): "Mi plan" (plan, uso de alumnos, vencimiento, activar licencia con los documentos, datos de facturación y contrato, botón "Mejorar plan"), avisos de prueba, gracia, documentos y 90 % / 100 % del límite, pantalla de servicio suspendido para el personal (el portal de familias sigue igual) · **Implementado en F22** | B17 |
 | **F23** | Pantallas legales (B18): páginas públicas `/legal/terminos` y `/legal/privacidad` (versión vigente, versiones anteriores y próxima), aceptación obligatoria del admin del sistema en su primer ingreso y al cambiar de versión (con "qué cambió"), enlaces en login y portal (los correos ya enlazan la política desde B18) · **Implementado en F23** | B18, F22 |
 | **F24** | Pendientes de producto: lector USB que no se corta al abrir el escáner (pausas de la página dentro del código) y pantalla "Datos por anonimizar" con los alumnos que anonimizará B19 · **Implementado en F24** | F21, B19 |
+| **F25** | Onboarding (pantallas): bienvenida, guías interactivas por pantalla y rol (Driver.js + GSAP), sugerencias, menú de ayuda y "Primeros pasos" en el panel y el portal · **Implementado en F25** | B23 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -731,6 +734,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 46. **Plan Ilimitado** (23-nov-2026, B22; decisión del usuario): el plan sin límite de alumnos se llama "Ilimitado" en lugar de "Multisede" (vale también para una sola sede). Solo cambia el nombre visible; el código `MULTISITE` se mantiene para no invalidar licencias ni migrar la base. Precios y límites sin cambios.
 
 47. **Onboarding dentro de la aplicación** (24-nov-2026, B23; pedido del usuario): guías por pantalla y rol en el orden de uso del sistema, bienvenida en el primer ingreso y lista "Primeros pasos". El avance se guarda en la base por usuario (no en el navegador: sigue al usuario entre equipos); una versión nueva de una guía la vuelve a ofrecer. Rutas `@SelfService`; los datos de la lista se consultan en el alcance del usuario y solo devuelven sí/no.
+
+48. **Guías con Driver.js + GSAP** (24-nov-2026, F25; decisión del usuario): Driver.js (MIT, liviano, sin dependencias) para resaltar y posicionar; GSAP solo para animar (tarjeta de cada paso, bienvenida, sugerencia y "Primeros pasos"). Descartadas: Shepherd.js (AGPL/comercial), Intro.js (licencia comercial), Onborda (duplica animaciones con Framer Motion) y React Joyride (sin versiones desde 2024). Las guías se ofrecen, nunca se imponen: solo la bienvenida es un diálogo; el resto es una sugerencia que se cierra para siempre o el botón de ayuda.
 
 **Abiertas:**
 
