@@ -58,7 +58,11 @@ export function StudentEnrollments({
   };
 
   return (
-    <section aria-labelledby="student-enrollments" className="space-y-3">
+    <section
+      data-tour="student-enrollments"
+      aria-labelledby="student-enrollments"
+      className="space-y-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="student-enrollments" className="text-lg font-bold text-heading">
           Grupos y cuotas

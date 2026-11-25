@@ -109,7 +109,7 @@ export function AccountPanel({
   const copy = COPY[action ?? 'create'];
 
   return (
-    <section aria-labelledby={`${owner}-account`} className="space-y-3">
+    <section data-tour="record-account" aria-labelledby={`${owner}-account`} className="space-y-3">
       <h2 id={`${owner}-account`} className="text-lg font-bold text-heading">
         Cuenta del portal
       </h2>

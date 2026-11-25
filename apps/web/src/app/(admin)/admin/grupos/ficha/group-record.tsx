@@ -114,7 +114,10 @@ function GroupRecord({ group }: { group: GroupDto }) {
         </Alert>
       ) : null}
 
-      <section className="space-y-3 rounded-xl border border-line bg-surface p-5 xl:p-4">
+      <section
+        data-tour="record-header"
+        className="space-y-3 rounded-xl border border-line bg-surface p-5 xl:p-4"
+      >
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight break-words text-heading">
             {group.name}
@@ -132,7 +135,7 @@ function GroupRecord({ group }: { group: GroupDto }) {
           <Item label="Año de nacimiento">{years ?? 'Sin rango'}</Item>
           <Item label="Profesor">{group.coachName ?? '—'}</Item>
         </dl>
-        <div className="flex flex-wrap gap-2">
+        <div data-tour="record-actions" className="flex flex-wrap gap-2">
           {deleted ? null : (
             <Button asChild variant="secondary" size="sm">
               <Link href={rollCallHref(group.id)}>

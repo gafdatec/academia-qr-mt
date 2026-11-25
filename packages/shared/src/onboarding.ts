@@ -9,6 +9,8 @@ import type { UserRole } from './auth.js';
  * row with an older version counts as PENDING (same idea as the legal versions of B18).
  * `welcome` and `checklist` are not guides: they remember the welcome dialog and whether the
  * "Primeros pasos" card was hidden.
+ * F26: one guide per record screen (student, guardian, group): offered the first time any record
+ * of that kind is opened (in practice the first one created), never again on the others.
  */
 const STAFF = ['SYSTEM_ADMIN', 'GENERAL_ADMIN', 'SITE_ADMIN'] as const;
 const MANAGERS = ['SYSTEM_ADMIN', 'SITE_ADMIN'] as const;
@@ -30,8 +32,11 @@ export const ONBOARDING_TOURS = {
   'admin.users': { version: 1, roles: ['SYSTEM_ADMIN'], kind: 'guide' },
   'admin.fee-plans': { version: 1, roles: STAFF, kind: 'guide' },
   'admin.groups': { version: 1, roles: STAFF, kind: 'guide' },
+  'admin.group-record': { version: 1, roles: STAFF, kind: 'guide' },
   'admin.students': { version: 1, roles: STAFF, kind: 'guide' },
+  'admin.student-record': { version: 1, roles: STAFF, kind: 'guide' },
   'admin.guardians': { version: 1, roles: STAFF, kind: 'guide' },
+  'admin.guardian-record': { version: 1, roles: STAFF, kind: 'guide' },
   'admin.imports': { version: 1, roles: ['SYSTEM_ADMIN'], kind: 'guide' },
   'admin.scanner': { version: 1, roles: MANAGERS, kind: 'guide' },
   'admin.attendance': { version: 1, roles: STAFF, kind: 'guide' },

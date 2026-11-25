@@ -123,6 +123,11 @@
   }
 }
 
+/* F26 · a guide that scrolls to a tall element ('start') keeps it below the sticky top bar. */
+[data-tour] {
+  scroll-margin-top: 5.5rem;
+}
+
 /*
  * F25 · guides (driver.js popover, class `alq-tour`): same tokens as the dialogs, so they follow
  * the light/dark theme and the brand. The card is animated by GSAP (lib/onboarding/tour-runner),

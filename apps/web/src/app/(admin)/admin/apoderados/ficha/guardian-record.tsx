@@ -109,7 +109,10 @@ function GuardianRecord({ guardian }: { guardian: GuardianDto }) {
         </Alert>
       ) : null}
 
-      <section className="space-y-3 rounded-xl border border-line bg-surface p-5 xl:p-4">
+      <section
+        data-tour="record-header"
+        className="space-y-3 rounded-xl border border-line bg-surface p-5 xl:p-4"
+      >
         <h1 className="text-2xl font-bold tracking-tight break-words text-heading">{name}</h1>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
           <div>
@@ -153,7 +156,7 @@ function GuardianRecord({ guardian }: { guardian: GuardianDto }) {
             </div>
           ) : null}
         </dl>
-        <div className="flex flex-wrap gap-2">
+        <div data-tour="record-actions" className="flex flex-wrap gap-2">
           {canWrite ? (
             <>
               <Button variant="secondary" size="sm" onClick={() => setEditing(guardian)}>
@@ -183,6 +186,7 @@ function GuardianRecord({ guardian }: { guardian: GuardianDto }) {
 
       <div className="grid items-start gap-5 lg:grid-cols-3">
         <section
+          data-tour="guardian-children"
           aria-labelledby="guardian-children"
           className="space-y-2 rounded-xl border border-line bg-surface p-5 xl:p-4"
         >

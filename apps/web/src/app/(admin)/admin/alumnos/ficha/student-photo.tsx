@@ -63,7 +63,7 @@ export function StudentPhoto({
   };
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div data-tour="student-photo" className="flex flex-col items-center gap-3">
       <div className="relative size-32 overflow-hidden rounded-2xl xl:size-24 bg-accent-soft">
         {url ? (
           // biome-ignore lint/performance/noImgElement: signed private URL, next/image would proxy and cache it

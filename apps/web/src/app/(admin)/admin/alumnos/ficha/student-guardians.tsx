@@ -143,7 +143,11 @@ export function StudentGuardians({
   const total = student.guardians.length;
   const full = total >= MAX_GUARDIANS_PER_STUDENT;
   return (
-    <section aria-labelledby="student-guardians" className="space-y-2">
+    <section
+      data-tour="student-guardians"
+      aria-labelledby="student-guardians"
+      className="space-y-2"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="student-guardians" className="text-lg font-bold text-heading">
           Apoderados

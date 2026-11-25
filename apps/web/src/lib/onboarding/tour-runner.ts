@@ -21,6 +21,37 @@ export interface RunTourOptions {
 
 const POPOVER_CLASS = 'alq-tour';
 
+/** Height kept free at the top: the sticky top bar of the shells (F26: it hid the target). */
+const TOP_INSET = 88;
+
+/** Inside a `position: fixed | sticky` box (the top bar, the sidebar, a floating card). */
+export function isPinned(element: Element): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const { position } = window.getComputedStyle(node);
+    if (position === 'fixed' || position === 'sticky') return true;
+  }
+  return false;
+}
+
+/**
+ * Driver.js only scrolls when the element is out of the viewport; one under the sticky top bar
+ * counts as visible. Center it first (instantly, so the highlight is drawn in place).
+ */
+export function revealTarget(
+  element: Element,
+  viewportHeight = window.innerHeight,
+  pinned: (element: Element) => boolean = isPinned,
+): boolean {
+  // The top bar, the sidebar and other fixed parts never scroll: nothing to reveal.
+  if (pinned(element)) return false;
+  const box = element.getBoundingClientRect();
+  const hidden = box.top < TOP_INSET || box.bottom > viewportHeight;
+  if (!hidden) return false;
+  const tall = box.height > viewportHeight - TOP_INSET;
+  element.scrollIntoView({ block: tall ? 'start' : 'center', inline: 'nearest', behavior: 'auto' });
+  return true;
+}
+
 /** Driver.js settings shared by every guide (texts in Spanish, theme colors, keyboard). */
 export function tourConfig(reduced: boolean): Config {
   return {
@@ -140,6 +171,9 @@ export function runTour({ title, steps, onFinish }: RunTourOptions): () => void 
   const instance = driver({
     ...tourConfig(reduced),
     steps: steps.map(toDriveStep),
+    onHighlightStarted: (element) => {
+      if (element) revealTarget(element);
+    },
     onHighlighted: (_element, _step, opts) => {
       current = opts.index ?? current;
     },

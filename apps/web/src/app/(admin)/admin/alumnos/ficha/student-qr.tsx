@@ -39,7 +39,7 @@ export function StudentQr({
     cleanReason.length > 0 && (cleanReason.length < 3 || cleanReason.length > 200);
 
   return (
-    <section className="space-y-3">
+    <section data-tour="student-qr" className="space-y-3">
       <h2 className="flex items-center gap-2 text-lg font-bold text-heading">
         <QrCode aria-hidden="true" className="size-5" />
         Código QR de asistencia

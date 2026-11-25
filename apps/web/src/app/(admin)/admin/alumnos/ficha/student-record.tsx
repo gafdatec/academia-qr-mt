@@ -121,7 +121,10 @@ function StudentRecord({ student }: { student: StudentDto }) {
         </Alert>
       ) : null}
 
-      <section className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:flex-row xl:items-start xl:gap-6 xl:p-4">
+      <section
+        data-tour="record-header"
+        className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:flex-row xl:items-start xl:gap-6 xl:p-4"
+      >
         <StudentPhoto student={student} canWrite={canWrite} onDone={done} />
         <div className="min-w-0 flex-1 space-y-3">
           <div className="space-y-2">
@@ -196,7 +199,7 @@ function StudentRecord({ student }: { student: StudentDto }) {
         billing={can(me.role, 'billing', 'read') ? <StudentBilling student={student} /> : null}
         extras={
           can(me.role, 'billing', 'read') ? (
-            <div className="space-y-5">
+            <div data-tour="student-extras" className="space-y-5">
               <StudentCredits student={student} />
               <div className="border-t border-line pt-5">
                 <StudentUniform student={student} canWrite={canWrite} onDone={done} />

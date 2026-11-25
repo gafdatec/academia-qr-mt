@@ -52,7 +52,11 @@ export function GuardianConsents({
   const [change, setChange] = useState<ConsentChange | null>(null);
   const copy = COPY[change ?? 'data'];
   return (
-    <section aria-labelledby="guardian-consents" className="space-y-3">
+    <section
+      data-tour="guardian-consents"
+      aria-labelledby="guardian-consents"
+      className="space-y-3"
+    >
       <h2 id="guardian-consents" className="text-lg font-bold text-heading">
         Autorizaciones
       </h2>

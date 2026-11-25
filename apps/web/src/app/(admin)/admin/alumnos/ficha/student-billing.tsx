@@ -39,7 +39,11 @@ export function StudentBilling({ student }: { student: StudentDto }) {
   };
 
   return (
-    <section className="space-y-4" aria-labelledby="student-billing-title">
+    <section
+      data-tour="student-billing"
+      className="space-y-4"
+      aria-labelledby="student-billing-title"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id="student-billing-title"

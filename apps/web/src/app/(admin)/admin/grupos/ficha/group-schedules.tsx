@@ -50,7 +50,7 @@ export function GroupSchedules({
   };
 
   return (
-    <section aria-labelledby="group-schedules" className="space-y-3">
+    <section data-tour="group-schedules" aria-labelledby="group-schedules" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="group-schedules" className="text-lg font-bold text-heading">
           Horario semanal

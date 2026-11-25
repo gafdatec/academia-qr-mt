@@ -37,7 +37,7 @@ export function StudentAttendance({
     });
 
   return (
-    <section className="space-y-3">
+    <section data-tour="student-attendance" className="space-y-3">
       <h2 className="flex items-center gap-2 text-lg font-bold text-heading">
         <CalendarCheck aria-hidden="true" className="size-5" />
         Asistencias (últimos 3 meses)

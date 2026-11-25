@@ -40,7 +40,7 @@ export function GroupRoster({
   const today = limaToday();
 
   return (
-    <section aria-labelledby="group-roster" className="space-y-3">
+    <section data-tour="group-roster" aria-labelledby="group-roster" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="group-roster" className="text-lg font-bold text-heading">
           Alumnos matriculados
