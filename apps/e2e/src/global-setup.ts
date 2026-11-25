@@ -47,11 +47,26 @@ async function waitForApp(): Promise<void> {
   }
 }
 
-/** Signs in through the API once per role and keeps the cookies for the browser tests. */
+/**
+ * Signs in through the API once per role and keeps the cookies for the browser tests.
+ * F25: the guides (welcome, hints) are dismissed for every demo user, so they never cover the
+ * screens of the other specs; `onboarding.spec.ts` restarts them for its own user.
+ */
 async function signIn(user: Exclude<UserKey, 'systemAdmin'>): Promise<ApiClient> {
   const api = await ApiClient.signIn(credentials(user));
+  await api.post('/onboarding/dismiss-all', {});
   await api.saveSession(sessionFile(user));
   return api;
+}
+
+/** The system admin may still have the seed's temporary password (auth.spec changes it). */
+async function dismissSystemAdminGuides(): Promise<void> {
+  const { username, password } = credentials('systemAdmin');
+  const api =
+    (await ApiClient.signIn({ username, password: `${password}-e2e-Nueva` }).catch(() => null)) ??
+    (await ApiClient.signIn({ username, password }));
+  await api.post('/onboarding/dismiss-all', {});
+  await api.dispose();
 }
 
 async function findStudent(api: ApiClient, siteId: string, dni: string): Promise<StudentRow> {
@@ -97,9 +112,10 @@ export default async function globalSetup(): Promise<void> {
   await waitForApp();
 
   const site = await signIn('siteAdmin');
-  await signIn('generalAdmin');
-  await signIn('guardian');
-  await signIn('student');
+  for (const user of ['generalAdmin', 'guardian', 'student'] as const) {
+    await (await signIn(user)).dispose();
+  }
+  await dismissSystemAdminGuides();
 
   const me = await site.get<Me>('/me');
   const siteId = me.sites[0]?.id;
