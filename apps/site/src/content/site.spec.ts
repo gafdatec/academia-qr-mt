@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { FAQS, SITE, SPORTS, WA_TRIAL, waLink } from './site';
+
+describe('site content', () => {
+  it('builds WhatsApp links to the sales number with an encoded text', () => {
+    const url = new URL(waLink('Hola & ¿plan?'));
+    expect(url.origin).toBe('https://wa.me');
+    expect(url.pathname).toBe(`/${SITE.whatsapp}`);
+    expect(url.searchParams.get('text')).toBe('Hola & ¿plan?');
+    expect(WA_TRIAL.startsWith(`https://wa.me/${SITE.whatsapp}?text=`)).toBe(true);
+  });
+
+  it('shows several sports, each with a description for screen readers', () => {
+    expect(SPORTS.length).toBeGreaterThanOrEqual(5);
+    for (const s of SPORTS) expect(s.alt.length).toBeGreaterThan(20);
+  });
+
+  it('has unique FAQ questions', () => {
+    expect(new Set(FAQS.map((f) => f.q)).size).toBe(FAQS.length);
+  });
+});
