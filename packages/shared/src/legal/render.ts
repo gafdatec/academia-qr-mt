@@ -6,6 +6,8 @@ import {
   NEAR_LIMIT_PERCENT,
   PLAN_CATALOG,
   TRIAL_DAYS,
+  TRIAL_STUDENT_LIMIT,
+  UNPAID_TRIAL_DELETE_DAYS,
 } from '../subscription.js';
 import type { LegalParams } from './params.js';
 import type { LegalDocumentId, LegalTemplate, RenderedLegalDocument } from './types.js';
@@ -73,6 +75,9 @@ export function legalVariables(
     'plan.annualMonths': String(ANNUAL_MONTHS_CHARGED),
     'plan.nearLimitPercent': String(NEAR_LIMIT_PERCENT),
     'plan.trialDays': String(TRIAL_DAYS),
+    // B25 (version 1.1): trial limit (B24) and deletion of unpaid trials (F29).
+    'plan.trialStudents': String(TRIAL_STUDENT_LIMIT),
+    'plan.trialDeleteDays': String(UNPAID_TRIAL_DELETE_DAYS),
     'plan.graceDays': String(LICENSE_GRACE_DAYS_DEFAULT),
   };
   for (const [group, entries] of Object.entries(params) as [string, Record<string, unknown>][]) {

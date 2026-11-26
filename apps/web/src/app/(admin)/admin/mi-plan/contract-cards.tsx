@@ -69,7 +69,7 @@ export function AcademyProfileCard({
         <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
           <p className="text-sm text-ink">
             Todavía no están registrados. Son necesarios para activar la licencia: con ellos Gafda
-            emite tu comprobante y se llenan los documentos del servicio.
+            E.I.R.L. emite tu comprobante y se llenan los documentos del servicio.
           </p>
           {canEdit ? (
             <Button onClick={onEdit}>Completar datos</Button>

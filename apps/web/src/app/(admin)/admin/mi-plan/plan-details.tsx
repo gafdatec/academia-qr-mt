@@ -113,7 +113,7 @@ export function PlanCatalog({
                 </div>
               ) : move === 'downgrade' && sales ? (
                 <p className="mt-auto pt-2 text-xs text-muted">
-                  Para bajar a este plan, pídelo a Gafda al renovar. Tus datos no se borran.
+                  Para bajar a este plan, pídelo a Acadexy al renovar. Tus datos no se borran.
                 </p>
               ) : null}
             </li>
@@ -124,7 +124,7 @@ export function PlanCatalog({
         {pricesIncludeIgv
           ? 'Precios con IGV incluido.'
           : `Precios con IGV (${IGV_PERCENT} %) incluido; el comprobante muestra el detalle.`}{' '}
-        Gafda te responde con la licencia del nuevo plan para pegarla en «Activar licencia».
+        Acadexy te responde con la licencia del nuevo plan para pegarla en «Activar licencia».
       </p>
     </section>
   );

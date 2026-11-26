@@ -53,14 +53,12 @@ export function previewLines(preview: DebtReminderPreviewDto): string[] {
 }
 
 /**
- * Where the emails really go: `log` = nothing leaves the server (development),
- * `mailtrap-sandbox` = Mailtrap's test inbox, never the families. Only `mailtrap` is real.
+ * Where the emails really go: `log` = nothing leaves the server (development). Only `resend`
+ * (B25, decision 55) reaches the families.
  */
 export function testModeNotice(preview: DebtReminderPreviewDto): string | null {
-  if (preview.provider === 'mailtrap') return null;
-  return preview.provider === 'mailtrap-sandbox'
-    ? 'Modo de prueba: los correos llegan a la bandeja de prueba de Mailtrap, no a las familias.'
-    : 'Modo de prueba: los correos quedan registrados pero todavía no salen del servidor.';
+  if (preview.provider === 'resend') return null;
+  return 'Modo de prueba: los correos quedan registrados pero todavía no salen del servidor.';
 }
 
 export function bulkDoneMessage(result: DebtReminderBulkResultDto): string {

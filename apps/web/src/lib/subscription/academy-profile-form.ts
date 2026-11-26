@@ -22,9 +22,10 @@ export const CUSTOMER_TYPE_LABELS: Readonly<Record<CustomerType, string>> = {
 };
 
 export const CUSTOMER_TYPE_HINTS: Readonly<Record<CustomerType, string>> = {
-  PERSON: 'Gafda te emitirá boleta.',
-  PERSON_WITH_RUC: 'Gafda te emitirá factura o boleta.',
-  COMPANY: 'Gafda emitirá factura a nombre de la empresa. Firma su representante legal.',
+  PERSON: 'Gafda E.I.R.L. (Acadexy) te emitirá boleta.',
+  PERSON_WITH_RUC: 'Gafda E.I.R.L. (Acadexy) te emitirá factura o boleta.',
+  COMPANY:
+    'Gafda E.I.R.L. (Acadexy) emitirá factura a nombre de la empresa. Firma su representante legal.',
 };
 
 /** Same clean-up as the API: upper case without spaces, dots or dashes. */

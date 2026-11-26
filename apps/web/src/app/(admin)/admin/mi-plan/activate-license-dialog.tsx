@@ -114,7 +114,7 @@ export function ActivateLicenseDialog({
       }}
       size="lg"
       title="Activar licencia"
-      description="Pega la licencia que te envió Gafda y acepta los documentos del servicio."
+      description="Pega la licencia que te envió Acadexy y acepta los documentos del servicio."
       dismissible={!pending}
       footer={
         profileReady ? (
@@ -154,7 +154,7 @@ export function ActivateLicenseDialog({
             <FormField
               id="license-token"
               label="Texto de la licencia"
-              hint={`Empieza con ${LICENSE_PREFIX}. Cópialo completo del correo o WhatsApp de Gafda.`}
+              hint={`Empieza con ${LICENSE_PREFIX}. Cópialo completo del correo o WhatsApp de Acadexy.`}
               error={tokenError ?? undefined}
             >
               {(c) => (
@@ -212,7 +212,7 @@ function HowItWorks({ instanceId }: { instanceId: string | null }) {
       </summary>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5">
         <li>
-          Paga el plan a Gafda y envíale por WhatsApp o correo el código de esta instalación
+          Paga el plan a Acadexy y envíale por WhatsApp o correo el código de esta instalación
           {instanceId ? (
             <>
               : <code className="rounded bg-surface px-1.5 py-0.5 font-mono">{instanceId}</code>
@@ -222,9 +222,9 @@ function HowItWorks({ instanceId }: { instanceId: string | null }) {
           contrato».
         </li>
         <li>
-          Gafda te responde con un texto que empieza con {LICENSE_PREFIX}. Lleva tu plan, el límite
-          de alumnos y la fecha hasta la que pagaste, firmado para esta instalación: no sirve en
-          otra.
+          Acadexy te responde con un texto que empieza con {LICENSE_PREFIX}. Lleva tu plan, el
+          límite de alumnos y la fecha hasta la que pagaste, firmado para esta instalación: no sirve
+          en otra.
         </li>
         <li>
           Pégalo aquí, lee y acepta los documentos y pulsa «Activar licencia». Para renovar o

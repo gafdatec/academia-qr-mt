@@ -27,6 +27,7 @@ export * from './offline.js';
 export * from './onboarding.js';
 export * from './people.js';
 export * from './permissions.js';
+export * from './product.js';
 export * from './qr.js';
 export * from './reports.js';
 export * from './retention.js';

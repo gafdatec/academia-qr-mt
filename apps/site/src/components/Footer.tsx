@@ -40,10 +40,10 @@ export function Footer({ year }: { year: number }) {
           </div>
           <div>
             <p className="footer-h">Empresa</p>
-            <p>Un producto de {SITE.company}</p>
             <p>
-              {SITE.legalName}, RUC {SITE.ruc}
+              {SITE.name} es un producto de {SITE.legalName}
             </p>
+            <p>RUC {SITE.ruc}</p>
             <p>{SITE.city}</p>
           </div>
         </div>

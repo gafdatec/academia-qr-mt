@@ -91,7 +91,7 @@ export function AcademyProfileDialog({
       }}
       size="lg"
       title="Datos de facturación y contrato"
-      description="Quien paga el servicio a Gafda. Con estos datos se emite el comprobante y se llenan los documentos legales."
+      description="Quien paga Acadexy a Gafda E.I.R.L. Con estos datos se emite el comprobante y se llenan los documentos legales."
       dismissible={!pending}
       footer={
         <>

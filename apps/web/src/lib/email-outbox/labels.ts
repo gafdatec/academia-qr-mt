@@ -38,8 +38,7 @@ export const STATUS_TONES: Record<
 
 /** `MAIL_PROVIDER` of the API, in words. */
 export function providerLabel(provider: string): string {
-  if (provider === 'mailtrap') return 'Mailtrap';
-  if (provider === 'mailtrap-sandbox') return 'Mailtrap (sandbox de pruebas)';
+  if (provider === 'resend') return 'Resend';
   if (provider === 'log') return 'Registro local (no se envían correos reales)';
   return provider;
 }

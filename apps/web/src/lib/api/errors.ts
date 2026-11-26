@@ -179,22 +179,22 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   PLAN_STUDENT_LIMIT:
     'Llegaste al límite de alumnos de tu plan. Para agregar más, mejora el plan en "Mi plan".',
   LICENSE_INVALID:
-    'La licencia no es válida. Cópiala de nuevo completa, tal como te la envió Gafda (empieza con ALQL1).',
+    'La licencia no es válida. Cópiala de nuevo completa, tal como te la envió Acadexy (empieza con ALQL1).',
   LICENSE_INSTANCE_MISMATCH:
-    'Esta licencia es de otra instalación. Pide a Gafda la licencia con el código de esta instalación.',
+    'Esta licencia es de otra instalación. Pide a Acadexy la licencia con el código de esta instalación.',
   LICENSE_OUTDATED:
-    'Esta licencia es más antigua que la que ya está activa. Usa la licencia más reciente que te envió Gafda.',
+    'Esta licencia es más antigua que la que ya está activa. Usa la licencia más reciente que te envió Acadexy.',
   LICENSE_CUSTOMER_MISMATCH:
-    'La licencia es para otro documento (DNI, CE o RUC). Revisa los datos de facturación o pide a Gafda una licencia a nombre de quien paga.',
+    'La licencia es para otro documento (DNI, CE o RUC). Revisa los datos de facturación o pide a Acadexy una licencia a nombre de quien paga.',
   LICENSE_NOT_CONFIGURED:
-    'Esta instalación todavía no puede activar licencias. Escríbele a Gafda para que la configure.',
+    'Esta instalación todavía no puede activar licencias. Escríbele a Acadexy para que la configure.',
   ACADEMY_PROFILE_REQUIRED: 'Primero completa los datos de facturación y contrato de la academia.',
   LEGAL_DOCUMENT_CHANGED:
     'Un documento cambió mientras lo leías. Te mostramos la versión actual: revísala y acéptala de nuevo.',
   LEGAL_ACCEPTANCE_REQUIRED:
     'Debes aceptar los términos del servicio y el contrato de encargo de tratamiento de datos.',
   LEGAL_TEMPLATE_INCOMPLETE:
-    'Los documentos legales no están completos en esta instalación. Escríbele a Gafda.',
+    'Los documentos legales no están completos en esta instalación. Escríbele a Acadexy.',
   PERSON_ANONYMIZED:
     'Sus datos personales se anonimizaron al terminar el plazo de conservación: ya no se puede restaurar. Regístralo de nuevo si vuelve.',
 };

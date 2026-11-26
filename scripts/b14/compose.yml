@@ -27,8 +27,8 @@ x-api-env: &api-env
   S3_SECRET_ACCESS_KEY: ${B14_S3_SECRET}
   S3_URL_STYLE: path
   NODE_EXTRA_CA_CERTS: /certs/ca.crt
-  MAIL_PROVIDER: mailtrap
-  MAILTRAP_API_TOKEN: verify-b14-fake-token-0000000000
+  MAIL_PROVIDER: resend
+  RESEND_API_KEY: re_verify_b14_fake_key_000000000
   MAIL_FROM: Academia Demo <support@academia.example.com>
   MAIL_AUTO_DISPATCH: "false"
   SEED_ADMIN_EMAIL: admin@academia.example.com

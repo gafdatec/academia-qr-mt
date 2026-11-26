@@ -1,19 +1,20 @@
-import { TRIAL_STUDENT_LIMIT, UNPAID_TRIAL_DELETE_DAYS } from '@alq/shared';
+import { PRODUCT, TRIAL_STUDENT_LIMIT, UNPAID_TRIAL_DELETE_DAYS } from '@alq/shared';
 
 /**
  * F27 · Acadexy public site: every fact shown on the page lives here (contact, sports, FAQ) or
- * comes from `@alq/shared` (plans, trial days). Acadexy is GafdaTec's product name, not an
+ * comes from `@alq/shared` (plans, trial days). Acadexy is Gafda E.I.R.L.'s product name, not an
  * academy brand, so it does not belong in `packages/shared/src/brand.ts`.
  */
 export const SITE = {
-  name: 'Acadexy',
-  company: 'GafdaTec',
-  legalName: 'Gafda E.I.R.L.',
-  ruc: '20612538086',
+  // B25 (decision 55): Acadexy is a product of Gafda E.I.R.L.; both come from `PRODUCT`.
+  name: PRODUCT.name,
+  company: PRODUCT.company.legalName,
+  legalName: PRODUCT.company.legalName,
+  ruc: PRODUCT.company.ruc,
   city: 'Huancayo, Junín, Perú',
-  email: 'gafdatec@gmail.com',
-  whatsapp: '51916501927',
-  whatsappDisplay: '+51 916 501 927',
+  email: PRODUCT.email,
+  whatsapp: PRODUCT.whatsapp,
+  whatsappDisplay: PRODUCT.whatsappDisplay,
   supportHours: 'Lunes a sábado, de 9:00 a 18:00',
   title: 'Acadexy | Asistencia con QR y control de pagos para academias deportivas',
   description:

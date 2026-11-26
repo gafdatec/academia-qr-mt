@@ -5,6 +5,7 @@ import {
   INSTANCE_ID_RE,
   LICENSE_MAX_LENGTH,
   OFFLINE_MAX_AGE_HOURS_DEFAULT,
+  PRODUCT,
 } from '@alq/shared';
 import { z } from 'zod';
 import { checkStorage, groupS3, isRailwayPrivateHost, storageEnvShape } from './env.storage.js';
@@ -140,15 +141,16 @@ export const envSchema = z
       .min(32, { message: 'must have at least 32 characters' })
       .optional(),
     // ---- B11 · email ----
-    /** `log` (development/tests: nothing leaves the API), `mailtrap` (production) or
-     * `mailtrap-sandbox` (development: emails land in a Mailtrap test inbox). */
-    MAIL_PROVIDER: z.enum(['log', 'mailtrap', 'mailtrap-sandbox']).default('log'),
-    /** Mailtrap API token (Sending or Sandbox scope). Server-only. */
-    MAILTRAP_API_TOKEN: z.string().min(20).max(200).optional(),
-    /** `mailtrap-sandbox` only: id of the test inbox. */
-    MAILTRAP_SANDBOX_INBOX_ID: z
+    /**
+     * `log` (development/tests: nothing leaves the API) or `resend` (production; B25, decision
+     * 55: Resend replaced Mailtrap). To try real delivery locally use `resend` with a test key
+     * and `delivered@resend.dev` as recipient.
+     */
+    MAIL_PROVIDER: z.enum(['log', 'resend']).default('log'),
+    /** Resend API key (`re_…`, "Sending access" only, one domain). Server-only. */
+    RESEND_API_KEY: z
       .string()
-      .regex(/^\d{1,12}$/, { message: 'must be a number' })
+      .regex(/^re_\S{16,200}$/, { message: 'must be a Resend API key (re_…)' })
       .optional(),
     /** Sender address on the verified domain (required unless MAIL_PROVIDER=log). */
     MAIL_FROM: mailFrom.optional(),
@@ -176,17 +178,20 @@ export const envSchema = z
       .optional(),
     /** Optional signed license activated at boot when newer than the current one. */
     LICENSE_TOKEN: z.string().trim().max(LICENSE_MAX_LENGTH).optional(),
-    /** "Mejorar plan": WhatsApp number (country code, digits only) and email of GafdaTec sales. */
+    /**
+     * "Mejorar plan": WhatsApp number (country code, digits only) and email of Acadexy sales
+     * (Gafda E.I.R.L.; B25: contacto@acadexy.app, forwarded to Gafda's inbox).
+     */
     SALES_CONTACT_WHATSAPP: z
       .string()
       .regex(/^\d{8,15}$/, { message: 'must be digits only, with country code' })
-      .default('51916501927'),
-    SALES_CONTACT_EMAIL: z.email().max(160).default('gafdatec@gmail.com'),
+      .default(PRODUCT.whatsapp),
+    SALES_CONTACT_EMAIL: z.email().max(160).default(PRODUCT.email),
   })
   .superRefine((env, ctx) => {
     checkStorage(env, ctx);
     if (env.MAIL_PROVIDER !== 'log') {
-      for (const key of ['MAILTRAP_API_TOKEN', 'MAIL_FROM'] as const) {
+      for (const key of ['RESEND_API_KEY', 'MAIL_FROM'] as const) {
         if (!env[key]) {
           ctx.addIssue({
             code: 'custom',
@@ -210,19 +215,12 @@ export const envSchema = z
         message: 'requires CRON_SECRET (the new value)',
       });
     }
-    if (env.MAIL_PROVIDER === 'mailtrap-sandbox' && !env.MAILTRAP_SANDBOX_INBOX_ID) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['MAILTRAP_SANDBOX_INBOX_ID'],
-        message: 'is required with MAIL_PROVIDER=mailtrap-sandbox',
-      });
-    }
     if (env.NODE_ENV !== 'production') return;
-    if (env.MAIL_PROVIDER !== 'mailtrap') {
+    if (env.MAIL_PROVIDER !== 'resend') {
       ctx.addIssue({
         code: 'custom',
         path: ['MAIL_PROVIDER'],
-        message: 'must be mailtrap in production',
+        message: 'must be resend in production',
       });
     }
     if (!env.APP_URL.startsWith('https://')) {
