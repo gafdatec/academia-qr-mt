@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.45 · 25-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.46 · 25-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.46 (B25):** **Acadexy, producto de Gafda E.I.R.L.; Resend; documentos legales 1.1** (decisiones 54 y 55). (1) **Producto:** constante `PRODUCT` en `@alq/shared` (Acadexy, `acadexy.app`, `contacto@acadexy.app`, WhatsApp, Gafda E.I.R.L. con RUC y domicilio) usada por el sitio (`SITE`, pie "Acadexy es un producto de Gafda E.I.R.L."), `LEGAL_PARAMS` y los valores por defecto de `SALES_CONTACT_*`; en "Mi plan" y en los errores de licencia el proveedor visible es **Acadexy** y el que emite comprobantes es **Gafda E.I.R.L.** (2) **Correo:** `ResendMailProvider` reemplaza a Mailtrap (`MAIL_PROVIDER` = `log` | `resend`, `RESEND_API_KEY`; producción exige `resend`); el id de la fila del outbox va como `Idempotency-Key`; remitente con nombre entre comillas, destinatario sin nombre; etiquetas `template` y `outbox_id`; 400/422 y `invalid_idempotent_request` = `FAILED` sin reintento. (3) **Documentos legales 1.1** (borrador para el abogado; la 1.0 congelada): Términos intro/1.3/7.1 (Acadexy en `acadexy.app`), 2.3 (prueba con tope de 80), 4.3, nueva 4.5 "Prueba no contratada" (eliminación 15 días después de la suspensión, copia a pedido), 9.3; Encargo 1 (Acadexy), 4.1 (**Resend, Plus Five Five, Inc.**, en lugar de Mailtrap) y 6; Privacidad 1 y 7. Contacto en los tres: `contacto@acadexy.app` (también en la 1.0, que lo toma de los parámetros). Variables nuevas `provider.productName`, `provider.website`, `terms.resendLocation`, `plan.trialStudents`, `plan.trialDeleteDays`. Vigencia propuesta 01/01/2027 (`V1_1_EFFECTIVE_FROM`). Sin cambios de base de datos ni dependencias. Detalle: `docs/modules/b25-legal-v1-1.md`.
 >
 > **Cambios v2.45 (F29):** **pantallas de la prueba gratis** (web y sitio; sin cambios de API, base de datos ni dependencias). "Mi plan" en prueba: "Prueba gratis: hasta 80 alumnos (el tope del plan Básico)", barra "Alumnos usados de la prueba" y qué pasa si termina sin licencia; al 90 %/100 % los textos sugieren Estándar o Ilimitado; el aviso superior dice "de la prueba gratis" (acción "Ver planes") y el de la prueba suma los alumnos usados cerca del tope; el 409 `PLAN_STUDENT_LIMIT` con `trial: true` tiene su propio mensaje. **Borrado de las pruebas no pagadas a los 15 días de la suspensión** (decisión 53, reemplaza los 30 días): `UNPAID_TRIAL_DELETE_DAYS` y `unpaidTrialDeletionDate()` en `@alq/shared`; la pantalla de suspensión y "Mi plan" muestran la fecha (TRIAL_ENDED); GafdaTec borra la instalación a mano. Sitio: "7 días gratis con hasta 80 alumnos" (precios y portada), botones "Elegir el plan X" con su mensaje de WhatsApp, paso "Úsalo gratis" con el tope, pregunta frecuente nueva sobre el tope y la del fin de la prueba con los 15 días. Detalle: `docs/modules/f29-trial-screens.md`.
 >
@@ -142,11 +144,11 @@ Principios:
 | ORM | **Prisma 7** + `@prisma/adapter-pg` | **`prisma@^7` fijado** | ⚠️ Prisma 8 es *Release Candidate*; `npx prisma` sin `@7` instala la CLI v8 |
 | BD | PostgreSQL | **18** (Railway, B14) | Local y CI: Docker `postgres:18` · extensiones `pg_trgm`, `unaccent` |
 | Caché / rate-limit | Redis | Local y CI `redis:8` · Prod Redis 8.2 (plantilla de Railway) | Red privada sin TLS (`*.railway.internal`) |
-| Email | **Mailtrap** (Email API) + React Email | latest | Desde B21: una cuenta de GafdaTec y un subdominio de envío verificado (SPF/DKIM/DMARC) para todas las academias; remitente `Academia X <academia-x@notificaciones.<dominio>>` (solo envío, sin buzón) y "Responder a" el correo de la academia (`MAIL_REPLY_TO`) · plan Basic (el gratis no alcanza: 150/día compartidos) |
+| Email | **Resend** (Email API, desde B25; antes Mailtrap) + React Email | latest | Desde B21: una cuenta de Gafda E.I.R.L. y un subdominio de envío verificado (SPF/DKIM/DMARC) para todas las academias: `notificaciones.acadexy.app`; remitente `Academia X <academia-x@notificaciones.acadexy.app>` (solo envío, sin buzón) y "Responder a" el correo de la academia (`MAIL_REPLY_TO`) · plan Pro (el gratis no alcanza: 100/día) |
 | Archivos | **Railway Buckets** (S3, driver `s3` propio con SigV4, B14) | — | Bucket **privado** `student-photos`, URLs firmadas; backups en `db-backups` |
 | QR | `qrcode` (SVG) · `@yudiel/react-qr-scanner` o `zxing` · Ed25519 (WebCrypto / `@noble/curves`) | latest | Cámara requiere HTTPS |
 | Calidad | Biome 2, **Vitest** en todo el monorepo (api con `unplugin-swc` para decoradores), Playwright (e2e) | latest | Sin Jest, sin ESLint |
-| Hosting | **Railway** (web, API, Postgres, Redis, cron, bucket) · Mailtrap | — | Costos asumidos por el cliente |
+| Hosting | **Railway** (web, API, Postgres, Redis, cron, bucket) · Resend | — | Costos asumidos por Gafda E.I.R.L. (SaaS Acadexy) |
 
 > Regla de versiones: en B1 el agente consulta `npm view <pkg> version` y fija versiones exactas. Prohibido beta/RC/canary.
 
@@ -169,7 +171,7 @@ flowchart LR
     RD[(Redis 8)]
     ST[(Bucket S3 privado)]
   end
-  RS[Mailtrap]
+  RS[Resend]
 
   A & B & C -->|HTTPS| W
   W -->|rewrite /api/* · red privada| API
@@ -338,7 +340,7 @@ sequenceDiagram
   participant API as NestJS
   participant R as Redis
   participant DB as Postgres
-  participant RS as Mailtrap
+  participant RS as Resend
   Adm->>Adm: verificar firma Ed25519 localmente (feedback inmediato)
   Adm->>API: POST /api/v1/attendance/scan {qr, clientRef, capturedAt}
   API->>API: verificar firma + rate limit
@@ -395,7 +397,7 @@ Comprobantes electrónicos SUNAT: fuera de alcance v1.
 
 "Apagado" = la plantilla no está en `EMAIL_ENABLED_TEMPLATES` (por defecto `ATTENDANCE_CONFIRMATION,PASSWORD_RESET`; `NONE` = ningún correo): no se escribe en el outbox; la notificación in-app sí. Los correos van al apoderado principal; "Recibir correos" (`notifyByEmail`) queda para comunicados generales futuros.
 
-**Outbox**: `email_outbox` se inserta en la misma transacción → la API lo envía tras el commit en segundo plano y cada 30 s (mismo proceso, `MAIL_AUTO_DISPATCH`) → sweeper `POST /cron/email` cada minuto. Reclamo con `FOR UPDATE SKIP LOCKED` (varias instancias nunca envían el mismo correo), lease de 2 min, reintentos con espera 1/5/15/60 min hasta 5 intentos (`FAILED`); 400/422 del proveedor o payload inválido = `FAILED` sin reintento. Mailtrap no tiene clave de idempotencia: un timeout tras enviar es la única ventana de duplicado. `MailProvider` = `mailtrap` (prod) | `mailtrap-sandbox` | `log` (dev/tests).
+**Outbox**: `email_outbox` se inserta en la misma transacción → la API lo envía tras el commit en segundo plano y cada 30 s (mismo proceso, `MAIL_AUTO_DISPATCH`) → sweeper `POST /cron/email` cada minuto. Reclamo con `FOR UPDATE SKIP LOCKED` (varias instancias nunca envían el mismo correo), lease de 2 min, reintentos con espera 1/5/15/60 min hasta 5 intentos (`FAILED`); 400/422 del proveedor o payload inválido = `FAILED` sin reintento. Desde B25 el id de la fila va como `Idempotency-Key` de Resend (24 h): un reintento tras un timeout no duplica el correo. `MailProvider` = `resend` (prod) | `log` (dev/tests).
 
 **Implementado en B11 (API):** `infra/mail/*` (proveedores, `MailDispatcher`, `MailService` con `isEnabled`/`kick`), `@alq/email` (plantillas React Email), `modules/notifications/*` (`/notifications`, `/email-outbox`, `/cron/email|reminders|maintenance`), `people/notice-recipients.ts` (destinatarios). Detalle: `docs/modules/b11-notifications.md`.
 
@@ -646,6 +648,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **B22** | Plan Multisede renombrado a **Ilimitado** (solo el nombre visible; código `MULTISITE`) · **Implementado en B22** | B17 |
 | **B23** | Onboarding (backend): catálogo de guías por rol con versión, avance por usuario (`user_onboarding`), "Primeros pasos" calculado con datos reales, reiniciar / no volver a mostrar · **Implementado en B23** | B4 |
 | **B24** | Tope de la prueba gratis: sin licencia el límite es el del plan Básico (80 alumnos) en altas, restauración, reactivación y carga masiva; estado y avisos 90 % / 100 % también en la prueba · **Implementado en B24** | B17 |
+| **B25** | Acadexy como producto de Gafda E.I.R.L. (`PRODUCT`, contacto `contacto@acadexy.app`), Resend en lugar de Mailtrap (idempotencia por fila del outbox) y documentos legales 1.1 (tope de 80 en la prueba, eliminación de pruebas no contratadas a los 15 días, Acadexy, Resend) para revisión del abogado · **Implementado en B25** | B18, B21, B24, F29 |
 | **F1** | Next.js base: Tailwind 4, shadcn/ui, tema, api-client, TanStack Query, login/recuperar | B4 |
 | **F2** | Layout admin: sidebar por rol, selector de local, notificaciones, dashboard + búsqueda inteligente | F1, B12* |
 | **F3** | Locales (ubicación/mapa) y usuarios | F2, B5 |
@@ -760,6 +763,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 51. **Marca y dominio Acadexy** (25-nov-2026, F28; decisión del usuario): logo propio de Acadexy en azul marino y azul; la demo del repositorio base usa esa marca. GafdaTec compró `acadexy.app`: el sitio en la raíz (sin indexar hasta que la página diga el tope de la prueba), la demo en `demo.` y cada academia en `<INSTANCE_ID>.acadexy.app`, igual que su remitente de correo. La prueba de 7 días tendrá tope de 80 alumnos (B24) y las pruebas no pagadas se borran 30 días después de suspendidas, con aviso previo.
 52. **Tope de la prueba gratis** (25-nov-2026, B24; decisión del usuario): la prueba de 7 días permite hasta **80 alumnos**, el límite del plan Básico (`TRIAL_STUDENT_LIMIT`, derivado del catálogo), aunque la academia piense contratar Estándar o Ilimitado, para que una prueba nunca cueste más en Railway que el plan más barato. Se aplica igual que el límite de una licencia (altas, restauración, reactivación, carga masiva; avisos 90 % / 100 %). La licencia, cuando existe, es la única fuente del límite. Pendiente: agregar el tope y el borrado de las pruebas no pagadas a los 30 días en la próxima versión de los términos (B18), revisada por el abogado.
 53. **Borrado de las pruebas no pagadas** (25-nov-2026, F29; decisión del usuario): una prueba que termina sin licencia se borra **15 días después de suspender al personal** (el día 22 de una prueba de 7 días), para no seguir pagando su instalación en Railway; reemplaza los 30 días de las decisiones 51 y 52. Por ahora GafdaTec borra el proyecto de Railway a mano; la aplicación solo muestra la fecha (`unpaidTrialDeletionDate`). Con el Panel GafdaTec el borrado será automático. Un plan pagado vencido nunca se borra (sigue la regla de morosidad, decisión 35). Pendiente: los 15 días en la próxima versión de los términos, revisada por el abogado.
+54. **Documentos legales 1.1** (25-nov-2026, B25; pedido del usuario): las decisiones 52 y 53 pasan a los tres documentos como versión 1.1 (nunca se edita la 1.0), con vigencia propuesta el 01/01/2027 para respetar el aviso de 30 días de la cláusula 10.1 de los Términos. El texto se entrega en PDF al abogado (`documentos-legales-v1.1-revision.pdf`); si pide cambios antes de la vigencia, se corrige la 1.1 y su huella en una tarea nueva (ninguna instalación la habrá aceptado); después de la vigencia, cualquier cambio es una 1.2.
+55. **Acadexy, producto de Gafda E.I.R.L., y Resend** (25-nov-2026, B25; decisión del usuario): la marca que ven las academias es **Acadexy** (`acadexy.app`, contacto `contacto@acadexy.app` reenviado al buzón de Gafda con Cloudflare Email Routing); la empresa que contrata, emite comprobantes y firma los documentos es **Gafda E.I.R.L.** El correo del SaaS sale por **Resend** (cuenta de Gafda, distinta de la de Alianza Lima, que sigue en Mailtrap), con el mismo esquema de remitente de la decisión 45 sobre `notificaciones.acadexy.app`; reemplaza a Mailtrap en academia-qr (decisión 17 y 45 en lo que toca al proveedor).
 
 **Abiertas:**
 

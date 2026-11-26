@@ -4,7 +4,7 @@ Read this file first. Read `docs/ARQUITECTURA.md` only for the section you need,
 
 ## Product
 **White-label product**: one installation per academy (own database, bucket and QR keys). The academy identity (name, initials, color, logo) lives ONLY in `packages/shared/src/brand.ts`; never hard-code an academy name, color or logo anywhere else (see `docs/BRANDING.md`).
-Web app (no native mobile app) for a multi-site sports academy: students, guardians, schedules (groups), QR attendance scanned from the site admin's phone (PWA, **works offline and syncs later**), fees/payments with overdue alerts (alert only, never blocks attendance), smart search, in-app + email notifications (Mailtrap; one attendance email per student and day to the primary guardian, B11).
+Web app (no native mobile app) for a multi-site sports academy: students, guardians, schedules (groups), QR attendance scanned from the site admin's phone (PWA, **works offline and syncs later**), fees/payments with overdue alerts (alert only, never blocks attendance), smart search, in-app + email notifications (Resend since B25, decision 55; one attendance email per student and day to the primary guardian, B11).
 
 ## Stack (pinned — never upgrade majors without being asked)
 - Node 24 LTS · **pnpm 12** workspaces · Turborepo 2 · TypeScript 6.x strict (NOT 7.x) · Biome 2 (no ESLint/Prettier/oxlint) · **Vitest everywhere** (no Jest; api uses `unplugin-swc` for decorator metadata)
@@ -13,7 +13,7 @@ Web app (no native mobile app) for a multi-site sports academy: students, guardi
 - `packages/database`: **Prisma 7** with `@prisma/adapter-pg`. ALWAYS run `pnpm prisma ...` from the package (pinned `prisma@^7`). NEVER `npx prisma` (installs Prisma 8 RC, incompatible).
 - PostgreSQL 18 (Railway prod / Docker dev / CI) · Redis 8 (8.2 on Railway) · private S3 bucket for photos (prod: Railway Buckets, `STORAGE_DRIVER=s3`) · scheduled jobs = `POST /cron/*` with `CRON_SECRET`, called by the Railway cron services (`docker/ops`) · production settings: `docs/deploy/railway.md` (B14)
 - `packages/shared`: Zod schemas, DTO types, enums, permission matrix — single source for api + web
-- `packages/email`: React Email templates (`renderEmail`), sent through Mailtrap by `apps/api/src/infra/mail` (B11)
+- `packages/email`: React Email templates (`renderEmail`), sent through Resend by `apps/api/src/infra/mail` (B11; Mailtrap until B25)
 
 ## Hard rules
 1. **Authorization lives in the API.** Every query on operational data must be scoped with the request `AccessContext` (role + siteIds, or guardian ownership). Never trust `siteId`/`studentId` from the client without checking scope. GENERAL_ADMIN is read-only. Every route declares `@Public()`, `@SelfService()` or `@Permission(resource, action)` (default deny). Staff queries spread `scopeWhere(ctx)`; body site ids go through `assertSiteAccess(ctx, id)`; guardians/students filter by `ctx.guardianId`/`ctx.studentId`. See `docs/modules/b4-auth.md`.

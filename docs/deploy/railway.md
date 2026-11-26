@@ -68,8 +68,8 @@
 | `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` | `${{student-photos.ENDPOINT}}` / `${{student-photos.BUCKET}}` / `${{student-photos.REGION}}` |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | `${{student-photos.ACCESS_KEY_ID}}` / `${{student-photos.SECRET_ACCESS_KEY}}` |
 | `S3_URL_STYLE` | `virtual` |
-| `MAIL_PROVIDER` | `mailtrap` |
-| `MAILTRAP_API_TOKEN` | **lo pega el usuario** (token de envío del dominio en Mailtrap) |
+| `MAIL_PROVIDER` | `resend` (**B25**, decisión 55: Resend reemplazó a Mailtrap) |
+| `RESEND_API_KEY` | **lo pega el usuario**: clave `re_…` de Resend con permiso *Sending access* limitada al dominio `notificaciones.acadexy.app` (la misma en todas las instalaciones) |
 | `MAIL_FROM` | **B21**: nombre de la academia + dirección propia en el subdominio de envío de GafdaTec, con su `INSTANCE_ID` como parte local: `Academia X <academia-x@notificaciones.acadexy.app>`. El nombre es lo que ve la familia en su bandeja (gana sobre `MAIL_FROM_NAME`) |
 | `MAIL_REPLY_TO` | **B21**, recomendada: correo **real** de la academia (puede ser Gmail), p. ej. `contacto@academiax.pe`. Las respuestas de las familias le llegan a ella y el pie de los correos invita a responder; sin esta variable el pie dice "no respondas" |
 | `SEED_ADMIN_EMAIL` | correo real del administrador de la academia (p. ej. `admin@academiax.pe`) |
@@ -77,7 +77,7 @@
 | `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
 | `LICENSE_PUBLIC_KEY` | **B17**, obligatoria: clave pública de licencias de GafdaTec (la imprime `scripts/license/keygen.mjs`; la misma en todas las instalaciones) |
 | `LICENSE_TOKEN` | **B17**, opcional: licencia firmada; se activa al arrancar si es más nueva que la vigente (renovar sin entrar a "Mi plan") |
-| `SALES_CONTACT_WHATSAPP` / `SALES_CONTACT_EMAIL` | **B17**, opcionales: por defecto `51916501927` / `gafdatec@gmail.com` ("Mejorar plan" y copia de la constancia legal) |
+| `SALES_CONTACT_WHATSAPP` / `SALES_CONTACT_EMAIL` | **B17**, opcionales: por defecto `51916501927` / `contacto@acadexy.app` (**B25**, `PRODUCT` en `@alq/shared`; "Mejorar plan" y copia de la constancia legal) |
 
 Clave QR (en WSL; cambiarla invalida todos los QR):
 ```bash
@@ -113,7 +113,7 @@ node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-licen
 
 ## 5. Dominios y DNS (F28: dominio `acadexy.app` de GafdaTec)
 
-GafdaTec es dueña de `acadexy.app` y da a cada academia un subdominio (decisiones 45 y 50). El DNS se administra donde se compró el dominio. `.app` exige HTTPS (HSTS precargado): Railway emite el certificado de cada dominio.
+**Acadexy es un producto de Gafda E.I.R.L.** (decisión 55): Gafda es dueña de `acadexy.app` y da a cada academia un subdominio (decisiones 45 y 50). El dominio se compró en Namecheap y su **DNS está en Cloudflare** (plan Free): todos los registros de esta tabla se crean allí. Los registros que apuntan a Railway van **sin proxy** (nube gris) para que Railway emita el certificado. `.app` exige HTTPS (HSTS precargado): Railway emite el certificado de cada dominio.
 
 | Host | Tipo | Valor | Proyecto Railway / servicio |
 |---|---|---|---|
@@ -121,7 +121,8 @@ GafdaTec es dueña de `acadexy.app` y da a cada academia un subdominio (decision
 | `www` | CNAME | destino que da Railway | `acadexy` / `site` (Caddy redirige a la raíz con 308) |
 | `demo` | CNAME | destino que da Railway | instalación demo / `web` (`INSTANCE_ID=demo`, datos de ejemplo) |
 | `<INSTANCE_ID>` | CNAME | destino que da Railway | instalación de la academia / `web` (p. ej. `academia-x.acadexy.app`) |
-| `notificaciones` | los que muestra Mailtrap | verificación, DKIM, SPF, DMARC | correo de envío de todas las instalaciones (abajo) |
+| `notificaciones` (y `send.notificaciones`, `resend._domainkey.notificaciones`) | los que muestra Resend | MX de rebotes, SPF y DKIM (+ DMARC propio) | correo de envío de todas las instalaciones (abajo) |
+| `@` (correo) | MX + TXT de **Cloudflare Email Routing** | los que agrega Cloudflare | `contacto@acadexy.app` → buzón de Gafda (abajo) |
 | `_railway-verify…` | TXT | los que muestra Railway (uno por dominio) | — |
 
 Notas:
@@ -129,16 +130,19 @@ Notas:
 - Una academia que ya tiene su propia web (como la landing de F14) puede seguir con su dominio y apuntar `sistema.<su dominio>` a su `web`; en ese caso `APP_URL` usa ese dominio.
 - En la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar el CNAME de `@` en amarillo aunque funcione. No borrar y volver a crear un dominio muchas veces (Let's Encrypt limita 5 certificados por semana).
 
-**Mailtrap (correo de envío, sin buzón; B21, decisión 45):** una sola cuenta de GafdaTec y **un solo subdominio de envío para todas las academias** (`notificaciones.acadexy.app`). Se configura **una vez**: agregarlo en Mailtrap como dominio de envío y copiar en el DNS del dominio de GafdaTec los registros que muestra (verificación, DKIM, SPF y DMARC). Como el subdominio **no recibe correo** (sin MX), el SPF solo autoriza a Mailtrap y el DMARC empieza con `p=none` sin dirección de reportes.
-- **Academia nueva:** no se toca el DNS del correo. Basta con `MAIL_FROM` (su nombre + `<INSTANCE_ID>@notificaciones…`), `MAIL_REPLY_TO` (su correo real) y el mismo `MAILTRAP_API_TOKEN` de la cuenta. Mailtrap acepta cualquier dirección dentro del subdominio verificado: no hay buzones que crear.
-- **No usar el dominio propio de la academia** como remitente: habría que verificar sus DNS en Mailtrap y depender de que los configure bien.
-- **Una sola reputación:** todas las academias comparten la cuenta y el subdominio. Un envío masivo indebido o muchas direcciones inválidas en una afecta a todas: revisar en Mailtrap los rebotes y quejas por academia (categoría = plantilla; la dirección del remitente dice de qué instalación es).
+**Resend (correo de envío, sin buzón; B21 + B25, decisiones 45 y 55):** una sola cuenta de Gafda E.I.R.L. y **un solo subdominio de envío para todas las academias** (`notificaciones.acadexy.app`). Se configura **una vez**: en Resend, *Domains → Add domain* `notificaciones.acadexy.app` (región `us-east-1`), y copiar en Cloudflare los registros que muestra (MX y TXT SPF en `send.notificaciones`, TXT DKIM en `resend._domainkey.notificaciones`), sin proxy. Agregar además un DMARC `_dmarc.notificaciones` con `v=DMARC1; p=none` para empezar. El subdominio **no recibe correo de personas**: el MX de `send.` solo sirve para rebotes.
+- **Academia nueva:** no se toca el DNS del correo. Basta con `MAIL_FROM` (su nombre + `<INSTANCE_ID>@notificaciones…`), `MAIL_REPLY_TO` (su correo real) y la misma `RESEND_API_KEY`. Resend acepta cualquier dirección dentro del dominio verificado: no hay buzones que crear.
+- **No usar el dominio propio de la academia** como remitente: habría que verificar sus DNS en Resend y depender de que los configure bien.
+- **Sin duplicados:** la API manda el id de la fila del outbox como `Idempotency-Key` (Resend lo recuerda 24 h): un reintento tras un corte de red no envía dos veces.
+- **Una sola reputación:** todas las academias comparten la cuenta y el subdominio. Un envío masivo indebido o muchas direcciones inválidas en una afecta a todas: revisar en Resend (*Emails*, filtrar por remitente o por la etiqueta `template`) los rebotes y quejas por academia.
   Mitigaciones (B21-A MEDIO-03):
   - **Quién recibe:** el sistema solo escribe a los correos de apoderados y personal registrados en esa instalación (nunca listas externas ni campañas), con un correo por alumno y día como máximo (decisión 17).
-  - **Revisión semanal:** en Mailtrap (*Email Logs* / *Stats*), revisar rebotes y quejas de los envíos de cada remitente (`<INSTANCE_ID>@…`). Si una supera ~5 % de rebotes o tiene quejas, pedirle que corrija los correos de sus apoderados.
-  - **Corte por academia:** si una instalación daña la reputación, poner en ella `MAIL_PROVIDER=log` (deja de enviar al instante; los correos quedan en el log sin datos personales) hasta corregirlo. Las demás academias no se tocan.
-  - **Token:** `MAILTRAP_API_TOKEN` con el menor permiso posible (solo el dominio de envío, nunca de administrador de la cuenta); si se filtra en una instalación, regenerarlo en Mailtrap y actualizarlo en todas.
-- **Plan:** el gratis (150 correos al día, compartidos) no alcanza; Basic (US$15, 10.000/mes, sin tope diario) cubre unas 10 academias de 80 alumnos (~1.000 correos/mes cada una).
+  - **Revisión semanal:** en Resend, revisar rebotes (*bounced*) y quejas (*complained*) de cada remitente (`<INSTANCE_ID>@…`). Si una supera ~5 % de rebotes o tiene quejas, pedirle que corrija los correos de sus apoderados.
+  - **Corte por academia:** si una instalación daña la reputación, poner en ella `EMAIL_ENABLED_TEMPLATES=NONE` (deja de encolar correos al instante; en producción la API exige `MAIL_PROVIDER=resend`) hasta corregirlo. Las demás academias no se tocan.
+  - **Clave:** `RESEND_API_KEY` con *Sending access* y solo el dominio de envío, nunca *Full access*; si se filtra en una instalación, revocarla en Resend, crear otra y actualizarla en todas.
+- **Plan:** el gratis (3.000/mes y 100 al día, compartidos) no alcanza con varias academias; **Pro** (US$20/mes, 50.000 correos, sin tope diario) cubre unas 50 academias de 80 alumnos (~1.000 correos/mes cada una). Cuenta aparte de la de Alianza Lima (que sigue en Mailtrap).
+
+**Correo de contacto `contacto@acadexy.app` (B25):** es la dirección pública de Acadexy (sitio, "Mejorar plan", documentos legales, copia de la constancia legal). No tiene buzón propio: **Cloudflare Email Routing** la reenvía al Gmail de Gafda (*Email → Email Routing → Routing rules*; Cloudflare agrega solo sus MX y el SPF en la raíz). Las respuestas salen desde el Gmail de Gafda (enviar como `contacto@acadexy.app` exigiría verificar también la raíz `acadexy.app` en un proveedor de envío; opcional).
 
 ## 6. Primer despliegue (orden)
 
