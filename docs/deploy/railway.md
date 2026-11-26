@@ -117,13 +117,13 @@ node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-licen
 
 | Host | Tipo | Valor | Proyecto Railway / servicio |
 |---|---|---|---|
-| `@` | **ALIAS** | destino que da Railway (`xxxx.up.railway.app`) | `acadexy` / `site` (sitio de venta, §11) |
-| `www` | CNAME | destino que da Railway | `acadexy` / `site` (Caddy redirige a la raíz con 308) |
 | `demo` | CNAME | destino que da Railway | instalación demo / `web` (`INSTANCE_ID=demo`, datos de ejemplo) |
 | `<INSTANCE_ID>` | CNAME | destino que da Railway | instalación de la academia / `web` (p. ej. `academia-x.acadexy.app`) |
 | `notificaciones` (y `send.notificaciones`, `resend._domainkey.notificaciones`) | los que muestra Resend | MX de rebotes, SPF y DKIM (+ DMARC propio) | correo de envío de todas las instalaciones (abajo) |
 | `@` (correo) | MX + TXT de **Cloudflare Email Routing** | los que agrega Cloudflare | `contacto@acadexy.app` → buzón de Gafda (abajo) |
 | `_railway-verify…` | TXT | los que muestra Railway (uno por dominio) | — |
+
+**Sitio de venta (`acadexy.app` + `www.acadexy.app`)**: ahora en **Cloudflare Pages** (F30). Ver `docs/deploy/cloudflare-pages.md` para la configuración de dominios (Custom Domains + Redirect Rule 308 `www → apex`). El subdominio `demo.acadexy.app` queda reservado en Cloudflare DNS (sin deploy público; demos por videollamada).
 
 Notas:
 - El subdominio de cada academia es su `INSTANCE_ID`, así el remitente (`<INSTANCE_ID>@notificaciones.acadexy.app`), la licencia y la dirección del sistema coinciden. Reservados (no usarlos como `INSTANCE_ID`): `www`, `demo`, `notificaciones`, `api`, `app`, `admin`, `mail`.
@@ -188,17 +188,9 @@ Railway cobra USD 10 por GB de RAM al mes y USD 20 por vCPU al mes, por minuto d
 - **`db-backup` tiene la conexión del dueño de la base (`DIRECT_URL`).** `pg_dump` necesita leerlo todo (también `_prisma_migrations` y los objetos del dueño). El servicio no tiene dominio, no recibe tráfico, solo corre unos segundos al día y no tiene credenciales del bucket de fotos. No darle más variables que las de §3, no exponerlo, y rotar `POSTGRES_PASSWORD` si se sospecha de él.
 - **`SEED_ADMIN_PASSWORD` es temporal.** Borrarla de `api` justo después del primer ingreso del admin (§6). Mientras exista, la contraseña inicial sigue en las variables del servicio; el admin igual debe cambiarla al entrar (`mustChangePassword`).
 
-## 11. Sitio de Acadexy (GafdaTec, F27)
+## 11. Sitio de Acadexy (GafdaTec, F27 → F30)
 
-No es parte de la instalación de una academia: va en **un proyecto Railway aparte de GafdaTec** (p. ej. `acadexy`), con un solo servicio.
+El sitio de venta (`apps/site`, `@alq/site`) **se mudó a Cloudflare Pages** (F30). Ver `docs/deploy/cloudflare-pages.md` para la configuración completa (build, dominios, headers, variables, preview).
 
-| Servicio | Dockerfile | Arranque | Healthcheck | Watch paths |
-|---|---|---|---|---|
-| `site` | `apps/site/Dockerfile` | (CMD, Caddy) | `/` | `apps/site/**`, `packages/shared/**`, `pnpm-lock.yaml` |
-
-- Repo `gafdatec/academia-qr`, rama `main`, root `/`, *Wait for CI*.
-- Variables (se leen al construir, son públicas): `NEXT_PUBLIC_SITE_URL=https://acadexy.app`, `NEXT_PUBLIC_SITE_INDEXING=on` (solo cuando el sitio esté listo para Google), `NEXT_PUBLIC_DEMO_URL=https://demo.acadexy.app` (opcional; sin ella el botón pide la demostración por WhatsApp). Un cambio de variable necesita redesplegar.
-- Dominios: `acadexy.app` (ALIAS en la raíz) y `www` (CNAME; Caddy redirige a la raíz con 308), ver §5. `.app` exige HTTPS (HSTS precargado); Railway emite el certificado.
-- Demo pública (F28): una instalación más del sistema con `INSTANCE_ID=demo`, `APP_URL=https://demo.acadexy.app`, `SEED_DEMO=true` y la marca del repositorio base (Acadexy). Cuando esté arriba, poner `NEXT_PUBLIC_DEMO_URL=https://demo.acadexy.app` en `site` y redesplegar.
-- Costo: Caddy sirviendo archivos estáticos, unos MB de RAM.
-- Después de publicar con `NEXT_PUBLIC_SITE_INDEXING=on`: verificar el dominio en Google Search Console y enviar `https://acadexy.app/sitemap.xml`.
+- **Demo pública**: no hay deployment de `demo.acadexy.app` (F28). Las demos son videollamadas en vivo; el botón del sitio abre WhatsApp. `NEXT_PUBLIC_DEMO_URL` queda vacío. El subdominio `demo.acadexy.app` queda reservado en Cloudflare DNS.
+- **DNS**: `acadexy.app` y `www.acadexy.app` son *Custom Domains* en Cloudflare Pages (no ALIAS/CNAME a Railway). La redirección `www → apex` es una **Redirect Rule 308 de zona Cloudflare**. Ver `cloudflare-pages.md`.
