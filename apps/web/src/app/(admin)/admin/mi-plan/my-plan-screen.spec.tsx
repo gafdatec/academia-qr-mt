@@ -262,3 +262,38 @@ describe('MyPlanScreen (F22)', () => {
     expect(await screen.findByText(/Llegaste al límite: no se pueden registrar/)).toBeTruthy();
   });
 });
+
+/** F29 · free trial: the Básico limit (B24) and the deletion of unpaid trials (decision 53). */
+describe('MyPlanScreen in the free trial (F29)', () => {
+  const trial = (over: Partial<SubscriptionStatusDto> = {}) =>
+    subscriptionStatus({
+      state: 'TRIAL',
+      plan: null,
+      paidUntil: null,
+      daysLeft: 3,
+      accessUntil: '2026-11-25',
+      studentsUsed: 12,
+      ...over,
+    });
+
+  it('says the trial limit, what happens at the end and offers every plan', async () => {
+    renderAdmin(OWNER, <MyPlanScreen />, api({ status: trial() }));
+    expect(await screen.findByRole('heading', { name: 'Prueba gratis' })).toBeTruthy();
+    expect(screen.getByText('Prueba gratis: hasta 80 alumnos')).toBeTruthy();
+    expect(screen.getByText('12 de 80 alumnos')).toBeTruthy();
+    expect(screen.getByRole('meter', { name: 'Alumnos usados de la prueba' })).toBeTruthy();
+    expect(screen.getByText(/la instalación se borra 15 días después/)).toBeTruthy();
+    const standard = screen.getByRole('listitem', { name: 'Plan Estándar' });
+    expect(within(standard).getByText(/Contratar Estándar por WhatsApp/)).toBeTruthy();
+  });
+
+  it('a full trial points to Estándar or Ilimitado', async () => {
+    renderAdmin(
+      OWNER,
+      <MyPlanScreen />,
+      api({ status: trial({ studentsUsed: 80, nearLimit: true, atLimit: true }) }),
+    );
+    expect(await screen.findByText(/Llegaste al límite de la prueba gratis/)).toBeTruthy();
+    expect(screen.getByText(/activar el plan Estándar o Ilimitado/)).toBeTruthy();
+  });
+});

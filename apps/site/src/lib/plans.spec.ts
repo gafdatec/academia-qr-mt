@@ -1,6 +1,6 @@
-import { PLAN_CATALOG, TRIAL_DAYS } from '@alq/shared';
+import { PLAN_CATALOG, TRIAL_DAYS, TRIAL_STUDENT_LIMIT } from '@alq/shared';
 import { describe, expect, it } from 'vitest';
-import { PRICING, SITE_PLANS, soles } from './plans';
+import { choosePlanMessage, PRICING, SITE_PLANS, soles } from './plans';
 
 describe('site plans', () => {
   it('follow the shared catalog (names, limits, prices)', () => {
@@ -24,5 +24,18 @@ describe('site plans', () => {
   it('formats soles with a thin group separator and keeps cents', () => {
     expect(soles('2348.20')).toBe('2 348.20');
     expect(soles('79.00')).toBe('79');
+  });
+
+  it('F29: the trial says its limit (Básico, 80) and the deletion days', () => {
+    expect(PRICING.trialStudents).toBe(TRIAL_STUDENT_LIMIT);
+    expect(PRICING.trialText).toBe('7 días gratis con hasta 80 alumnos');
+    expect(PRICING.trialDeleteDays).toBe(15);
+  });
+
+  it('F29: "Elegir el plan X" asks for that plan and the 80-student trial', () => {
+    const standard = SITE_PLANS.find((p) => p.id === 'standard');
+    expect(standard && choosePlanMessage(standard)).toBe(
+      'Hola, elegí el plan Estándar de Acadexy (hasta 250 alumnos). Quiero empezar con la prueba de 7 días gratis con hasta 80 alumnos.',
+    );
   });
 });

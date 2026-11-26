@@ -10,6 +10,8 @@ import {
   studentLimitOf,
   TRIAL_PLAN,
   TRIAL_STUDENT_LIMIT,
+  UNPAID_TRIAL_DELETE_DAYS,
+  unpaidTrialDeletionDate,
 } from './subscription.js';
 
 const base = { trialStartedOn: '2026-11-01', license: null, legalDeadline: null };
@@ -97,6 +99,13 @@ describe('student limit', () => {
     expect(TRIAL_PLAN).toBe('BASIC');
     expect(TRIAL_STUDENT_LIMIT).toBe(planEntry('BASIC').studentLimit);
     expect(TRIAL_STUDENT_LIMIT).toBe(80);
+  });
+
+  it('F29: an unpaid trial is deleted 15 days after the suspension (day 22)', () => {
+    expect(UNPAID_TRIAL_DELETE_DAYS).toBe(15);
+    // trial started 2026-11-01 → last day 2026-11-08, suspended 11-09, deleted 11-24
+    expect(unpaidTrialDeletionDate('2026-11-08')).toBe('2026-11-24');
+    expect(unpaidTrialDeletionDate('2026-12-25')).toBe('2027-01-10');
   });
 
   it('B24: the limit in force is the license one (null = Ilimitado), else the trial one', () => {

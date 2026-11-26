@@ -14,7 +14,14 @@ import {
   newAcademyProfileForm,
   toAcademyProfilePayload,
 } from './academy-profile-form';
-import { expiryText, subscriptionNotice, usage } from './labels';
+import {
+  expiryText,
+  subscriptionNotice,
+  TRIAL_END_TEXT,
+  trialDeletionText,
+  trialLimitText,
+  usage,
+} from './labels';
 import { licenseBadge, planMove, planPrice, upgradeMessage, withIgv } from './upgrade';
 
 const status = (over: Partial<SubscriptionStatusDto>) => subscriptionStatus(over);
@@ -285,5 +292,76 @@ describe('prices with IGV and plan moves (user review)', () => {
       tone: 'muted',
       label: 'Reemplazada',
     });
+  });
+});
+
+/** F29 · free-trial limit (B24) and deletion of unpaid trials (decision 53). */
+describe('F29 free trial texts', () => {
+  const trial = (over: Partial<SubscriptionStatusDto> = {}) =>
+    status({
+      state: 'TRIAL',
+      plan: null,
+      paidUntil: null,
+      daysLeft: 3,
+      accessUntil: '2026-11-25',
+      ...over,
+    });
+
+  it('says the trial limit only while there is no plan', () => {
+    expect(trialLimitText(trial())).toBe('Prueba gratis: hasta 80 alumnos');
+    expect(trialLimitText(status({}))).toBeNull();
+    expect(usage(trial({ studentsUsed: 12 })).text).toBe('12 de 80 alumnos');
+  });
+
+  it('a full trial points to the bigger plans, also for the site admin', () => {
+    const full = trial({ studentsUsed: 80, nearLimit: true, atLimit: true });
+    expect(subscriptionNotice(full, 'SYSTEM_ADMIN')).toMatchObject({
+      text: 'Llegaste al límite de 80 alumnos de la prueba gratis: no se pueden agregar más.',
+      action: 'Ver planes',
+    });
+    expect(subscriptionNotice(full, 'SITE_ADMIN')?.text).toBe(
+      'La academia llegó al límite de 80 alumnos de la prueba gratis: no se pueden agregar más.',
+    );
+  });
+
+  it('the trial notice adds the students used near the limit', () => {
+    expect(
+      subscriptionNotice(trial({ studentsUsed: 75, nearLimit: true }), 'SYSTEM_ADMIN')?.text,
+    ).toBe(
+      'Prueba gratis: quedan 3 días. Activa una licencia antes del 26/11/2026. Usas 75 de 80 alumnos de la prueba.',
+    );
+  });
+
+  it('an unpaid trial shows its deletion date, 15 days after the suspension', () => {
+    const ended = status({
+      state: 'SUSPENDED',
+      reason: 'TRIAL_ENDED',
+      plan: null,
+      paidUntil: null,
+      accessUntil: '2026-11-08',
+    });
+    expect(trialDeletionText(ended)).toBe(
+      'Si no se activa una licencia, la instalación y todos sus datos se borrarán el 24/11/2026.',
+    );
+    expect(expiryText(ended)).toContain('se borrarán el 24/11/2026');
+    expect(trialDeletionText(status({ state: 'SUSPENDED', reason: 'PAYMENT' }))).toBeNull();
+    expect(trialDeletionText(trial())).toBeNull();
+    expect(TRIAL_END_TEXT).toContain('15 días después');
+  });
+
+  it('the 409 of a full trial names the bigger plans', () => {
+    const problem = {
+      type: 'urn:alq:problem:PLAN_STUDENT_LIMIT',
+      title: 'PLAN_STUDENT_LIMIT',
+      status: 409,
+      code: 'PLAN_STUDENT_LIMIT' as const,
+      limit: 80,
+      used: 80,
+      adding: 1,
+      trial: true,
+    };
+    expect(errorMessage(new ApiError(409, 'PLAN_STUDENT_LIMIT', { problem }))).toBe(
+      'La prueba gratis permite 80 alumnos y ya tienes 80. Para agregar más, elige el plan Estándar o Ilimitado en "Mi plan" o retira alumnos que ya no vienen.',
+    );
   });
 });

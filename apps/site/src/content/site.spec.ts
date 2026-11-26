@@ -18,4 +18,11 @@ describe('site content', () => {
   it('has unique FAQ questions', () => {
     expect(new Set(FAQS.map((f) => f.q)).size).toBe(FAQS.length);
   });
+
+  it('F29: the FAQ tells the trial limit and when an unpaid trial is deleted', () => {
+    const text = FAQS.map((f) => f.a).join(' ');
+    expect(text).toContain('Hasta 80 alumnos, el tope del plan Básico');
+    expect(text).toContain('se guardan 15 días más');
+    expect(text).not.toContain('no se borran y puedes activarlo después');
+  });
 });
