@@ -42,7 +42,7 @@
 
 	try_files {path} {path}.html {path}/index.html
 	file_server {
-		hide .* *.map
+		hide .* *.map _headers
 	}
 
 	handle_errors 404 {
