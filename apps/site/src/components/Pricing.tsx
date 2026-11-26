@@ -1,5 +1,5 @@
 import { waLink } from '@/content/site';
-import { PRICING, SITE_PLANS } from '@/lib/plans';
+import { choosePlanMessage, PRICING, SITE_PLANS } from '@/lib/plans';
 
 export function Pricing() {
   return (
@@ -9,7 +9,8 @@ export function Pricing() {
           <h2 id="pricing-title">Un precio al mes según tus alumnos.</h2>
           <p className="section-lead">
             Todos los planes tienen todas las funciones, también varias sedes. Empiezas con{' '}
-            {PRICING.trialDays} días gratis y, si pagas el año, pagas {PRICING.annualMonths} meses.
+            {PRICING.trialText}, sea cual sea el plan que elijas, y si pagas el año, pagas{' '}
+            {PRICING.annualMonths} meses.
           </p>
         </div>
         <div className="plans">
@@ -37,13 +38,11 @@ export function Pricing() {
               <p className="plan-note">{p.note}</p>
               <a
                 className={`btn ${p.recommended ? 'btn-brand' : 'btn-ink'}`}
-                href={waLink(
-                  `Hola, quiero la prueba gratis de Acadexy con el plan ${p.name} (${p.students.toLowerCase()}).`,
-                )}
+                href={waLink(choosePlanMessage(p))}
                 target="_blank"
                 rel="noopener"
               >
-                Probar el plan {p.name}
+                Elegir el plan {p.name}
               </a>
             </article>
           ))}

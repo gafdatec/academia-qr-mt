@@ -14,6 +14,7 @@ import {
   REASON_TEXTS,
   type SubscriptionNotice,
   subscriptionNotice,
+  trialDeletionText,
 } from '@/lib/subscription/labels';
 import { useSubscriptionStatus } from '@/lib/subscription/subscription-api';
 import { cn } from '@/lib/utils';
@@ -99,14 +100,18 @@ export function SubscriptionBanner({ notice }: { notice: SubscriptionNotice }) {
 export function SuspendedNotice({ me, status }: { me: MeResponse; status: SubscriptionStatusDto }) {
   const owner = can(me.role, 'subscription', 'write');
   const reason = status.reason ? REASON_TEXTS[status.reason] : null;
+  const deletion = trialDeletionText(status);
   return (
     <div className="mx-auto max-w-xl space-y-4 rounded-xl border border-line bg-surface p-8 text-center">
       <Lock aria-hidden="true" className="mx-auto size-10 text-danger" />
       <h1 className="text-xl font-bold text-heading">El servicio está suspendido</h1>
       {reason ? <p className="text-ink">{reason}</p> : null}
+      {deletion ? <p className="font-semibold text-danger">{deletion}</p> : null}
       <p className="text-muted">
-        El acceso del personal terminó el {formatDate(status.accessUntil)}. Los datos de la academia
-        están guardados y el portal de las familias sigue funcionando.{' '}
+        El acceso del personal terminó el {formatDate(status.accessUntil)}.{' '}
+        {deletion
+          ? 'Hasta entonces los datos de la academia están guardados y el portal de las familias sigue funcionando.'
+          : 'Los datos de la academia están guardados y el portal de las familias sigue funcionando.'}{' '}
         {status.reason === 'LEGAL_ACCEPTANCE'
           ? 'Todo vuelve apenas se acepten los documentos.'
           : 'Todo vuelve apenas se active la licencia.'}

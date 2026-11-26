@@ -10,6 +10,8 @@ import {
   planName,
   STATE_LABELS,
   STATE_TONES,
+  TRIAL_END_TEXT,
+  trialLimitText,
   usage,
 } from '@/lib/subscription/labels';
 import { cn } from '@/lib/utils';
@@ -27,6 +29,7 @@ export function PlanStatusCard({
   onActivate: () => void;
 }) {
   const use = usage(status);
+  const trialText = trialLimitText(status);
   const barTone = status.atLimit ? 'bg-danger' : status.nearLimit ? 'bg-warning' : 'bg-primary';
   return (
     <section
@@ -44,6 +47,14 @@ export function PlanStatusCard({
         <p className={cn('text-ink', status.state === 'SUSPENDED' && 'font-semibold text-danger')}>
           {expiryText(status)}
         </p>
+        {trialText ? (
+          // F29: the trial always has the Básico limit (B24), whatever plan comes next.
+          <p className="text-sm text-ink">
+            <span className="font-semibold text-heading">{trialText}</span> (el tope del plan
+            Básico). Al activar tu plan, el límite pasa a ser el del plan, con los mismos datos.
+          </p>
+        ) : null}
+        {status.state === 'TRIAL' ? <p className="text-xs text-muted">{TRIAL_END_TEXT}</p> : null}
       </div>
 
       <div className="space-y-2">
@@ -55,7 +66,7 @@ export function PlanStatusCard({
           // biome-ignore lint/a11y/useSemanticElements: the native <meter> cannot use the theme tokens (light/dark, F12) in every browser
           <div
             role="meter"
-            aria-label="Alumnos usados del plan"
+            aria-label={trialText ? 'Alumnos usados de la prueba' : 'Alumnos usados del plan'}
             aria-valuemin={0}
             aria-valuemax={use.limit ?? 0}
             aria-valuenow={Math.min(use.used, use.limit ?? use.used)}
@@ -73,12 +84,15 @@ export function PlanStatusCard({
         </p>
         {status.atLimit ? (
           <p className="text-sm font-semibold text-danger">
-            Llegaste al límite: no se pueden registrar, restaurar ni reactivar alumnos hasta mejorar
-            el plan (ver «Planes») o retirar alumnos.
+            {trialText
+              ? 'Llegaste al límite de la prueba gratis: no se pueden registrar, restaurar ni reactivar alumnos hasta activar el plan Estándar o Ilimitado (ver «Planes») o retirar alumnos.'
+              : 'Llegaste al límite: no se pueden registrar, restaurar ni reactivar alumnos hasta mejorar el plan (ver «Planes») o retirar alumnos.'}
           </p>
         ) : status.nearLimit ? (
           <p className="text-sm font-semibold text-warning">
-            Estás cerca del límite de tu plan. Puedes mejorarlo cuando quieras en «Planes».
+            {trialText
+              ? 'Estás cerca del límite de la prueba gratis. Para tener más alumnos, elige el plan Estándar o Ilimitado en «Planes».'
+              : 'Estás cerca del límite de tu plan. Puedes mejorarlo cuando quieras en «Planes».'}
           </p>
         ) : null}
       </div>

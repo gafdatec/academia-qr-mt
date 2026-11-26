@@ -213,8 +213,12 @@ export function errorMessage(error: unknown): string {
   if (!isApiError(error)) return MESSAGES.UNEXPECTED_RESPONSE as string;
   const base = MESSAGES[error.code] ?? fallbackByStatus(error.status);
   if (error.code === 'PLAN_STUDENT_LIMIT') {
-    const { limit, used } = error.extensions;
+    const { limit, used, trial } = error.extensions;
     if (typeof limit === 'number' && typeof used === 'number') {
+      // F29: the free trial has the Básico limit, so only a bigger plan makes room (B24).
+      if (trial === true) {
+        return `La prueba gratis permite ${limit} alumnos y ya tienes ${used}. Para agregar más, elige el plan Estándar o Ilimitado en "Mi plan" o retira alumnos que ya no vienen.`;
+      }
       return `Tu plan permite ${limit} alumnos y ya tienes ${used}. Para agregar más, mejora el plan en "Mi plan" o retira alumnos que ya no vienen.`;
     }
   }

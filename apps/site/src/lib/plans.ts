@@ -4,6 +4,8 @@ import {
   PLAN_CATALOG,
   PRICES_INCLUDE_IGV,
   TRIAL_DAYS,
+  TRIAL_STUDENT_LIMIT,
+  UNPAID_TRIAL_DELETE_DAYS,
 } from '@alq/shared';
 
 /**
@@ -48,8 +50,19 @@ export const SITE_PLANS: readonly SitePlan[] = PLAN_CATALOG.map((p) => ({
 
 export const PRICING = {
   trialDays: TRIAL_DAYS,
+  /** F29: the trial always has the Básico limit (B24, decision 52). */
+  trialStudents: TRIAL_STUDENT_LIMIT,
+  /** "7 días gratis con hasta 80 alumnos". */
+  trialText: `${TRIAL_DAYS} días gratis con hasta ${TRIAL_STUDENT_LIMIT} alumnos`,
+  /** F29: unpaid trials are deleted 15 days after the suspension (decision 53). */
+  trialDeleteDays: UNPAID_TRIAL_DELETE_DAYS,
   annualMonths: ANNUAL_MONTHS_CHARGED,
   freeMonths: 12 - ANNUAL_MONTHS_CHARGED,
   taxNote: PRICES_INCLUDE_IGV ? 'IGV incluido' : `+ IGV (${IGV_PERCENT} %)`,
   includesTax: PRICES_INCLUDE_IGV,
 } as const;
+
+/** F29: WhatsApp text of "Elegir el plan X" (the trial comes first, always with 80 students). */
+export function choosePlanMessage(plan: SitePlan): string {
+  return `Hola, elegí el plan ${plan.name} de Acadexy (${plan.students.toLowerCase()}). Quiero empezar con la prueba de ${PRICING.trialText}.`;
+}

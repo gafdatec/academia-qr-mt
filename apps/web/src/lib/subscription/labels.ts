@@ -8,7 +8,9 @@ import {
   type SubscriptionState,
   type SubscriptionStatusDto,
   type SuspensionReason,
+  UNPAID_TRIAL_DELETE_DAYS,
   type UserRole,
+  unpaidTrialDeletionDate,
 } from '@alq/shared';
 import { formatDate } from '@/lib/format';
 
@@ -75,10 +77,39 @@ export function expiryText(status: SubscriptionStatusDto): string {
       }`;
     case 'GRACE':
       return `Venció el ${formatDate(status.paidUntil ?? status.accessUntil)}. El acceso del personal se suspende el ${formatDate(suspensionDate(status))}.`;
-    case 'SUSPENDED':
-      return status.reason ? REASON_TEXTS[status.reason] : 'El servicio está suspendido.';
+    case 'SUSPENDED': {
+      const reason = status.reason ? REASON_TEXTS[status.reason] : 'El servicio está suspendido.';
+      const deletion = trialDeletionText(status);
+      return deletion ? `${reason} ${deletion}` : reason;
+    }
   }
 }
+
+/**
+ * B24/F29: without a license (`plan` null) the API reports the trial limit (Básico, 80).
+ * Null while there is a plan or when the trial has no limit.
+ */
+export function trialLimit(status: SubscriptionStatusDto): number | null {
+  return status.plan === null ? status.studentLimit : null;
+}
+
+/** "Prueba gratis: hasta 80 alumnos" (F29), null outside the trial. */
+export function trialLimitText(status: SubscriptionStatusDto): string | null {
+  const limit = trialLimit(status);
+  return limit === null ? null : `Prueba gratis: hasta ${limit} alumnos`;
+}
+
+/**
+ * F29 (decision 53): an unpaid trial is deleted 15 days after the suspension. Text for the
+ * suspended screen and "Mi plan"; null in any other case (paid plans are never deleted).
+ */
+export function trialDeletionText(status: SubscriptionStatusDto): string | null {
+  if (status.state !== 'SUSPENDED' || status.reason !== 'TRIAL_ENDED') return null;
+  return `Si no se activa una licencia, la instalación y todos sus datos se borrarán el ${formatDate(unpaidTrialDeletionDate(status.accessUntil))}.`;
+}
+
+/** While the trial lasts: what happens if it ends without a license. */
+export const TRIAL_END_TEXT = `Si la prueba termina sin licencia, el personal pierde el acceso y la instalación se borra ${UNPAID_TRIAL_DELETE_DAYS} días después.`;
 
 export interface Usage {
   used: number;
@@ -140,13 +171,15 @@ export function subscriptionNotice(
       action: 'Revisar',
     };
   }
+  const inTrial = trialLimit(status) !== null;
   if (status.atLimit && can(role, 'students', 'write')) {
+    const of = inTrial ? 'de la prueba gratis' : owner ? 'de tu plan' : 'de su plan';
     return {
       tone: 'warning',
       text: owner
-        ? `Llegaste al límite de ${status.studentLimit} alumnos de tu plan: no se pueden agregar más.`
-        : `La academia llegó al límite de ${status.studentLimit} alumnos de su plan: no se pueden agregar más.`,
-      action: owner ? 'Mejorar plan' : null,
+        ? `Llegaste al límite de ${status.studentLimit} alumnos ${of}: no se pueden agregar más.`
+        : `La academia llegó al límite de ${status.studentLimit} alumnos ${of}: no se pueden agregar más.`,
+      action: owner ? (inTrial ? 'Ver planes' : 'Mejorar plan') : null,
     };
   }
   if (!owner) return null;
@@ -154,9 +187,12 @@ export function subscriptionNotice(
     return {
       tone: 'info',
       text:
-        status.daysLeft <= 0
+        (status.daysLeft <= 0
           ? 'La prueba gratis termina hoy. Activa una licencia para seguir usando el sistema.'
-          : `Prueba gratis: quedan ${daysText(status.daysLeft)}. Activa una licencia antes del ${formatDate(suspensionDate(status))}.`,
+          : `Prueba gratis: quedan ${daysText(status.daysLeft)}. Activa una licencia antes del ${formatDate(suspensionDate(status))}.`) +
+        (status.nearLimit
+          ? ` Usas ${status.studentsUsed} de ${status.studentLimit} alumnos de la prueba.`
+          : ''),
       action: 'Activar licencia',
     };
   }

@@ -65,6 +65,18 @@ function trialStudentLimit(): number {
 export const TRIAL_STUDENT_LIMIT: number = trialStudentLimit();
 
 /**
+ * F29 (decision 53, user, 25-nov-2026): an unpaid trial is deleted 15 days after the staff are
+ * suspended (day 22 of a 7-day trial), so it does not keep costing Railway. GafdaTec deletes
+ * the installation by hand for now (Panel GafdaTec later); the app only shows the date.
+ */
+export const UNPAID_TRIAL_DELETE_DAYS = 15;
+
+/** Day an unpaid trial is deleted: `accessUntil` (last day of the trial) + 1 + 15. */
+export function unpaidTrialDeletionDate(accessUntil: string): string {
+  return addDaysIso(accessUntil, 1 + UNPAID_TRIAL_DELETE_DAYS);
+}
+
+/**
  * Student limit in force (B24): the license's (null = Ilimitado) or, without a license, the
  * trial's. The license is the only source of truth once there is one.
  */

@@ -1,3 +1,5 @@
+import { TRIAL_STUDENT_LIMIT, UNPAID_TRIAL_DELETE_DAYS } from '@alq/shared';
+
 /**
  * F27 · Acadexy public site: every fact shown on the page lives here (contact, sports, FAQ) or
  * comes from `@alq/shared` (plans, trial days). Acadexy is GafdaTec's product name, not an
@@ -103,7 +105,7 @@ export const START_STEPS = [
   },
   {
     title: 'Úsalo gratis',
-    text: 'Carga a tus alumnos y toma asistencia de verdad durante la prueba, sin tarjeta.',
+    text: `Carga hasta ${TRIAL_STUDENT_LIMIT} alumnos y toma asistencia de verdad durante la prueba, sin tarjeta.`,
   },
   {
     title: 'Elige tu plan',
@@ -134,7 +136,11 @@ export const FAQS: readonly { q: string; a: string }[] = [
   },
   {
     q: '¿Qué pasa cuando termina la prueba?',
-    a: 'Si eliges un plan, activas tu licencia y sigues usando el mismo sistema con todos tus datos. Si no, el acceso del personal se pausa; tus datos no se borran y puedes activarlo después.',
+    a: `Si eliges un plan, activas tu licencia y sigues usando el mismo sistema con todos tus datos. Si no, el acceso del personal se pausa y tus datos se guardan ${UNPAID_TRIAL_DELETE_DAYS} días más por si decides contratar; después, la instalación y sus datos se borran.`,
+  },
+  {
+    q: '¿Cuántos alumnos puedo cargar en la prueba?',
+    a: `Hasta ${TRIAL_STUDENT_LIMIT} alumnos, el tope del plan Básico, aunque pienses contratar Estándar o Ilimitado. Al activar tu plan, el límite pasa a ser el del plan y sigues con los mismos datos.`,
   },
   {
     q: '¿Mis datos y los de los alumnos están protegidos?',

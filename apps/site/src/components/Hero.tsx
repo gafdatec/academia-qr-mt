@@ -13,7 +13,7 @@ const ARRIVALS = [
   { name: 'Diego Quispe', group: 'Natación Inicial', time: '4:02 p. m.', who: 'su papá' },
 ];
 
-export function Hero({ trialDays }: { trialDays: number }) {
+export function Hero({ trialDays, trialStudents }: { trialDays: number; trialStudents: number }) {
   const root = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -116,7 +116,8 @@ export function Hero({ trialDays }: { trialDays: number }) {
             </a>
           </div>
           <p className="hero-note" data-reveal>
-            Sin instalar aplicaciones y sin tarjeta para la prueba.
+            {trialDays} días gratis con hasta {trialStudents} alumnos, sin tarjeta y sin instalar
+            aplicaciones.
           </p>
         </div>
 

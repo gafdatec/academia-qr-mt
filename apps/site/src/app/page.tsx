@@ -14,7 +14,7 @@ import { demoUrl } from '@/lib/seo';
 export default function Home() {
   return (
     <>
-      <Hero trialDays={PRICING.trialDays} />
+      <Hero trialDays={PRICING.trialDays} trialStudents={PRICING.trialStudents} />
       <main id="contenido">
         <section id="como-funciona" className="section" aria-labelledby="steps-title">
           <div className="wrap split">
