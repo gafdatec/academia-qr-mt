@@ -106,7 +106,7 @@ describe('MyPlanScreen (F22)', () => {
     );
     const basic = screen.getByRole('listitem', { name: 'Plan Básico' });
     expect(within(basic).queryByRole('link')).toBeNull();
-    expect(within(basic).getByText(/pídelo a Gafda al renovar/)).toBeTruthy();
+    expect(within(basic).getByText(/pídelo a Acadexy al renovar/)).toBeTruthy();
     const standard = screen.getByRole('listitem', { name: 'Plan Estándar' });
     expect(within(standard).queryByRole('link')).toBeNull();
   });

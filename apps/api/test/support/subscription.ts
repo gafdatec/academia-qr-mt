@@ -59,6 +59,7 @@ export const TEST_LEGAL_PARAMS: LegalParams = {
     pricesIgv: 'incluyen IGV',
     railwayLocation: 'Estados Unidos',
     mailtrapLocation: 'Estados Unidos',
+    resendLocation: 'Estados Unidos',
     retentionAfterLeaving: '2 años',
   },
 };

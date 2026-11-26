@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OutgoingEmail } from '../mail/mail-provider.js';
-import { MailtrapMailProvider } from '../mail/mailtrap-provider.js';
+import { ResendMailProvider } from '../mail/resend-provider.js';
 import { InvalidEnvironmentError, loadConfig, type RawEnv } from './env.schema.js';
 
 const base: RawEnv = {
@@ -9,8 +9,8 @@ const base: RawEnv = {
   REDIS_URL: 'redis://:secret-redis-pw@localhost:6380',
   JWT_ACCESS_SECRET: 'dev-only-access-secret-0123456789abcdef',
   QR_SIGNING_PRIVATE_KEY: 'q8m1Vz3x0bYb2l9Kc4Qf7Rr6Ss5Tt4Uu3Vv2Ww1Xx0Y',
-  MAIL_PROVIDER: 'mailtrap',
-  MAILTRAP_API_TOKEN: 'token-0123456789abcdefghij',
+  MAIL_PROVIDER: 'resend',
+  RESEND_API_KEY: 're_test_0123456789abcdefghij',
 };
 
 /** One GafdaTec sending subdomain for every academy; the local part is the INSTANCE_ID. */
@@ -65,13 +65,13 @@ describe('B21 sender per academy', () => {
     ).toBe(true);
   });
 
-  it('Mailtrap receives the academy name as sender and its address as reply_to', async () => {
+  it('Resend receives the academy name as sender and its address as reply_to', async () => {
     const fetchImpl = vi.fn(
       async (_url: string, _init?: RequestInit) =>
-        new Response(JSON.stringify({ success: true, message_ids: ['m-1'] }), { status: 200 }),
+        new Response(JSON.stringify({ id: 'm-1' }), { status: 200 }),
     );
-    const provider = new MailtrapMailProvider({
-      token: 'token-0123456789abcdefghij',
+    const provider = new ResendMailProvider({
+      apiKey: 're_test_0123456789abcdefghij',
       from: { email: 'academia-x@notificaciones.example.com', name: 'Academia Los Andes' },
       replyTo: 'losandes.academia@gmail.com',
       fetchImpl: fetchImpl as unknown as typeof fetch,
@@ -87,10 +87,7 @@ describe('B21 sender per academy', () => {
     await provider.send(message);
     const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string);
-    expect(body.from).toEqual({
-      email: 'academia-x@notificaciones.example.com',
-      name: 'Academia Los Andes',
-    });
-    expect(body.reply_to).toEqual({ email: 'losandes.academia@gmail.com' });
+    expect(body.from).toBe('"Academia Los Andes" <academia-x@notificaciones.example.com>');
+    expect(body.reply_to).toBe('losandes.academia@gmail.com');
   });
 });

@@ -3,8 +3,8 @@ import { maskEmail } from '../../modules/notifications/email-outbox.service.js';
 import { emailRecipient, type NoticeGuardian } from '../../modules/people/notice-recipients.js';
 import { emailGate } from './email-gate.js';
 import { MailSendError, type OutgoingEmail, safeReason } from './mail-provider.js';
-import { MailtrapMailProvider } from './mailtrap-provider.js';
 import { BACKOFF_SECONDS, backoffSeconds } from './outbox.db.js';
+import { formatSender, ResendMailProvider } from './resend-provider.js';
 
 const message: OutgoingEmail = {
   outboxId: '0195f0a0-0000-7000-8000-000000000001',
@@ -15,15 +15,14 @@ const message: OutgoingEmail = {
   text: 'hola',
 };
 
-function provider(response: Response | Error, sandbox?: string) {
+function provider(response: Response | Error) {
   const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) => {
     if (response instanceof Error) throw response;
     return response;
   });
-  const p = new MailtrapMailProvider({
-    token: 'token-0123456789abcdefghij',
+  const p = new ResendMailProvider({
+    apiKey: 're_test_0123456789abcdefghij',
     from: { email: 'no-responder@academia.pe', name: 'Academia Demo' },
-    sandboxInboxId: sandbox,
     fetchImpl: fetchImpl as unknown as typeof fetch,
   });
   return { p, fetchImpl };
@@ -32,48 +31,68 @@ function provider(response: Response | Error, sandbox?: string) {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-describe('MailtrapMailProvider', () => {
-  it('posts one transactional message with bearer auth and returns the message id', async () => {
-    const { p, fetchImpl } = provider(json(200, { success: true, message_ids: ['abc-1'] }));
+/** B25 (decision 55) · Resend replaced Mailtrap. */
+describe('ResendMailProvider', () => {
+  it('posts one message with bearer auth, the outbox id as idempotency key and tags', async () => {
+    const { p, fetchImpl } = provider(json(200, { id: 'abc-1' }));
     await expect(p.send(message)).resolves.toEqual({ messageId: 'abc-1' });
     const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://send.api.mailtrap.io/api/send');
-    expect((init.headers as Record<string, string>).Authorization).toBe(
-      'Bearer token-0123456789abcdefghij',
-    );
-    expect(JSON.parse(init.body as string)).toMatchObject({
-      from: { email: 'no-responder@academia.pe' },
-      to: [{ email: 'rosa@example.com', name: 'Rosa Quispe' }],
+    expect(url).toBe('https://api.resend.com/emails');
+    const headers = init.headers as Record<string, string>;
+    expect(headers.Authorization).toBe('Bearer re_test_0123456789abcdefghij');
+    expect(headers['Idempotency-Key']).toBe(`outbox-${message.outboxId}`);
+    expect(JSON.parse(init.body as string)).toEqual({
+      from: '"Academia Demo" <no-responder@academia.pe>',
+      to: ['rosa@example.com'],
       subject: 'Asistencia de Mateo',
+      html: '<p>hola</p>',
       text: 'hola',
-      category: 'ATTENDANCE_CONFIRMATION',
-      custom_variables: { outbox_id: message.outboxId },
+      tags: [
+        { name: 'template', value: 'ATTENDANCE_CONFIRMATION' },
+        { name: 'outbox_id', value: message.outboxId },
+      ],
     });
-    expect(p.name).toBe('mailtrap');
+    expect(p.name).toBe('resend');
   });
 
-  it('sandbox: posts to the test inbox', async () => {
-    const { p, fetchImpl } = provider(json(200, { success: true, message_ids: ['x'] }), '123');
-    await p.send(message);
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('https://sandbox.api.mailtrap.io/api/send/123');
-    expect(p.name).toBe('mailtrap-sandbox');
+  it('quotes the sender name (commas, quotes, accents) and sends the reply-to', async () => {
+    expect(formatSender({ email: 'a@x.pe', name: 'Academia "El Ñandú", S.A.C.' })).toBe(
+      '"Academia \\"El Ñandú\\", S.A.C." <a@x.pe>',
+    );
+    expect(formatSender({ email: 'a@x.pe', name: '' })).toBe('a@x.pe');
   });
 
-  it('400/422 are permanent; 401, 429 and 5xx are retried; the address never leaks', async () => {
-    const bad = await provider(json(400, { errors: ['Invalid recipient rosa@example.com'] }))
+  it('400/422 and a reused key with another body are permanent; the rest is retried; no address leaks', async () => {
+    const bad = await provider(
+      json(422, { name: 'validation_error', message: 'Invalid `to` field rosa@example.com' }),
+    )
       .p.send(message)
       .catch((e: unknown) => e);
     expect(bad).toBeInstanceOf(MailSendError);
-    expect(bad).toMatchObject({ permanent: true, reason: 'HTTP 400: Invalid recipient <email>' });
-    for (const status of [401, 403, 429, 500, 503]) {
-      const err = await provider(json(status, { errors: ['nope'] }))
+    expect(bad).toMatchObject({
+      permanent: true,
+      reason: 'HTTP 422 validation_error: Invalid `to` field <email>',
+    });
+    const reused = await provider(json(409, { name: 'invalid_idempotent_request', message: 'x' }))
+      .p.send(message)
+      .catch((e: unknown) => e);
+    expect(reused).toMatchObject({ permanent: true });
+    for (const [status, name] of [
+      [401, 'validation_error'],
+      [403, 'validation_error'],
+      [409, 'concurrent_idempotent_requests'],
+      [429, 'daily_quota_exceeded'],
+      [500, 'application_error'],
+      [503, 'service_unavailable'],
+    ] as const) {
+      const err = await provider(json(status, { name, message: 'nope' }))
         .p.send(message)
         .catch((e) => e);
       expect(err).toMatchObject({ permanent: false });
     }
   });
 
-  it('timeouts and network errors are retried; an odd 200 is not taken as sent', async () => {
+  it('timeouts and network errors are retried; a 200 without id is not taken as sent', async () => {
     const timeout = Object.assign(new Error('t'), { name: 'TimeoutError' });
     await expect(provider(timeout).p.send(message)).rejects.toMatchObject({
       reason: 'TIMEOUT',
@@ -83,7 +102,7 @@ describe('MailtrapMailProvider', () => {
       reason: 'NETWORK TypeError',
       permanent: false,
     });
-    await expect(provider(json(200, { success: false })).p.send(message)).rejects.toMatchObject({
+    await expect(provider(json(200, {})).p.send(message)).rejects.toMatchObject({
       permanent: false,
     });
   });

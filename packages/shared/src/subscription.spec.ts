@@ -120,13 +120,13 @@ describe('student limit', () => {
   });
 
   it('sales contact: prefilled WhatsApp and mailto links', () => {
-    const c = salesContact('51916501927', 'gafdatec@gmail.com', 'Academia & Co', 'demo-1');
+    const c = salesContact('51916501927', 'contacto@acadexy.app', 'Academia & Co', 'demo-1');
     expect(c.whatsappUrl).toBe(
       'https://wa.me/51916501927?text=Hola%2C%20quiero%20mejorar%20el%20plan%20de%20Academia%20%26%20Co%20(instalaci%C3%B3n%20demo-1).',
     );
-    expect(c.mailtoUrl?.startsWith('mailto:gafdatec@gmail.com?subject=Mejorar%20plan&body=')).toBe(
-      true,
-    );
+    expect(
+      c.mailtoUrl?.startsWith('mailto:contacto@acadexy.app?subject=Mejorar%20plan&body='),
+    ).toBe(true);
     expect(salesContact(null, null, 'A', 'b')).toMatchObject({
       whatsappUrl: null,
       mailtoUrl: null,

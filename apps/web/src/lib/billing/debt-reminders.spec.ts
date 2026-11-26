@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { providerLabel } from '@/lib/email-outbox/labels';
 import {
   bulkDoneMessage,
   hasOverdue,
@@ -13,7 +14,7 @@ const preview = {
   withoutRecipient: 1,
   toSend: 8,
   emailEnabled: true,
-  provider: 'mailtrap',
+  provider: 'resend',
 };
 
 describe('F16 · debt reminder texts', () => {
@@ -64,12 +65,10 @@ describe('F16 · debt reminder texts', () => {
     );
   });
 
-  it('test mode only when the provider is not real Mailtrap', () => {
+  it('test mode unless the provider is Resend (B25)', () => {
     expect(testModeNotice(preview)).toBeNull();
     expect(testModeNotice({ ...preview, provider: 'log' })).toMatch(/no salen del servidor/);
-    expect(testModeNotice({ ...preview, provider: 'mailtrap-sandbox' })).toMatch(
-      /bandeja de prueba de Mailtrap/,
-    );
+    expect(providerLabel('resend')).toBe('Resend');
   });
 
   it('bulk result', () => {

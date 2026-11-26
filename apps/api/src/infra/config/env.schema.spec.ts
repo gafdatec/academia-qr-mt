@@ -23,8 +23,8 @@ const prod: RawEnv = {
   S3_SECRET_ACCESS_KEY: 'secret-bucket-key-0123456789',
   QR_SIGNING_PRIVATE_KEY: 'p7n2Wa4y1cZc3m0Ld5Rg8Ss7Tt6Uu5Vv4Ww3Xx2Yy1Z',
   CRON_SECRET: 'Cr0nS3cr3t-prod-0123456789abcdefghijklmnop',
-  MAIL_PROVIDER: 'mailtrap',
-  MAILTRAP_API_TOKEN: 'mailtrap-secret-token-0123456789',
+  MAIL_PROVIDER: 'resend',
+  RESEND_API_KEY: 're_secret_key_0123456789abcdef',
   MAIL_FROM: 'no-responder@asistencia.example.com',
   INSTANCE_ID: 'academia-prod',
   LICENSE_PUBLIC_KEY: 'Lc8m1Vz3x0bYb2l9Kc4Qf7Rr6Ss5Tt4Uu3Vv2Ww1Xx0',
@@ -246,23 +246,19 @@ describe('loadConfig', () => {
       );
     });
 
-    it('mailtrap needs a token and a sender; the sandbox needs an inbox; production needs mailtrap', () => {
-      const missing = errorOf({ ...base, MAIL_PROVIDER: 'mailtrap' }).problems;
-      expect(missing).toContain('MAILTRAP_API_TOKEN: is required with MAIL_PROVIDER=mailtrap');
-      expect(missing).toContain('MAIL_FROM: is required with MAIL_PROVIDER=mailtrap');
-      expect(
-        errorOf({
-          ...base,
-          MAIL_PROVIDER: 'mailtrap-sandbox',
-          MAILTRAP_API_TOKEN: 'sandbox-token-0123456789abcdef',
-          MAIL_FROM: 'dev@example.com',
-        }).problems,
-      ).toContain('MAILTRAP_SANDBOX_INBOX_ID: is required with MAIL_PROVIDER=mailtrap-sandbox');
+    it('resend needs a key and a sender; production needs resend; the key never leaks (B25)', () => {
+      const missing = errorOf({ ...base, MAIL_PROVIDER: 'resend' }).problems;
+      expect(missing).toContain('RESEND_API_KEY: is required with MAIL_PROVIDER=resend');
+      expect(missing).toContain('MAIL_FROM: is required with MAIL_PROVIDER=resend');
       expect(errorOf({ ...prod, MAIL_PROVIDER: 'log' }).problems).toContain(
-        'MAIL_PROVIDER: must be mailtrap in production',
+        'MAIL_PROVIDER: must be resend in production',
       );
-      const error = errorOf({ ...base, MAIL_PROVIDER: 'mailtrap', MAILTRAP_API_TOKEN: 'tok-xyz' });
+      // Mailtrap is gone (decision 55)
+      expect(errorOf({ ...base, MAIL_PROVIDER: 'mailtrap' }).problems[0]).toMatch(/^MAIL_PROVIDER/);
+      const error = errorOf({ ...base, MAIL_PROVIDER: 'resend', RESEND_API_KEY: 'tok-xyz' });
+      expect(error.problems[0]).toMatch(/^RESEND_API_KEY: must be a Resend API key/);
       expect(error.message).not.toContain('tok-xyz');
+      expect(loadConfig({ ...base }).SALES_CONTACT_EMAIL).toBe('contacto@acadexy.app');
     });
   });
 
@@ -283,7 +279,7 @@ describe('loadConfig', () => {
       expect([c.INSTANCE_ID, c.LICENSE_PUBLIC_KEY]).toEqual(['local-dev', undefined]);
       expect([c.SALES_CONTACT_WHATSAPP, c.SALES_CONTACT_EMAIL]).toEqual([
         '51916501927',
-        'gafdatec@gmail.com',
+        'contacto@acadexy.app',
       ]);
       const bad = errorOf({
         ...base,

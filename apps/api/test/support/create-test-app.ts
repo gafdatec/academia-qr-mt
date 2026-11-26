@@ -62,8 +62,7 @@ export async function createTestApp(
     MAIL_FROM: '',
     MAIL_FROM_NAME: '',
     MAIL_REPLY_TO: '',
-    MAILTRAP_API_TOKEN: '',
-    MAILTRAP_SANDBOX_INBOX_ID: '',
+    RESEND_API_KEY: '',
     EMAIL_ENABLED_TEMPLATES: '',
     MAIL_AUTO_DISPATCH: '',
     // B17: test installation and the test GafdaTec key (support/subscription.ts).

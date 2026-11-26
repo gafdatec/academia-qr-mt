@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { acceptableSince, syncLegalPublications } from './legal-publications.js';
 
 const terms = LEGAL_VERSIONS.terms[0] as LegalTemplate;
+/** Own catalog (B25: the real one has its own 1.1 from 2027-01-01): 1.0 of each, plus terms 1.1. */
 const catalog: LegalCatalog = {
-  ...LEGAL_VERSIONS,
   terms: [terms, { ...terms, version: '1.1', effectiveFrom: '2027-01-10' }],
+  dpa: [LEGAL_VERSIONS.dpa[0] as LegalTemplate],
+  privacy: [LEGAL_VERSIONS.privacy[0] as LegalTemplate],
 };
 
 describe('B18 · legal publications', () => {

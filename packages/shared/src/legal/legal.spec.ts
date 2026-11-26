@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { legalMarkdownToHtml } from './markdown.js';
 import { LEGAL_PARAMS, type LegalParams } from './params.js';
-import { type LegalProfileData, LegalRenderError, legalVariables, renderLegal } from './render.js';
+import {
+  type LegalProfileData,
+  LegalRenderError,
+  legalDate,
+  legalVariables,
+  renderLegal,
+} from './render.js';
 import { LEGAL_DOCUMENT_IDS } from './types.js';
-import { LEGAL_TEMPLATES } from './versions.js';
+import { V1_1_EFFECTIVE_FROM } from './v1-1.js';
+import {
+  currentLegalTemplate,
+  LEGAL_TEMPLATES,
+  LEGAL_VERSIONS,
+  upcomingLegalTemplate,
+} from './versions.js';
 
 const params: LegalParams = {
   provider: {
@@ -51,8 +63,8 @@ describe('legal templates (decision 37)', () => {
         const doc = renderLegal(LEGAL_TEMPLATES[id], legalVariables(profile, params, 'Academia'));
         expect(doc.content).not.toMatch(/\{\{|\}\}|\[|\]/);
         expect(doc.content).toContain('Gafda E.I.R.L.');
-        expect(doc.content).toContain('Vigente desde 22/11/2026');
-        expect(doc.version).toBe('1.0');
+        expect(doc.content).toContain(`Vigente desde ${legalDate(V1_1_EFFECTIVE_FROM)}`);
+        expect(doc.version).toBe('1.1');
       }
     }
   });
@@ -125,5 +137,63 @@ describe('legal templates (decision 37)', () => {
     expect(LEGAL_TEMPLATES.dpa.body).toContain('academy.document');
     expect([LEGAL_TEMPLATES.terms.required, LEGAL_TEMPLATES.dpa.required]).toEqual([true, true]);
     expect(LEGAL_TEMPLATES.privacy.required).toBe(false);
+  });
+});
+
+/** B25 · version 1.1: free-trial limit (decision 52) and deletion of unpaid trials (decision 53). */
+describe('legal version 1.1 (B25)', () => {
+  const render = (id: 'terms' | 'dpa' | 'privacy') =>
+    renderLegal(LEGAL_TEMPLATES[id], legalVariables(company, LEGAL_PARAMS, 'Academia')).content;
+
+  it('terms: 80 students in the trial, deletion 15 days after the suspension, 9.3 only for paid plans', () => {
+    const terms = render('terms');
+    expect(terms).toContain('con un máximo de 80 alumnos, que es el límite del plan Básico');
+    expect(terms).toContain('4.5. **Prueba no contratada.**');
+    expect(terms).toContain('en los **15 días calendario** siguientes a la suspensión');
+    expect(terms).toContain(
+      '4.3. Salvo lo dispuesto en la cláusula 4.5, la suspensión no borra datos.',
+    );
+    expect(terms).toContain('9.3. Al terminar un plan contratado, la Academia tiene **60 días**');
+  });
+
+  it('DPA and privacy policy say the 15 days; nothing else of 1.0 is lost', () => {
+    expect(render('dpa')).toContain('Gafda elimina los datos **15 días calendario** después');
+    expect(render('privacy')).toContain('se eliminan de la plataforma **15 días** después');
+    for (const id of LEGAL_DOCUMENT_IDS) {
+      const [v10, v11] = LEGAL_VERSIONS[id];
+      // every line of 1.0 is still in 1.1, except the ones the amendment replaced
+      const kept = (v10?.body ?? '').split('\n').filter((l) => !(v11?.body ?? '').includes(l));
+      expect(kept.length, `${id}: ${kept.join(' | ')}`).toBeLessThanOrEqual(6);
+      expect(v11?.changes.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('Acadexy, product of Gafda E.I.R.L., contact on acadexy.app and Resend instead of Mailtrap', () => {
+    const terms = render('terms');
+    expect(terms).toContain('Estos Términos regulan el uso de **Acadexy**, la plataforma');
+    expect(terms).toContain('en un subdominio de acadexy.app o en un dominio propio');
+    expect(terms).toContain('7.1. La Plataforma, la marca Acadexy, su código');
+    expect(terms).toContain('o por correo a contacto@acadexy.app');
+    const dpa = render('dpa');
+    expect(dpa).toContain(
+      '| Resend (Plus Five Five, Inc.) | Envío de correos transaccionales | Estados Unidos |',
+    );
+    expect(dpa).not.toMatch(/mailtrap/i);
+    expect(dpa).toContain('solo para prestarle la Plataforma **Acadexy**:');
+    expect(render('privacy')).toContain('usamos **Acadexy**, la plataforma de **Gafda E.I.R.L.**');
+    // 1.0 keeps its frozen wording (Mailtrap) until 1.1 comes into force
+    const dpa10 = renderLegal(
+      LEGAL_VERSIONS.dpa[0] as never,
+      legalVariables(company, LEGAL_PARAMS, 'A'),
+    );
+    expect(dpa10.content).toContain('| Mailtrap (Railsware) |');
+  });
+
+  it('1.1 is published ahead: 1.0 stays in force until its date', () => {
+    for (const id of LEGAL_DOCUMENT_IDS) {
+      expect(currentLegalTemplate(LEGAL_VERSIONS, id, '2026-12-31').version).toBe('1.0');
+      expect(upcomingLegalTemplate(LEGAL_VERSIONS, id, '2026-12-31')?.version).toBe('1.1');
+      expect(currentLegalTemplate(LEGAL_VERSIONS, id, V1_1_EFFECTIVE_FROM).version).toBe('1.1');
+    }
   });
 });

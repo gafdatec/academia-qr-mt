@@ -174,7 +174,7 @@ describe('B17 · license activation and legal acceptance (e2e)', () => {
     });
     expect(mails.map((m) => m.toEmail).sort()).toEqual([
       'contacto@academia-e2e.pe',
-      'gafdatec@gmail.com',
+      'contacto@acadexy.app',
     ]);
     expect(mails.every((m) => m.template === 'LEGAL_ACCEPTANCE')).toBe(true);
     const audit = await c.fx.db.auditLog.findFirst({

@@ -25,4 +25,14 @@ describe('site content', () => {
     expect(text).toContain('se guardan 15 días más');
     expect(text).not.toContain('no se borran y puedes activarlo después');
   });
+
+  it('B25: Acadexy is a product of Gafda E.I.R.L., contact on acadexy.app', () => {
+    expect([SITE.name, SITE.legalName, SITE.ruc]).toEqual([
+      'Acadexy',
+      'Gafda E.I.R.L.',
+      '20612538086',
+    ]);
+    expect(SITE.email).toBe('contacto@acadexy.app');
+    expect(SITE.company).toBe('Gafda E.I.R.L.');
+  });
 });
