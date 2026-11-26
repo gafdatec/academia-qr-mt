@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.44 · 25-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.45 · 25-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.45 (F29):** **pantallas de la prueba gratis** (web y sitio; sin cambios de API, base de datos ni dependencias). "Mi plan" en prueba: "Prueba gratis: hasta 80 alumnos (el tope del plan Básico)", barra "Alumnos usados de la prueba" y qué pasa si termina sin licencia; al 90 %/100 % los textos sugieren Estándar o Ilimitado; el aviso superior dice "de la prueba gratis" (acción "Ver planes") y el de la prueba suma los alumnos usados cerca del tope; el 409 `PLAN_STUDENT_LIMIT` con `trial: true` tiene su propio mensaje. **Borrado de las pruebas no pagadas a los 15 días de la suspensión** (decisión 53, reemplaza los 30 días): `UNPAID_TRIAL_DELETE_DAYS` y `unpaidTrialDeletionDate()` en `@alq/shared`; la pantalla de suspensión y "Mi plan" muestran la fecha (TRIAL_ENDED); GafdaTec borra la instalación a mano. Sitio: "7 días gratis con hasta 80 alumnos" (precios y portada), botones "Elegir el plan X" con su mensaje de WhatsApp, paso "Úsalo gratis" con el tope, pregunta frecuente nueva sobre el tope y la del fin de la prueba con los 15 días. Detalle: `docs/modules/f29-trial-screens.md`.
 >
 > **Cambios v2.44 (B24):** **tope de alumnos de la prueba gratis** (solo backend; pantallas en F29): sin licencia el límite ya no es ilimitado sino el del plan **Básico** (`TRIAL_STUDENT_LIMIT` = 80 en `@alq/shared`, derivado del catálogo; `studentLimitOf()`), aunque la academia piense contratar otro plan. Vale para altas, restauraciones, reactivaciones y carga masiva (`PlanLimitService`, mismo candado) · `GET /subscription/status` informa `studentLimit: 80` con `plan: null` durante la prueba · el 409 `PLAN_STUDENT_LIMIT` lleva `trial: true/false` · avisos del 90 % y 100 % también en la prueba (una vez por prueba, solo mientras dura; sugieren Estándar o Ilimitado). Con licencia nada cambia. Sin cambios de base de datos, dependencias ni textos legales. Decisión 52. Detalle: `docs/modules/b24-trial-limit.md`.
 >
@@ -673,6 +675,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F26** | Guías de las fichas del alumno, del apoderado y del grupo (una vez por tipo de ficha) · **Implementado en F26** | F25 |
 | **F27** | Sitio de venta de Acadexy (`apps/site`): página única multideporte con planes desde `@alq/shared`, SEO, GSAP, enlace a la demo y botones de WhatsApp · **Implementado en F27** | F26 |
 | **F28** | Marca Acadexy: logo y colores en el sitio, instalación demo con la marca Acadexy, dominio `acadexy.app` (sitio, demo y subdominio por academia) · **Implementado en F28** | F27 |
+| **F29** | Pantallas de la prueba gratis: tope de 80 alumnos en "Mi plan", avisos y mensaje del límite; fecha de borrado de las pruebas no pagadas (15 días tras la suspensión); sitio con "7 días gratis con hasta 80 alumnos" y botones "Elegir el plan X" · **Implementado en F29** | B24, F27 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -756,6 +759,7 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 
 51. **Marca y dominio Acadexy** (25-nov-2026, F28; decisión del usuario): logo propio de Acadexy en azul marino y azul; la demo del repositorio base usa esa marca. GafdaTec compró `acadexy.app`: el sitio en la raíz (sin indexar hasta que la página diga el tope de la prueba), la demo en `demo.` y cada academia en `<INSTANCE_ID>.acadexy.app`, igual que su remitente de correo. La prueba de 7 días tendrá tope de 80 alumnos (B24) y las pruebas no pagadas se borran 30 días después de suspendidas, con aviso previo.
 52. **Tope de la prueba gratis** (25-nov-2026, B24; decisión del usuario): la prueba de 7 días permite hasta **80 alumnos**, el límite del plan Básico (`TRIAL_STUDENT_LIMIT`, derivado del catálogo), aunque la academia piense contratar Estándar o Ilimitado, para que una prueba nunca cueste más en Railway que el plan más barato. Se aplica igual que el límite de una licencia (altas, restauración, reactivación, carga masiva; avisos 90 % / 100 %). La licencia, cuando existe, es la única fuente del límite. Pendiente: agregar el tope y el borrado de las pruebas no pagadas a los 30 días en la próxima versión de los términos (B18), revisada por el abogado.
+53. **Borrado de las pruebas no pagadas** (25-nov-2026, F29; decisión del usuario): una prueba que termina sin licencia se borra **15 días después de suspender al personal** (el día 22 de una prueba de 7 días), para no seguir pagando su instalación en Railway; reemplaza los 30 días de las decisiones 51 y 52. Por ahora GafdaTec borra el proyecto de Railway a mano; la aplicación solo muestra la fecha (`unpaidTrialDeletionDate`). Con el Panel GafdaTec el borrado será automático. Un plan pagado vencido nunca se borra (sigue la regla de morosidad, decisión 35). Pendiente: los 15 días en la próxima versión de los términos, revisada por el abogado.
 
 **Abiertas:**
 
