@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.49 · 27-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.50 · 27-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.50 (F31):** **panel de la marca en el ingreso** (decisión 59; sin cambios de API, base de datos ni dependencias). Las pantallas de cuenta (`(auth)/layout.tsx`) dejan las franjas (`bg-stripes`, el estilo del club original) por un panel con el degradado de la marca de la academia (tokens `brand-*`) y, en escritorio, `components/brand/auth-showcase.tsx`: siete tarjetas flotantes (foto de la entrada, asistencia de hoy, llegada registrada, correo al apoderado, cuota vencida y dos fotos de deportes) con personas inventadas y fotos genéricas del sitio copiadas a `apps/web/public/login/` (carga diferida: el celular no las descarga). GSAP solo por `lib/onboarding/gsap.ts`: entrada escalonada, flotación por tarjeta, paralaje con mouse (nunca táctil), pausa con la pestaña oculta y nada con "reducir movimiento" (`gsap.matchMedia`). Sin precios ni textos de venta: crédito "Con la tecnología de Acadexy" salvo en la propia marca demo. Detalle: `docs/modules/f31-login-panel.md`.
 >
 > **Cambios v2.49 (B27):** **guardia de ramas sin reglas de GitHub** (decisión 58; sin cambios de API, base de datos ni dependencias). `scripts/git/branch-guard.mjs` (sin dependencias) con dos modos: `pre-push` (hook de lefthook, refs por stdin) y `ci` (job `branch-guard`, historial completo). Reglas: `main` y `academia/*` nunca se borran ni se reescriben; `main` nunca recibe commits de una rama de academia (su cadena de primeros padres desde que salió de `main`, así fusionar `main` en la rama no cuenta); una rama de academia solo cambia `brand.ts`, `apps/web/public/brand/**` y `globals.css` frente a `main` (diff desde el punto de fusión); un cambio de marca en `main` solo avisa (WARN). El CI falla con `forced` en el evento y con PRs desde `academia/*`. Escenarios con repos temporales en `branch-guard.test.mjs` (`node --test`, también en el CI). Detalle: `docs/modules/b27-branch-guard.md`.
 >
@@ -687,6 +689,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F27** | Sitio de venta de Acadexy (`apps/site`): página única multideporte con planes desde `@alq/shared`, SEO, GSAP, enlace a la demo y botones de WhatsApp · **Implementado en F27** | F26 |
 | **F28** | Marca Acadexy: logo y colores en el sitio, instalación demo con la marca Acadexy, dominio `acadexy.app` (sitio, demo y subdominio por academia) · **Implementado en F28** | F27 |
 | **F29** | Pantallas de la prueba gratis: tope de 80 alumnos en "Mi plan", avisos y mensaje del límite; fecha de borrado de las pruebas no pagadas (15 días tras la suspensión); sitio con "7 días gratis con hasta 80 alumnos" y botones "Elegir el plan X" · **Implementado en F29** | B24, F27 |
+| **F31** | Ingreso con el panel de la marca: degradado del color de la academia y tarjetas flotantes animadas con GSAP (asistencia, correo al apoderado, cuota vencida, fotos de deportes), sin las franjas del club original · **Implementado en F31** | F25, F28 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -777,6 +780,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 57. **Primera instalación** (26-nov-2026, B26; pedido del usuario): cada academia es un proyecto `acq-<INSTANCE_ID>` en el workspace **Acadexy** de Railway (plan Pro desde la primera venta), desplegado desde su rama `academia/<INSTANCE_ID>` (solo marca: `brand.ts`, logo y `globals.css`; nunca se fusiona en `main`, se actualiza fusionando `main`). El CI corre también en esas ramas para que *Wait for CI* despliegue. Una instalación se entrega solo con `check-install.mjs` `vars`, `verify` y `mail` sin `FAIL`, `SEED_ADMIN_PASSWORD` borrada (`vars --after-login`) y la primera corrida de cada cron en `HTTP 200`. La clave de Resend es una sola (*Sending access*, solo `notificaciones.acadexy.app`) y la `QR_SIGNING_PRIVATE_KEY` es nueva en cada academia.
 
 58. **Guardia de ramas** (27-nov-2026, B27; decisión del usuario): las reglas de GitHub (rulesets) no se aplican en repositorios privados del plan gratis, así que `main` y `academia/*` se protegen con un hook `pre-push` (lefthook) y un job `branch-guard` en el CI, ambos con `scripts/git/branch-guard.mjs`. El hook evita el error en la PC; el CI no se puede saltar y, en una rama de academia, detiene el despliegue de Railway (*Wait for CI*). En `main` el CI es una alarma: se corrige con `git revert`, nunca con `--force`. Las ramas de academia se borran desde la web de GitHub. Si algún día se pasa a GitHub Team, se agregan también las reglas (proteger `main`; `academia/*` sin force-push ni borrado).
+
+59. **Panel de la marca en el ingreso** (27-nov-2026, F31; pedido del usuario): las pantallas de cuenta no deben parecerse a las del sistema de Alianza Lima, así que las franjas se reemplazan por un panel decorativo con el degradado de la marca y tarjetas flotantes que muestran lo que hace el sistema (datos inventados, fotos genéricas). Es marca blanca: cada academia lo muestra a su personal y a sus familias, por eso nunca lleva precios, prueba gratis ni textos de venta; solo un crédito discreto del producto. La utilidad `bg-stripes` queda en `globals.css` sin uso para no generar conflictos con las ramas de academia.
 
 **Abiertas:**
 
