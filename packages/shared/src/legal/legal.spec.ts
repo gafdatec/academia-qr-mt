@@ -149,7 +149,11 @@ describe('legal version 1.1 (B25)', () => {
     const terms = render('terms');
     expect(terms).toContain('con un máximo de 80 alumnos, que es el límite del plan Básico');
     expect(terms).toContain('4.5. **Prueba no contratada.**');
-    expect(terms).toContain('en los **15 días calendario** siguientes a la suspensión');
+    expect(terms).toContain('dentro de los **15 días calendario** siguientes a la suspensión');
+    // B29 (decision 62): the unpaid trial is powered off on the suspension day.
+    expect(terms).toContain(
+      'apaga la Plataforma de la Academia, de modo que ni el personal ni las familias pueden ingresar',
+    );
     expect(terms).toContain(
       '4.3. Salvo lo dispuesto en la cláusula 4.5, la suspensión no borra datos.',
     );

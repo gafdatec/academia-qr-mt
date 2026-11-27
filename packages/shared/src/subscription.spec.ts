@@ -12,6 +12,7 @@ import {
   TRIAL_STUDENT_LIMIT,
   UNPAID_TRIAL_DELETE_DAYS,
   unpaidTrialDeletionDate,
+  unpaidTrialPowerOffDate,
 } from './subscription.js';
 
 const base = { trialStartedOn: '2026-11-01', license: null, legalDeadline: null };
@@ -105,6 +106,9 @@ describe('student limit', () => {
     expect(UNPAID_TRIAL_DELETE_DAYS).toBe(15);
     // trial started 2026-11-01 → last day 2026-11-08, suspended 11-09, deleted 11-24
     expect(unpaidTrialDeletionDate('2026-11-08')).toBe('2026-11-24');
+    // B29: powered off on the suspension day, the day after the last day of the trial.
+    expect(unpaidTrialPowerOffDate('2026-11-08')).toBe('2026-11-09');
+    expect(unpaidTrialPowerOffDate('2026-12-31')).toBe('2027-01-01');
     expect(unpaidTrialDeletionDate('2026-12-25')).toBe('2027-01-10');
   });
 

@@ -22,7 +22,8 @@ const PUBLISHED: Record<string, string> = {
   'dpa@1.0': '66a2b3cd50dcf93b0ba907a3cb5bffe06f010119e66f5c5c4838adfc0ea4ea46',
   'privacy@1.0': 'f38c1599416335d533d2fc300a3959e85b60ab6bcc4034bff79b290769fdce17',
   // B25 · version 1.1 (trial limit, deletion of unpaid trials, Acadexy, Resend), draft for the lawyer.
-  'terms@1.1': 'cd86b4a0125c3bf56dcd7155e40cbf260f53528b73272defb7d6c064e7b218ab',
+  // B29: 4.5 says the unpaid trial is powered off (1.1 not in force yet, no acceptances).
+  'terms@1.1': '0295fc4469224ca6a8d0f97705271a293d1b1f85b2bef38aae21458edf47a4f0',
   'dpa@1.1': '28a5976164b828cca504f677ac38616568e8a68d095c8b9028feed5dc26bcd06',
   'privacy@1.1': 'c4ff7c6f6cb719f384ba775953feb578a73c733818f37b026fadcfe3684223da',
 };
