@@ -32,6 +32,7 @@ export * from './qr.js';
 export * from './reports.js';
 export * from './retention.js';
 export * from './search.js';
+export * from './signup.js';
 export * from './sites.js';
 export * from './students.js';
 export * from './subscription.js';

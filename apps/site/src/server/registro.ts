@@ -1,0 +1,189 @@
+import {
+  buildSignupDocument,
+  PRODUCT,
+  SIGNUP_MAX_BYTES,
+  SignupInputSchema,
+  signupFileName,
+  signupSummary,
+} from '@alq/shared';
+
+/**
+ * B28 (decision 60) · `POST /api/registro`, a Cloudflare Pages Function (`functions/api/registro.ts`
+ * re-exports this module). Validates the signup of the site, checks Turnstile and mails the
+ * document to Gafda's inbox through Resend as `<academy-slug>.json`. No database, no logs with
+ * personal data: only the submission id and the outcome.
+ */
+export interface SignupEnv {
+  RESEND_API_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  /** Comma-separated origins, e.g. `https://acadexy.app,https://www.acadexy.app`. */
+  ALLOWED_ORIGINS?: string;
+  SIGNUP_MAIL_FROM?: string;
+  SIGNUP_MAIL_TO?: string;
+}
+
+type Fetch = typeof fetch;
+
+const REQUIRED = [
+  'RESEND_API_KEY',
+  'TURNSTILE_SECRET_KEY',
+  'ALLOWED_ORIGINS',
+  'SIGNUP_MAIL_FROM',
+  'SIGNUP_MAIL_TO',
+] as const;
+const TURNSTILE_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const RESEND_URL = 'https://api.resend.com/emails';
+export const TURNSTILE_ACTION = 'signup';
+
+function reply(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    },
+  });
+}
+
+const fail = (status: number, message: string, extra: Record<string, unknown> = {}) =>
+  reply(status, { ok: false, message, ...extra });
+
+/** Base64 of a UTF-8 string, without Node's Buffer (Workers runtime). */
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+async function readBody(request: Request): Promise<string | null> {
+  const declared = Number(request.headers.get('Content-Length') ?? '0');
+  if (declared > SIGNUP_MAX_BYTES) return null;
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > SIGNUP_MAX_BYTES) return null;
+  return new TextDecoder().decode(buf);
+}
+
+async function turnstileOk(
+  token: unknown,
+  env: SignupEnv,
+  request: Request,
+  origins: string[],
+  doFetch: Fetch,
+): Promise<boolean> {
+  if (typeof token !== 'string' || token.length === 0 || token.length > 2048) return false;
+  const form = new FormData();
+  form.append('secret', env.TURNSTILE_SECRET_KEY ?? '');
+  form.append('response', token);
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (ip) form.append('remoteip', ip);
+  try {
+    const res = await doFetch(TURNSTILE_URL, { method: 'POST', body: form });
+    const out = (await res.json()) as { success?: boolean; action?: string; hostname?: string };
+    const hosts = origins.map((o) => new URL(o).hostname);
+    return (
+      out.success === true &&
+      out.action === TURNSTILE_ACTION &&
+      typeof out.hostname === 'string' &&
+      hosts.includes(out.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function handleSignup(
+  request: Request,
+  env: SignupEnv,
+  doFetch: Fetch = fetch,
+  now: () => Date = () => new Date(),
+): Promise<Response> {
+  if (request.method !== 'POST') return fail(405, 'Método no permitido.');
+  const missing = REQUIRED.find((k) => !env[k]);
+  if (missing) {
+    console.error(`registro: missing env ${missing}`);
+    return fail(503, 'El registro no está disponible. Escríbenos por WhatsApp.');
+  }
+  const origins = (env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (!origins.includes(request.headers.get('Origin') ?? '')) {
+    return fail(403, 'Origen no permitido.');
+  }
+  if (!(request.headers.get('Content-Type') ?? '').toLowerCase().startsWith('application/json')) {
+    return fail(415, 'Formato no admitido.');
+  }
+  const raw = await readBody(request);
+  if (raw === null) return fail(413, 'Los datos enviados son demasiado grandes.');
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error();
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return fail(400, 'No pudimos leer los datos.');
+  }
+
+  const { website, turnstileToken, ...data } = body;
+  // Honeypot: bots fill every field. Answer as if it worked, send nothing.
+  if (typeof website === 'string' && website.trim() !== '') return reply(200, { ok: true });
+
+  if (!(await turnstileOk(turnstileToken, env, request, origins, doFetch))) {
+    return fail(400, 'No pudimos comprobar que eres una persona. Vuelve a intentarlo.');
+  }
+
+  const result = SignupInputSchema.safeParse(data);
+  if (!result.success) {
+    // Paths only: never echo the values back.
+    const fields = [...new Set(result.error.issues.map((i) => i.path.join('.')))].slice(0, 30);
+    return fail(400, 'Revisa los datos marcados.', { fields });
+  }
+  const input = result.data;
+  const doc = buildSignupDocument(input, now());
+  const mode = input.startMode === 'TRIAL' ? 'prueba gratis' : 'contratar';
+  const subject = `Registro ${PRODUCT.name}: ${input.brand.academyName} (${mode})`;
+
+  let status = 0;
+  try {
+    const res = await doFetch(RESEND_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `signup-${input.submissionId}`,
+      },
+      body: JSON.stringify({
+        from: env.SIGNUP_MAIL_FROM,
+        to: [env.SIGNUP_MAIL_TO],
+        reply_to: input.profile.email,
+        subject,
+        text: signupSummary(input),
+        attachments: [
+          {
+            filename: signupFileName(input.brand.academyName),
+            content: toBase64(JSON.stringify(doc, null, 2)),
+          },
+        ],
+        tags: [{ name: 'source', value: 'signup' }],
+      }),
+    });
+    status = res.status;
+  } catch {
+    status = 0;
+  }
+  console.log(`registro: ${input.submissionId} mail=${status}`);
+  if (status < 200 || status >= 300) {
+    return fail(502, 'No pudimos enviar tus datos. Inténtalo de nuevo o escríbenos por WhatsApp.');
+  }
+  return reply(200, { ok: true, submissionId: input.submissionId });
+}
+
+/** Pages Functions entry point (`functions/api/registro.ts`); any method other than POST is 405. */
+export const onRequest = ({ request, env }: { request: Request; env: SignupEnv }) =>
+  handleSignup(request, env);
