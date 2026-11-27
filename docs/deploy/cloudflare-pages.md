@@ -39,7 +39,7 @@ La redirección `www → apex` es una **Redirect Rule de zona de Cloudflare** (3
 - `/_next/static/*` y `/fotos/*` → `! Cache-Control` (desanexa el header heredado) y luego `Cache-Control: public, max-age=31536000, immutable`.
 - `https://*.pages.dev/*` y `https://*.acadexy.pages.dev/*` → `X-Robots-Tag: noindex` (todos los previews `*.pages.dev` y `*.acadexy.pages.dev` nunca se indexan).
 
-El CSP es idéntico al del `Caddyfile` (ver `apps/site/Caddyfile`). Una prueba unitaria (`apps/site/src/lib/headers.spec.ts`) parsea ambos archivos y falla si difieren en CSP, HSTS, Permissions-Policy o cualquier otro header de seguridad, y verifica que existan las reglas noindex de `pages.dev` y las reglas de caché inmutable.
+El CSP (desde F32 permite `https://challenges.cloudflare.com` en `script-src` y `frame-src` para Turnstile del registro) es idéntico al del `Caddyfile` (ver `apps/site/Caddyfile`). Una prueba unitaria (`apps/site/src/lib/headers.spec.ts`) parsea ambos archivos y falla si difieren en CSP, HSTS, Permissions-Policy o cualquier otro header de seguridad, y verifica que existan las reglas noindex de `pages.dev` y las reglas de caché inmutable.
 
 **El Docker local (Caddy) nunca sirve `_headers`**: el `Caddyfile` tiene `hide _headers` en `file_server`.
 

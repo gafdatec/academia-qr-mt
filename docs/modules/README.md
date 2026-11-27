@@ -6,3 +6,4 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `b27-branch-guard.md` — branch guard for `main` and `academia/*` (pre-push hook + CI job), B27.
 - `f31-login-panel.md` — brand panel with floating GSAP cards on the account screens, F31.
 - `b28-signup-intake.md` — signup from the site: Pages Function `/api/registro`, Turnstile, Resend, `<slug>.json` to Gafda, B28.
+- `f32-signup-form.md` — signup form `/registro` + privacy notice `/legal/registro` on the site, F32.
