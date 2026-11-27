@@ -59,6 +59,25 @@ describe('SubscriptionGate (F22)', () => {
     expect(await screen.findByText('Pantalla')).toBeTruthy();
   });
 
+  it('F33: an unpaid trial says the system is powered off today, not that families keep working', async () => {
+    renderGate(
+      me({ role: 'SYSTEM_ADMIN', sites: [] }),
+      subscriptionStatus({
+        state: 'SUSPENDED',
+        reason: 'TRIAL_ENDED',
+        plan: null,
+        paidUntil: null,
+        accessUntil: '2026-11-08',
+        daysLeft: -1,
+      }),
+    );
+    expect(await screen.findByText(/se borrarán el 24\/11\/2026/)).toBeTruthy();
+    expect(
+      screen.getByText(/Hoy se apaga el sistema: ni el personal ni las familias/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/portal de las familias sigue funcionando/)).toBeNull();
+  });
+
   it('tells the other staff roles to call the system admin', async () => {
     renderGate(me({ role: 'SITE_ADMIN' }), SUSPENDED);
     expect(await screen.findByText(/Avisa al administrador del sistema/)).toBeTruthy();

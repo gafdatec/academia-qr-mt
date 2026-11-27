@@ -21,6 +21,7 @@ import {
   TRIAL_END_TEXT,
   trialDeletionText,
   trialLimitText,
+  trialTimelineText,
   usage,
 } from './labels';
 import { licenseBadge, planMove, planPrice, upgradeMessage, withIgv } from './upgrade';
@@ -56,8 +57,14 @@ describe('subscriptionNotice (F22 banner)', () => {
       accessUntil: '2026-11-25',
     });
     expect(subscriptionNotice(trial, 'SYSTEM_ADMIN')?.text).toBe(
-      'Prueba gratis: quedan 3 días. Activa una licencia antes del 26/11/2026.',
+      'Prueba gratis: quedan 3 días. Activa una licencia antes del 26/11/2026. Ese día el sistema se apaga y nadie podrá ingresar, tampoco las familias.',
     );
+    expect(subscriptionNotice(trial, 'SYSTEM_ADMIN')?.tone).toBe('warning');
+    const early = { ...trial, daysLeft: 5 };
+    expect(subscriptionNotice(early, 'SYSTEM_ADMIN')).toMatchObject({
+      tone: 'info',
+      text: 'Prueba gratis: quedan 5 días. Activa una licencia antes del 26/11/2026.',
+    });
     expect(subscriptionNotice(trial, 'SITE_ADMIN')).toBeNull();
     expect(subscriptionNotice(trial, 'GENERAL_ADMIN')).toBeNull();
     expect(subscriptionNotice(status({ daysLeft: 1 }), 'SYSTEM_ADMIN')?.text).toBe(
@@ -325,7 +332,7 @@ describe('F29 free trial texts', () => {
     expect(
       subscriptionNotice(trial({ studentsUsed: 75, nearLimit: true }), 'SYSTEM_ADMIN')?.text,
     ).toBe(
-      'Prueba gratis: quedan 3 días. Activa una licencia antes del 26/11/2026. Usas 75 de 80 alumnos de la prueba.',
+      'Prueba gratis: quedan 3 días. Activa una licencia antes del 26/11/2026. Ese día el sistema se apaga y nadie podrá ingresar, tampoco las familias. Usas 75 de 80 alumnos de la prueba.',
     );
   });
 
@@ -344,6 +351,17 @@ describe('F29 free trial texts', () => {
     expect(trialDeletionText(status({ state: 'SUSPENDED', reason: 'PAYMENT' }))).toBeNull();
     expect(trialDeletionText(trial())).toBeNull();
     expect(TRIAL_END_TEXT).toContain('15 días después');
+    expect(TRIAL_END_TEXT).toContain('el sistema se apaga');
+  });
+
+  it('F33: the trial shows the power-off and deletion dates (B29)', () => {
+    expect(trialTimelineText(trial())).toBe(
+      'Si no activas una licencia: el 26/11/2026 el sistema se apaga (ni el personal ni las familias podrán ingresar) y el 11/12/2026 se borran todos los datos.',
+    );
+    expect(trialTimelineText(status({}))).toBeNull();
+    expect(
+      trialTimelineText(status({ state: 'SUSPENDED', reason: 'TRIAL_ENDED', plan: null })),
+    ).toBeNull();
   });
 
   it('the 409 of a full trial names the bigger plans', () => {

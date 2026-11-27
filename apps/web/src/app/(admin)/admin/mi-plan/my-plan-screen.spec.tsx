@@ -286,7 +286,10 @@ describe('MyPlanScreen in the free trial (F29)', () => {
     expect(screen.getByText('Prueba gratis: hasta 80 alumnos')).toBeTruthy();
     expect(screen.getByText('12 de 80 alumnos')).toBeTruthy();
     expect(screen.getByRole('meter', { name: 'Alumnos usados de la prueba' })).toBeTruthy();
-    expect(screen.getByText(/la instalación se borra 15 días después/)).toBeTruthy();
+    // F33: the real power-off and deletion dates of the trial (B29).
+    expect(screen.getByTestId('trial-timeline').textContent).toMatch(
+      /^Si no activas una licencia: el \d{2}\/\d{2}\/\d{4} el sistema se apaga .* se borran todos los datos\.$/,
+    );
     const standard = screen.getByRole('listitem', { name: 'Plan Estándar' });
     expect(within(standard).getByText(/Contratar Estándar por WhatsApp/)).toBeTruthy();
   });

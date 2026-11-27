@@ -23,6 +23,9 @@ describe('site content', () => {
     const text = FAQS.map((f) => f.a).join(' ');
     expect(text).toContain('Hasta 80 alumnos, el tope del plan Básico');
     expect(text).toContain('se guardan 15 días más');
+    // F33 (B29): the unpaid trial is powered off the day after it ends.
+    expect(text).toContain('al día siguiente apagamos tu sistema');
+    expect(text).not.toContain('el acceso del personal se pausa');
     expect(text).not.toContain('no se borran y puedes activarlo después');
   });
 
