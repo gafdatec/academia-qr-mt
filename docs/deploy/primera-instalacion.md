@@ -114,6 +114,10 @@ git push -u origin academia/los-andes
 
 - Espera el CI **verde** de la rama en GitHub *Actions* antes del paso 5.
 - **Nunca** se fusiona una rama de academia en `main`. `main` es la base; las ramas solo cambian `brand.ts`, el logo y `globals.css`.
+- **Guardia de ramas (B27, decisión 58).** Sin reglas de GitHub (el plan gratis no las aplica en repos privados), dos controles cuidan `main` y `academia/*`:
+  - **Hook `pre-push`** (lefthook, se instala con `pnpm install`; si acabas de clonar o actualizar, `pnpm exec lefthook install`): bloquea en tu PC borrar o reescribir (`--force`) esas ramas, subir a `main` commits de una rama de academia y subir una rama de academia que cambie algo fuera de la marca. Si dice *corre "git fetch origin"*, hazlo y repite el push.
+  - **Job `branch-guard` del CI** (no se salta con `--no-verify`): repite los controles en GitHub. En una rama de academia, si falla, el CI queda rojo y Railway **no despliega**. En `main` es una alarma: el cambio ya subió y se corrige con un commit nuevo (`git revert`), nunca con `--force`.
+  - Si una rama de academia necesita otro cambio (código, dependencias), ese cambio va primero en `main`; luego se fusiona `main` en la rama (§12).
 
 ## 4. Proyecto de Railway
 
@@ -287,6 +291,8 @@ En el log de cada servicio, la primera corrida programada debe mostrar:
 | No llegan correos | Clave, dominio o plantillas | `mail <id>`; sin `EMAIL_ENABLED_TEMPLATES`; Resend → *Emails*, filtra por remitente |
 | *Wait for CI* no despliega | El CI no corrió en la rama, o falló | Revisa *Actions*; luego *Ctrl+K → Deploy Latest Commit* |
 | El CI de la rama falla en la paleta o el contraste | `globals.css` no se regeneró | `node scripts/brand/sync-brand-css.mjs`, commit y push |
+| `FAIL academia/<id>: … cambia archivos fuera de la marca` (push o job `branch-guard`) | La rama trae un cambio que no es de marca, o fusionaste un `main` local que aún no está en GitHub | Sube primero `main`, luego la rama; si el cambio no debía estar, `git revert` en la rama |
+| `FAIL main: main recibiría commits de la rama academia/<id>` | Se fusionó (o se adelantó) `main` con una rama de academia | No subas; `git reset --hard origin/main` en tu `main` local (aún no publicado). Si ya subió (CI rojo), `git revert -m 1 <merge>` y push normal |
 
 ## 12. Actualizar una academia
 
@@ -304,5 +310,5 @@ Luego `verify <id>`. Las migraciones las aplica el pre-deploy de `api`.
 1. Confirma en "Mi plan" la fecha de borrado y que no llegó un pago. Si la academia pidió copia de sus datos (cláusula 4.5 de los Términos 1.1), entrégala antes.
 2. Railway: *Project Settings → Danger → Delete project* (borra base, Redis, buckets y backups).
 3. Cloudflare: borra el CNAME `<id>` y el TXT de verificación de Railway.
-4. GitHub: borra la rama `academia/<id>` (o consérvala si puede volver).
+4. GitHub: borra la rama `academia/<id>` desde la web (*Branches* → papelera), o consérvala si puede volver. Desde la terminal el hook de B27 bloquea el borrado a propósito.
 5. Anota el borrado en la ficha.

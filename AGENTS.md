@@ -56,6 +56,7 @@ Web app (no native mobile app) for a multi-site sports academy: students, guardi
 - Never push with `--force`, never `--amend` or rewrite commits that are already on `origin`. Remote: `origin` = `https://github.com/gafdatec/academia-qr.git`, branch `main`.
 - If a message contains several prompts (e.g. "Prompt A / B / C"), execute ONLY the first one and STOP. Each prompt needs explicit human approval.
 - A Close step must STOP (no commit, no push) if ANY safety check fails. Never reclassify a failing check as a "known limitation" to continue.
+- Branch guard (B27, decision 58): `main` and `academia/*` are never deleted or rewritten, `main` never takes commits of an `academia/*` branch, and an academy branch only changes `packages/shared/src/brand.ts`, `apps/web/public/brand/**` and `apps/web/src/app/globals.css`. Enforced by the lefthook `pre-push` hook and the CI job `branch-guard` (`scripts/git/branch-guard.mjs`). Never use `--no-verify` to get past it.
 
 ## Definition of done (every task)
 From the ROOT and from a clean state (no `.next`, `dist`, `.turbo`): `pnpm lint && pnpm typecheck && pnpm test && pnpm build` pass (per-package passes do NOT count) → GitHub Actions CI green → no TODOs left untracked → update `docs/modules/<module>.md` (10–20 line summary: endpoints, decisions, gotchas) → report changed files and how to verify.

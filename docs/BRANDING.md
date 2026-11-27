@@ -44,7 +44,9 @@ test que los compara siga en verde (`--check` solo comprueba).
 
 1. Crea su rama `academia/<INSTANCE_ID>` desde `main`, edita `brand.ts`, copia el logo y corre
    `node scripts/brand/sync-brand-css.mjs` (B26; pasos completos en `docs/deploy/primera-instalacion.md` §3).
-   Nunca se fusiona en `main`; para actualizarla se fusiona `main` en ella.
+   Nunca se fusiona en `main`; para actualizarla se fusiona `main` en ella. Lo cuida la guardia de
+   ramas (B27): el hook `pre-push` y el job `branch-guard` del CI rechazan una rama de academia que
+   cambie algo fuera de `brand.ts`, `apps/web/public/brand/` y `globals.css`.
 2. Genera claves **nuevas** para ella. Nunca reutilices las de otra academia: un QR de una
    academia sería válido en la otra.
    - `QR_SIGNING_PRIVATE_KEY`: `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`

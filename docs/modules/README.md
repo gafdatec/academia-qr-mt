@@ -3,3 +3,4 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `f27-acadexy-site.md` — Acadexy public site (`apps/site`), F27.
 - `f28-acadexy-brand.md` — Acadexy logo, colors, demo brand and domain, F28.
 - `b26-first-install.md` — first Railway installation runbook, `check-install.mjs`, brand branches, B26.
+- `b27-branch-guard.md` — branch guard for `main` and `academia/*` (pre-push hook + CI job), B27.
