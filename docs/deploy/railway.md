@@ -180,7 +180,7 @@ Notas:
 
 ## 9. Costos (aproximados)
 
-Railway cobra USD 10 por GB de RAM al mes y USD 20 por vCPU al mes, por minuto de uso. En reposo (API ~0,2 GB, web ~0,15 GB, Postgres ~0,1 GB, Redis ~0,02 GB) son unos USD 6–10 al mes por academia. El workspace Acadexy está en **Pro** (USD 20 al mes que incluyen USD 20 de consumo). Los cron cobran solo los segundos que corren. Buckets: USD 0,015 por GB-mes. Trial: 0,5 GB de RAM por servicio y volúmenes de 0,5 GB; al terminar el trial los servicios se detienen y los buckets quedan inaccesibles hasta pasar a Hobby.
+Railway cobra USD 10 por GB de RAM al mes y USD 20 por vCPU al mes, por minuto de uso. En reposo (API ~0,2 GB, web ~0,15 GB, Postgres ~0,1 GB, Redis ~0,02 GB) son unos USD 6–10 al mes por academia. El workspace Acadexy está en **Pro** (USD 20 al mes que incluyen USD 20 de consumo). Los cron cobran solo los segundos que corren. Una prueba no pagada se apaga el día de la suspensión (B29, `scripts/deploy/trial-power.mjs off`, `primera-instalacion.md` §14): solo quedan Postgres y su volumen hasta el borrado del día 22. Buckets: USD 0,015 por GB-mes. Trial: 0,5 GB de RAM por servicio y volúmenes de 0,5 GB; al terminar el trial los servicios se detienen y los buckets quedan inaccesibles hasta pasar a Hobby.
 
 ## 10. Notas de seguridad (auditoría B14-B)
 

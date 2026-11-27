@@ -83,6 +83,7 @@ Solo lo indispensable (los locales, horarios, cuotas, alumnos y apoderados los c
 | Rama | `academia/<id>` |
 | Primer despliegue (= inicio de la prueba) | |
 | Fin de la prueba (día 7) | |
+| Apagado si no paga (día 8, §14) | |
 | Borrado si no paga (día 22) | |
 | Plan / pagado hasta | |
 
@@ -261,7 +262,7 @@ Pide la clave de Resend **sin mostrarla** (no la pases como argumento: quedaría
     --instance los-andes --academy "Academia Los Andes" --plan BASIC --paid-until 2026-12-31 --customer RUC:20XXXXXXXXX
   ```
   Envíale el texto `ALQL1…` por WhatsApp; el admin lo pega en "Mi plan → Activar licencia". (Plan Ilimitado: `--plan MULTISITE`.)
-- **Prueba asistida:** no hagas nada más. Agenda: día 5 seguimiento, día 7 fin de la prueba (el personal queda suspendido; las familias siguen), día 22 borrado si no pagó (§13).
+- **Prueba asistida:** no hagas nada más. Agenda: día 5 seguimiento, día 7 último día de la prueba, **día 8 apagar si no pagó (§14)**, día 22 borrado si no pagó (§13).
 
 ## 10. Cron y backup (al día siguiente)
 
@@ -307,8 +308,29 @@ Luego `verify <id>`. Las migraciones las aplica el pre-deploy de `api`.
 
 ## 13. Borrar una prueba no pagada (día 22)
 
-1. Confirma en "Mi plan" la fecha de borrado y que no llegó un pago. Si la academia pidió copia de sus datos (cláusula 4.5 de los Términos 1.1), entrégala antes.
+1. Confirma la fecha de borrado (ficha, o `trial-power.mjs off … --dry-run`, que la imprime) y que no llegó un pago. Con la instalación apagada (§14) "Mi plan" ya no abre. Si la academia pidió copia de sus datos (cláusula 4.5 de los Términos 1.1), entrégala antes.
 2. Railway: *Project Settings → Danger → Delete project* (borra base, Redis, buckets y backups).
 3. Cloudflare: borra el CNAME `<id>` y el TXT de verificación de Railway.
 4. GitHub: borra la rama `academia/<id>` desde la web (*Branches* → papelera), o consérvala si puede volver. Desde la terminal el hook de B27 bloquea el borrado a propósito.
 5. Anota el borrado en la ficha.
+
+## 14. Apagar una prueba no pagada (día 8) y encenderla si paga
+
+B29 (decisión 62): una prueba que no pagó no debe seguir gastando en Railway durante los 15 días previos al borrado. El día de la suspensión (día 8 = día siguiente al último día de la prueba) se apagan `web`, `api`, los 4 cron y `Redis` con `railway down` (quita su último despliegue; el servicio y su configuración quedan). **`Postgres` y los volúmenes no se tocan**: los datos se conservan hasta el día 22. Mientras está apagada nadie entra (ni el personal ni las familias) y el subdominio muestra la página de Railway sin despliegue. Costo mientras está apagada: solo Postgres en reposo y su volumen (centavos).
+
+1. Enlaza la CLI al proyecto de la academia: `railway link` (workspace Acadexy, `acq-<id>`, `production`).
+2. Revisa el plan sin cambiar nada (imprime las fechas y los comandos):
+   ```bash
+   node scripts/deploy/trial-power.mjs off <id> --trial-start AAAA-MM-DD --unpaid --dry-run
+   ```
+   `--trial-start` es la fecha de inicio de la prueba (ficha o "Mi plan"). El script se niega antes del día 8 y sin `--unpaid` (confirmas que no hay licencia: **un plan pagado vencido nunca se apaga**, sigue con su suspensión normal y sus 60 días).
+3. Apaga: el mismo comando sin `--dry-run`; pide escribir el `<id>` (o `--yes`). Orden: cron → `web` → `api` → `Redis`. Cada servicio sale `PASS` o `FAIL` con la primera línea del error.
+4. Comprueba: `node scripts/deploy/trial-power.mjs status <id>` (estado del último despliegue de cada servicio) y abre `https://<id>.acadexy.app`.
+5. Avísale a la academia por WhatsApp que el sistema quedó apagado, la fecha de borrado y que puede contratar hasta ese día sin perder nada.
+
+**Si paga dentro de los 15 días:**
+
+1. `node scripts/deploy/trial-power.mjs on <id>` (orden: `Redis` → `api` → `web` → cron, con `railway redeploy`). Si algún servicio sale `FAIL`, en el panel: servicio → despliegue *Removed* → ⋮ → *Redeploy*.
+2. `node scripts/deploy/check-install.mjs verify <id>` en `PASS`.
+3. Emite la licencia (§9) y envíasela; el admin la activa en "Mi plan" y todo sigue con los mismos datos.
+
