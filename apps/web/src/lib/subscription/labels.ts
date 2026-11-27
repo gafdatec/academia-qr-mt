@@ -11,6 +11,7 @@ import {
   UNPAID_TRIAL_DELETE_DAYS,
   type UserRole,
   unpaidTrialDeletionDate,
+  unpaidTrialPowerOffDate,
 } from '@alq/shared';
 import { formatDate } from '@/lib/format';
 
@@ -108,8 +109,22 @@ export function trialDeletionText(status: SubscriptionStatusDto): string | null 
   return `Si no se activa una licencia, la instalación y todos sus datos se borrarán el ${formatDate(unpaidTrialDeletionDate(status.accessUntil))}.`;
 }
 
-/** While the trial lasts: what happens if it ends without a license. */
-export const TRIAL_END_TEXT = `Si la prueba termina sin licencia, el personal pierde el acceso y la instalación se borra ${UNPAID_TRIAL_DELETE_DAYS} días después.`;
+/**
+ * While the trial lasts: what happens if it ends without a license. B29/F33 (decision 62): the
+ * day after the trial the system is powered off (nobody can sign in, families included).
+ */
+export const TRIAL_END_TEXT = `Si la prueba termina sin licencia, al día siguiente el sistema se apaga (nadie podrá ingresar, tampoco las familias) y la instalación se borra ${UNPAID_TRIAL_DELETE_DAYS} días después.`;
+
+/** Days before the power-off when the trial notice turns into a warning (F33). */
+export const TRIAL_WARNING_DAYS = 3;
+
+/** F33 · the two dates of an unpaid trial, for "Mi plan" while the trial lasts. */
+export function trialTimelineText(status: SubscriptionStatusDto): string | null {
+  if (status.state !== 'TRIAL' || status.plan !== null) return null;
+  const off = formatDate(unpaidTrialPowerOffDate(status.accessUntil));
+  const gone = formatDate(unpaidTrialDeletionDate(status.accessUntil));
+  return `Si no activas una licencia: el ${off} el sistema se apaga (ni el personal ni las familias podrán ingresar) y el ${gone} se borran todos los datos.`;
+}
 
 export interface Usage {
   used: number;
@@ -184,12 +199,17 @@ export function subscriptionNotice(
   }
   if (!owner) return null;
   if (status.state === 'TRIAL') {
+    // F33: in the last days the notice warns that the whole system is powered off (B29).
+    const soon = status.daysLeft <= TRIAL_WARNING_DAYS;
+    const off = soon
+      ? ' Ese día el sistema se apaga y nadie podrá ingresar, tampoco las familias.'
+      : '';
     return {
-      tone: 'info',
+      tone: soon ? 'warning' : 'info',
       text:
         (status.daysLeft <= 0
-          ? 'La prueba gratis termina hoy. Activa una licencia para seguir usando el sistema.'
-          : `Prueba gratis: quedan ${daysText(status.daysLeft)}. Activa una licencia antes del ${formatDate(suspensionDate(status))}.`) +
+          ? `La prueba gratis termina hoy. Activa una licencia antes del ${formatDate(suspensionDate(status))}.${off}`
+          : `Prueba gratis: quedan ${daysText(status.daysLeft)}. Activa una licencia antes del ${formatDate(suspensionDate(status))}.${off}`) +
         (status.nearLimit
           ? ` Usas ${status.studentsUsed} de ${status.studentLimit} alumnos de la prueba.`
           : ''),

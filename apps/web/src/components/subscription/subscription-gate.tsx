@@ -110,7 +110,8 @@ export function SuspendedNotice({ me, status }: { me: MeResponse; status: Subscr
       <p className="text-muted">
         El acceso del personal terminó el {formatDate(status.accessUntil)}.{' '}
         {deletion
-          ? 'Hasta entonces los datos de la academia están guardados y el portal de las familias sigue funcionando.'
+          ? // F33 (B29): an unpaid trial is powered off on this day; data kept until the deletion.
+            'Hoy se apaga el sistema: ni el personal ni las familias podrán ingresar. Los datos se guardan hasta esa fecha y, si se contrata un plan antes, el sistema vuelve con todos ellos.'
           : 'Los datos de la academia están guardados y el portal de las familias sigue funcionando.'}{' '}
         {status.reason === 'LEGAL_ACCEPTANCE'
           ? 'Todo vuelve apenas se acepten los documentos.'

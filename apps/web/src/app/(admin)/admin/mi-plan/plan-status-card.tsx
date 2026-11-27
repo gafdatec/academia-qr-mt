@@ -12,6 +12,7 @@ import {
   STATE_TONES,
   TRIAL_END_TEXT,
   trialLimitText,
+  trialTimelineText,
   usage,
 } from '@/lib/subscription/labels';
 import { cn } from '@/lib/utils';
@@ -54,7 +55,12 @@ export function PlanStatusCard({
             Básico). Al activar tu plan, el límite pasa a ser el del plan, con los mismos datos.
           </p>
         ) : null}
-        {status.state === 'TRIAL' ? <p className="text-xs text-muted">{TRIAL_END_TEXT}</p> : null}
+        {status.state === 'TRIAL' ? (
+          // F33: the real dates of the power-off and the deletion (B29).
+          <p className="text-sm font-medium text-heading" data-testid="trial-timeline">
+            {trialTimelineText(status) ?? TRIAL_END_TEXT}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-2">

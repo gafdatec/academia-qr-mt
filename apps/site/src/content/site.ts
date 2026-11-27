@@ -140,7 +140,7 @@ export const FAQS: readonly { q: string; a: string }[] = [
   },
   {
     q: '¿Qué pasa cuando termina la prueba?',
-    a: `Si eliges un plan, activas tu licencia y sigues usando el mismo sistema con todos tus datos. Si no, el acceso del personal se pausa y tus datos se guardan ${UNPAID_TRIAL_DELETE_DAYS} días más por si decides contratar; después, la instalación y sus datos se borran.`,
+    a: `Si eliges un plan, activas tu licencia y sigues usando el mismo sistema con todos tus datos. Si no, al día siguiente apagamos tu sistema (nadie podrá ingresar) y tus datos se guardan ${UNPAID_TRIAL_DELETE_DAYS} días más por si decides contratar: si lo haces, lo volvemos a encender con todo. Después, la instalación y sus datos se borran.`,
   },
   {
     q: '¿Cuántos alumnos puedo cargar en la prueba?',
