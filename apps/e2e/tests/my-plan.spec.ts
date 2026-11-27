@@ -20,7 +20,10 @@ test('administrador del sistema: ve la prueba gratis, los planes y la activació
   await expect(page.getByRole('heading', { name: 'Prueba gratis' })).toBeVisible();
   // F29: the trial has the Básico limit (B24) and says what happens if it ends unpaid.
   await expect(page.getByText('Prueba gratis: hasta 80 alumnos')).toBeVisible();
-  await expect(page.getByText(/la instalación se borra 15 días después/)).toBeVisible();
+  // F33 (B29): the real dates of the power-off and of the deletion.
+  const timeline = page.getByTestId('trial-timeline');
+  await expect(timeline).toContainText('el sistema se apaga');
+  await expect(timeline).toContainText('se borran todos los datos');
   // Prices with IGV; in the trial every plan can be hired by WhatsApp or email.
   const basic = page.getByRole('listitem', { name: 'Plan Básico' });
   await expect(basic).toContainText('S/ 93.22');
