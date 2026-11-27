@@ -30,7 +30,7 @@ export const TERMS_TEMPLATE_1_1 = amend(
   [
     'La Plataforma se identifica como Acadexy, producto de Gafda E.I.R.L., en el dominio acadexy.app; contacto en contacto@acadexy.app (introducción, 1.3, 7.1 y 8.2).',
     'Prueba gratuita: hasta 80 alumnos, el límite del plan Básico, cualquiera sea el plan que la Academia piense contratar (cláusula 2.3).',
-    'Prueba no contratada: la instalación y sus datos se eliminan 15 días después de suspendido el acceso del personal; antes se puede pedir una copia de los datos (nueva cláusula 4.5).',
+    'Prueba no contratada: al suspenderse, la Plataforma se apaga (sin acceso del personal ni de las familias) y la base se conserva; sin contratar un plan, la instalación y sus datos se eliminan 15 días después; antes se puede pedir una copia (nueva cláusula 4.5).',
     'Un plan contratado que vence sigue sin borrar datos por la suspensión (cláusulas 4.3 y 9.3).',
   ],
   [
@@ -56,7 +56,7 @@ export const TERMS_TEMPLATE_1_1 = amend(
     ],
     [
       '4.4. Si la suspensión dura más de {{terms.suspensionTerminationDays}} días, Gafda puede dar por terminado el contrato conforme a la cláusula 9.\n',
-      '4.4. Si la suspensión dura más de {{terms.suspensionTerminationDays}} días, Gafda puede dar por terminado el contrato conforme a la cláusula 9.\n\n4.5. **Prueba no contratada.** Si la prueba gratuita termina sin que la Academia contrate un plan, Gafda suspende el acceso del personal como indica la cláusula 4.2, y la Plataforma muestra desde ese día la fecha de eliminación. Si en los **{{plan.trialDeleteDays}} días calendario** siguientes a la suspensión la Academia no contrata un plan, el contrato termina y Gafda elimina la instalación, la base de datos y las fotos; las copias de seguridad se eliminan al cumplirse su ciclo de 30 días. Hasta la fecha de eliminación, la Academia puede pedir una copia de sus datos en formato de hoja de cálculo. El plazo de 60 días de la cláusula 9.3 no se aplica a la prueba.\n',
+      '4.4. Si la suspensión dura más de {{terms.suspensionTerminationDays}} días, Gafda puede dar por terminado el contrato conforme a la cláusula 9.\n\n4.5. **Prueba no contratada.** Si la prueba gratuita termina sin que la Academia contrate un plan, Gafda suspende el servicio ese mismo día: apaga la Plataforma de la Academia, de modo que ni el personal ni las familias pueden ingresar, y conserva la base de datos. Durante la prueba, la Plataforma informa la fecha de suspensión y la fecha de eliminación. Si la Academia contrata un plan dentro de los **{{plan.trialDeleteDays}} días calendario** siguientes a la suspensión, Gafda vuelve a encender la Plataforma con todos sus datos. Si en ese plazo no contrata un plan, el contrato termina y Gafda elimina la instalación, la base de datos y las fotos; las copias de seguridad se eliminan al cumplirse su ciclo de 30 días. Hasta la fecha de eliminación, la Academia puede pedir a Gafda, por los canales de soporte, una copia de sus datos en formato de hoja de cálculo. El plazo de 60 días de la cláusula 9.3 no se aplica a la prueba.\n',
     ],
     [
       '9.3. Al terminar, la Academia tiene **60 días**',

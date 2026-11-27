@@ -71,6 +71,15 @@ export const TRIAL_STUDENT_LIMIT: number = trialStudentLimit();
  */
 export const UNPAID_TRIAL_DELETE_DAYS = 15;
 
+/**
+ * B29 (decision 62, user, 27-nov-2026): on the suspension day Gafda powers off the web, the API,
+ * the crons and Redis of an unpaid trial (`scripts/deploy/trial-power.mjs off`); only Postgres
+ * stays on, so nobody (staff or families) can enter during the 15 days before the deletion.
+ */
+export function unpaidTrialPowerOffDate(accessUntil: string): string {
+  return addDaysIso(accessUntil, 1);
+}
+
 /** Day an unpaid trial is deleted: `accessUntil` (last day of the trial) + 1 + 15. */
 export function unpaidTrialDeletionDate(accessUntil: string): string {
   return addDaysIso(accessUntil, 1 + UNPAID_TRIAL_DELETE_DAYS);
