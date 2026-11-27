@@ -3,3 +3,12 @@ pre-commit:
     biome:
       glob: "*.{js,ts,tsx,mjs,cjs,json,jsonc,css}"
       run: pnpm biome check --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+
+# B27 (decision 58): main and academia/* are never deleted or rewritten, main never takes
+# academy commits and an academy branch only changes the brand files. The CI job
+# `branch-guard` repeats the checks on GitHub (this hook can be skipped with --no-verify).
+pre-push:
+  commands:
+    branch-guard:
+      run: node scripts/git/branch-guard.mjs pre-push {1}
+      use_stdin: true

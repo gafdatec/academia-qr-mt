@@ -76,6 +76,23 @@ jobs:
       - run: pnpm --filter @alq/api test:e2e
       - run: pnpm build
 
+  # B27 (decision 58): branch guard on GitHub (the pre-push hook can be skipped with --no-verify).
+  # main: no forced push and no commits of an academy branch; academia/**: no forced push and only
+  # brand files changed against main (a red run also stops Railway "Wait for CI"). PRs from
+  # academia/* fail. Full history and every branch are fetched to compare against them.
+  branch-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/git/branch-guard.test.mjs
+      - run: node scripts/git/branch-guard.mjs ci
+
   # F13 (decision 22): end-to-end tests of the real system in a job of their own, in parallel
   # with `ci` (same push, about the same wall time). Production build of the web (`next start`)
   # in front of the built API, PostgreSQL and Redis with the demo seed; Playwright Chromium
