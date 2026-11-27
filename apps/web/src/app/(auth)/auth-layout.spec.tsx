@@ -21,3 +21,21 @@ describe('AuthLayout (F23)', () => {
     expect(screen.queryByText(/encargo/i)).toBeNull();
   });
 });
+
+describe('AuthLayout (F31)', () => {
+  it('uses a brand-color panel (no club stripes) that is decorative for screen readers', () => {
+    render(
+      <AuthLayout>
+        <h1>Ingresa a tu cuenta</h1>
+      </AuthLayout>,
+    );
+    const panel = screen.getByTestId('auth-panel');
+    expect(panel.getAttribute('aria-hidden')).toBe('true');
+    expect(panel.className).not.toContain('bg-stripes');
+    expect(panel.className).toContain('bg-brand-900');
+    // The form stays outside the decorative panel.
+    expect(panel.contains(screen.getByRole('heading', { name: 'Ingresa a tu cuenta' }))).toBe(
+      false,
+    );
+  });
+});

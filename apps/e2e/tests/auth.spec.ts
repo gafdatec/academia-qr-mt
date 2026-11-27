@@ -61,3 +61,20 @@ test.describe('primer ingreso del administrador del sistema', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Hola');
   });
 });
+
+test.describe('panel de la marca en el ingreso (F31)', () => {
+  test('escritorio: tarjetas flotantes visibles; celular: solo la franja con la marca', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/ingresar');
+    const cards = page.getByTestId('auth-panel').locator('[data-float]');
+    await expect(cards).toHaveCount(7);
+    for (const card of await cards.all()) await expect(card).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ingresar' })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(cards.first()).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Ingresar' })).toBeVisible();
+  });
+});
