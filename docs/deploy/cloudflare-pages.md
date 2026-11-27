@@ -72,3 +72,28 @@ Definición de hecho (desde raíz limpia):
 ```bash
 pnpm lint && pnpm typecheck && pnpm test && pnpm build && bash scripts/verify-f30.sh
 ```
+## Registro de academias (B28): Function `/api/registro`
+
+La carpeta `functions/` de la raíz del repo (raíz del proyecto Pages) agrega `POST /api/registro`. Pages la compila en cada despliegue; el resto del sitio sigue siendo estático (solo esa ruta cuenta en el cupo de Functions). Código y detalle: `docs/modules/b28-signup-intake.md`.
+
+**Una sola vez, antes de publicar el formulario (F32):**
+
+1. **Turnstile** (Cloudflare → Turnstile → *Add widget*, gratis): nombre `acadexy-registro`, hostnames `acadexy.app` y `www.acadexy.app`, modo *Managed*. Copia la *Site key* (pública) y la *Secret key*.
+2. **Resend** → *API Keys* → *Create*: nombre `acadexy-site`, permiso **Sending access**, dominio **solo `notificaciones.acadexy.app`**. Es una clave aparte de la de las academias: si se filtra, se revoca sin tocar ninguna instalación. Pégala directo en Pages, nunca en el chat ni en el repo.
+3. Pages → proyecto `acadexy` → *Settings* → *Variables and Secrets* → **Production**:
+
+| Variable | Tipo | Valor |
+|---|---|---|
+| `RESEND_API_KEY` | Secreto | clave `acadexy-site` |
+| `TURNSTILE_SECRET_KEY` | Secreto | *Secret key* del widget |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Texto | *Site key* del widget (se usa al compilar, F32) |
+| `ALLOWED_ORIGINS` | Texto | `https://acadexy.app,https://www.acadexy.app` |
+| `SIGNUP_MAIL_FROM` | Texto | `Acadexy <registro@notificaciones.acadexy.app>` |
+| `SIGNUP_MAIL_TO` | Texto | `gafdatec@gmail.com` |
+
+4. *Deployments* → *Retry deployment* (o un push a `main`). Sin alguna variable, la Function responde 503 y el formulario ofrece WhatsApp.
+5. **Límite por IP (obligatorio antes de publicar el formulario, auditoría B28-A M-1):** zona `acadexy.app` → *Security* → *WAF* → *Rate limiting rules* (el plan Free trae 1 regla): ruta igual a `/api/registro`, método POST, 5 solicitudes cada 10 s por IP → bloquear 10 s.
+
+**Prueba local de punta a punta:** `pnpm --filter @alq/shared build && pnpm --filter @alq/site build` y luego `pnpm dlx wrangler@4 pages dev apps/site/out --binding TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA ...` con las claves de prueba de Turnstile (sitio `1x00000000000000000000AA`, siempre pasa) y `ALLOWED_ORIGINS=http://localhost:8788,https://example.com` (con las claves de prueba, Turnstile responde el hostname `example.com`). Sin `RESEND_API_KEY` real responde 502 (esperado).
+
+**Cupo de Resend:** el plan gratis (100/día, 3 000/mes) se comparte con la primera academia; al pasar a Pro (US$20) desaparece el tope diario.
