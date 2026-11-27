@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.53 · 27-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.54 · 27-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.54 (F33):** **avisos del apagado de la prueba** (decisión 63; sin cambios de API, base de datos ni dependencias). "Mi plan" muestra durante la prueba las dos fechas reales (`trialTimelineText`: apagado al día siguiente de la prueba y borrado 15 días después); el aviso del panel pasa a advertencia en los últimos 3 días (`TRIAL_WARNING_DAYS`) y dice que ese día nadie podrá ingresar, tampoco las familias; la pantalla de suspensión de una prueba no pagada ya no promete que el portal de las familias sigue funcionando; la pregunta frecuente del sitio explica el apagado. Detalle: `docs/modules/f33-trial-power-off-notice.md`.
 >
 > **Cambios v2.53 (B29):** **apagado de las pruebas no pagadas** (decisión 62; sin cambios de API, base de datos ni dependencias). `scripts/deploy/trial-power.mjs` (`status`, `off`, `on`; reglas en `trial-power-lib.mjs`): el día de la suspensión quita el último despliegue (`railway down`) de los 4 cron, `web`, `api` y `Redis`, nunca `Postgres` ni los volúmenes; se niega antes de ese día, sin la fecha de inicio de la prueba o sin `--unpaid`; `on` los vuelve a desplegar en orden inverso si la academia paga. `@alq/shared`: `unpaidTrialPowerOffDate`. Términos 1.1 (aún no vigentes) cláusula 4.5: la Plataforma se apaga al suspenderse y se vuelve a encender si se contrata dentro de los 15 días (huella actualizada). Runbook `primera-instalacion.md` §14. Detalle: `docs/modules/b29-trial-power-off.md`.
 >
@@ -699,6 +701,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F29** | Pantallas de la prueba gratis: tope de 80 alumnos en "Mi plan", avisos y mensaje del límite; fecha de borrado de las pruebas no pagadas (15 días tras la suspensión); sitio con "7 días gratis con hasta 80 alumnos" y botones "Elegir el plan X" · **Implementado en F29** | B24, F27 |
 | **F31** | Ingreso con el panel de la marca: degradado del color de la academia y tarjetas flotantes animadas con GSAP (asistencia, correo al apoderado, cuota vencida, fotos de deportes), sin las franjas del club original · **Implementado en F31** | F25, F28 |
 | **F32** | Formulario de registro en el sitio (`/registro`) con Turnstile, borrador local y respaldo por WhatsApp; aviso de privacidad del registro; botones de prueba y planes al formulario · **Implementado en F32** | B28 |
+| **F33** | Avisos del apagado de la prueba: fechas de apagado y borrado en "Mi plan", aviso de advertencia los últimos 3 días, pantalla de suspensión y pregunta del sitio · **Implementado en F33** | B29 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -797,6 +800,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 61. **Formulario de registro en el sitio** (27-nov-2026, F32; pedido del usuario): el formulario de datos de la academia pasa al sitio de Acadexy y se envía en línea (B28) en vez de por WhatsApp; WhatsApp queda como respaldo. Como el formulario recoge datos personales de quien contrata (DNI o RUC, domicilio), lleva su propio aviso de privacidad (Gafda es responsable de esos datos; se borran al año si no contrata), pendiente de revisión del abogado.
 
 62. **Apagar las pruebas no pagadas** (27-nov-2026, B29; pedido del usuario): una prueba que no pagó se apaga el día de su suspensión para que no consuma Railway durante los 15 días previos al borrado (antes seguía encendida con el personal suspendido). Se conserva Postgres para poder reactivar sin pérdida si la academia paga en ese plazo. Consecuencia aceptada: mientras está apagada nadie entra (tampoco las familias ni "Mi plan"), por eso los avisos con las fechas se dan antes, durante la prueba (F33). Por ahora es un paso manual de Gafda con el script; automático después con el Panel Acadexy.
+
+63. **Avisar el apagado antes** (27-nov-2026, F33; consecuencia de la decisión 62): como una prueba apagada no muestra nada, las fechas de apagado y de borrado se dan durante la prueba ("Mi plan" y un aviso más fuerte los últimos 3 días). El aviso sigue siendo solo para el admin del sistema, como el resto de avisos del plan.
 
 **Abiertas:**
 

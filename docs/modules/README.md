@@ -8,3 +8,4 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `b28-signup-intake.md` — signup from the site: Pages Function `/api/registro`, Turnstile, Resend, `<slug>.json` to Gafda, B28.
 - `f32-signup-form.md` — signup form `/registro` + privacy notice `/legal/registro` on the site, F32.
 - `b29-trial-power-off.md` — power off an unpaid trial on its suspension day (`trial-power.mjs`), B29.
+- `f33-trial-power-off-notice.md` — trial notices with the power-off and deletion dates (Mi plan, banner, suspended screen, site FAQ), F33.
