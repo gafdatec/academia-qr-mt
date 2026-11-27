@@ -84,7 +84,9 @@ describe('academy profile by customer type (decision 38)', () => {
       phone: '987654321',
     };
     expect(issues(person)).toEqual([]);
-    expect(issues({ ...person, documentCheck: undefined })).toContain('documentCheck');
+    // F32 fix 1: the check character is optional; a wrong one is still rejected.
+    expect(issues({ ...person, documentCheck: undefined })).not.toContain('documentCheck');
+    expect(issues({ ...person, documentCheck: '7' })).toContain('documentCheck');
     expect(issues({ ...person, documentType: 'RUC', documentNumber: '10123456789' })).toContain(
       'documentType',
     );

@@ -98,7 +98,7 @@ describe('headers consistency: _headers vs Caddyfile', () => {
 
   // Expected CSP value from Caddyfile
   const EXPECTED_CSP =
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
 
   it('CSP matches exactly between _headers and Caddyfile', () => {
     const cspHeaders = headers.get('/*')?.get('content-security-policy');

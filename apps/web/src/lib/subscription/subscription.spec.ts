@@ -117,7 +117,6 @@ const person: AcademyProfileForm = {
   ...newAcademyProfileForm(),
   legalName: 'Rosa Quispe Huamán',
   documentNumber: '12345678',
-  documentCheck: 'e',
   address: 'Jr. Lima 123, El Tambo, Huancayo, Junín',
   email: 'rosa@example.com',
   phone: '964 123 456',
@@ -131,19 +130,15 @@ const errorsOf = (form: AcademyProfileForm) => {
 };
 
 describe('academy profile form (decisions 37–38)', () => {
-  it('accepts a person with DNI and the check letter or digit; the API schema agrees', () => {
-    for (const check of ['e', '1']) {
-      const parsed = academyProfileFormSchema.parse({ ...person, documentCheck: check });
-      const payload = toAcademyProfilePayload(parsed);
-      expect(payload).toMatchObject({ documentType: 'DNI', documentNumber: '12345678' });
-      expect(payload.representativeName).toBeUndefined();
-      expect(AcademyProfileInputSchema.safeParse(payload).success).toBe(true);
-    }
+  it('accepts a person with DNI without the check character (F32 fix 1); the API agrees', () => {
+    const payload = toAcademyProfilePayload(academyProfileFormSchema.parse(person));
+    expect(payload).toMatchObject({ documentType: 'DNI', documentNumber: '12345678' });
+    expect(payload.documentCheck).toBeUndefined();
+    expect(payload.representativeName).toBeUndefined();
+    expect(AcademyProfileInputSchema.safeParse(payload).success).toBe(true);
   });
 
-  it('catches a DNI typo through the check character, in Spanish', () => {
-    expect(errorsOf({ ...person, documentCheck: '7' }).documentCheck).toMatch(/No coincide/);
-    expect(errorsOf({ ...person, documentCheck: '' }).documentCheck).toMatch(/después del número/);
+  it('checks the DNI length in Spanish', () => {
     expect(errorsOf({ ...person, documentNumber: '1234' }).documentNumber).toBe(
       'El DNI tiene 8 dígitos.',
     );
@@ -181,19 +176,18 @@ describe('academy profile form (decisions 37–38)', () => {
       ...company,
       representativeName: 'Luis Quispe Rojas',
       representativeDocumentNumber: '70000001',
-      representativeDocumentCheck: 'J',
     };
     const payload = toAcademyProfilePayload(academyProfileFormSchema.parse(full));
     expect(payload).toMatchObject({
       representativeDocumentType: 'DNI',
       representativeDocumentNumber: '70000001',
-      representativeDocumentCheck: 'J',
     });
+    expect(payload.representativeDocumentCheck).toBeUndefined();
     expect(payload.documentCheck).toBeUndefined();
     expect(AcademyProfileInputSchema.safeParse(payload).success).toBe(true);
   });
 
-  it('starts an edit from the saved profile but asks the DNI check again', () => {
+  it('starts an edit from the saved profile', () => {
     const values = academyProfileFormValues({
       customerType: 'PERSON',
       legalName: 'Rosa Quispe',
@@ -209,7 +203,8 @@ describe('academy profile form (decisions 37–38)', () => {
       updatedAt: '2026-11-22T15:00:00.000Z',
       updatedBy: null,
     });
-    expect(values).toMatchObject({ documentNumber: '12345678', documentCheck: '' });
+    expect(values).toMatchObject({ documentNumber: '12345678' });
+    expect(values).not.toHaveProperty('documentCheck');
   });
 });
 

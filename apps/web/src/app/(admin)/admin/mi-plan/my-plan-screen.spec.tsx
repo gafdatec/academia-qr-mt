@@ -156,18 +156,20 @@ describe('MyPlanScreen (F22)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Completar datos' }));
     dialog = await screen.findByRole('dialog', { name: 'Datos de facturación y contrato' });
     typeInto('Nombre completo', 'Rosa Quispe Huamán', dialog);
-    typeInto('Número', '12345678', dialog);
-    typeInto('Dígito', '7', dialog);
+    typeInto('Número', '1234', dialog);
     typeInto('Dirección', 'Jr. Lima 123, El Tambo, Huancayo, Junín', dialog);
     typeInto('Correo', 'rosa@example.com', dialog);
     typeInto('Teléfono', '964123456', dialog);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar datos' }));
-    expect(await within(dialog).findByText(/No coincide con el número de DNI/)).toBeTruthy();
-    typeInto('Dígito', 'e', dialog);
+    expect(await within(dialog).findByText('El DNI tiene 8 dígitos.')).toBeTruthy();
+    // F32 fix 1: no "Dígito" field anymore.
+    expect(within(dialog).queryByLabelText('Dígito')).toBeNull();
+    typeInto('Número', '12345678', dialog);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar datos' }));
     expect(await screen.findByText(/Ya puedes activar la licencia/)).toBeTruthy();
     const put = calls.find((c) => c.method === 'PUT');
-    expect(put?.body).toMatchObject({ documentType: 'DNI', documentCheck: 'E' });
+    expect(put?.body).toMatchObject({ documentType: 'DNI', documentNumber: '12345678' });
+    expect(put?.body).not.toHaveProperty('documentCheck');
     expect(AcademyProfileInputSchema.safeParse(put?.body).success).toBe(true);
   });
 
