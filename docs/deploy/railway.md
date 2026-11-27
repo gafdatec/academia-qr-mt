@@ -4,15 +4,18 @@
 > servicios nuevos (Config as Code está obsoleto y deja de leerse el 01-dic-2026), así que cada ajuste se hace en
 > el panel o con el conector de Railway **y se anota aquí**. Valores secretos: nunca en este
 > archivo, ni en el repo, ni en el chat.
+>
+> **B26:** el orden paso a paso para instalar una academia nueva (y el script que lo comprueba,
+> `scripts/deploy/check-install.mjs`) está en `docs/deploy/primera-instalacion.md`.
 
 ## 1. Proyecto
 
 | Ajuste | Valor |
 |---|---|
-| Workspace / proyecto | `GafdaTec's Projects` / `academia-qr` |
+| Workspace / proyecto | `Acadexy` (plan **Pro**, pagos aparte de Alianza Lima) / **un proyecto por academia**: `acq-<INSTANCE_ID>` (B26) |
 | Entorno | `production` (sin entornos por PR) |
 | Región | US East (Virginia) en todos los servicios; buckets en `iad` |
-| Repo | `gafdatec/academia-qr`, rama `main`, **Wait for CI** activado (se despliega solo si el CI de GitHub pasa) |
+| Repo | `gafdatec/academia-qr`, rama **`academia/<INSTANCE_ID>`** (su marca, B26; el CI corre en esas ramas), **Wait for CI** activado (se despliega solo si el CI de GitHub pasa) |
 | Root directory | `/` en todos los servicios (monorepo; cada Dockerfile se construye desde la raíz) |
 
 ## 2. Servicios
@@ -21,7 +24,6 @@
 |---|---|---|---|---|---|---|
 | `api` | `apps/api/Dockerfile` | (CMD de la imagen) | `node /opt/db/scripts/deploy-db.mjs` | `/api/v1/health/ready` | — | `apps/api/**`, `packages/**`, `pnpm-lock.yaml` |
 | `web` | `apps/web/Dockerfile` | (CMD) | — | `/healthz` | — | `apps/web/**`, `packages/shared/**`, `packages/config/**`, `pnpm-lock.yaml` |
-| `landing` | `apps/landing/Dockerfile` | (CMD, Caddy) | — | `/` | — | `apps/landing/**` |
 | `cron-billing` | `docker/ops/Dockerfile` | `ops.sh billing` | — | — | `5 5 * * *` (00:05 Lima) | `docker/ops/**` |
 | `cron-maintenance` | `docker/ops/Dockerfile` | `ops.sh maintenance` | — | — | `30 8 * * *` (03:30 Lima) | `docker/ops/**` |
 | `cron-reminders` | `docker/ops/Dockerfile` | `ops.sh reminders` | — | — | `0 13 * * *` (08:00 Lima) | `docker/ops/**` |
@@ -36,7 +38,7 @@
 - El cron mínimo de Railway es cada 5 minutos y la hora puede variar unos minutos: **no hay cron de correos**; la API despacha el outbox tras cada commit y cada 30 s dentro del proceso (`MAIL_AUTO_DISPATCH`). `ops.sh email` existe para uso manual.
 - `cron-maintenance` también **borra del bucket `student-photos` las fotos de alumnos eliminados** que quedaron (fallo del bucket al eliminar, o datos anteriores a B16); la salida JSON trae `deletedStudentPhotosRemoved`.
 - **B19 · `cron-purge`** (`POST /cron/purge`): avisa al admin del sistema 30 días antes y anonimiza a los alumnos que dejaron la academia hace 2 años (y a sus apoderados sin otros hijos); los pagos guardan al pagador 5 años. Salida JSON solo con conteos (`noticed`, `students`, `guardians`, `payments`, `photoErrors`, `remaining`). Para revisar sin cambiar nada: `POST /cron/purge?dryRun=1`. Si `EMAIL_ENABLED_TEMPLATES` está definido a mano, agregar `RETENTION_NOTICE`. Las copias de seguridad conservan datos anonimizados hasta `BACKUP_RETENTION_DAYS` (30).
-- Solo `web` y `landing` tienen dominio. La API se alcanza por `http://api.railway.internal:4000` (red privada, WireGuard).
+- Solo `web` tiene dominio (el sitio de venta está en Cloudflare Pages, §11). La API se alcanza por `http://api.railway.internal:4000` (red privada, WireGuard).
 
 ## 3. Variables
 
@@ -91,8 +93,6 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 | `API_INTERNAL_URL` | `http://api.railway.internal:4000` |
 | `PHOTO_STORAGE_ORIGIN` | `https://<BUCKET>.<host de ENDPOINT>` del bucket `student-photos` (origen de las URLs firmadas) |
 
-**`landing`**: `NEXT_PUBLIC_SITE_URL=https://academia.example.com`. Sin `NEXT_PUBLIC_SITE_INDEXING` la web pública **no se indexa** (robots `Disallow: /`, `noindex`). Para publicarla: `NEXT_PUBLIC_SITE_INDEXING=on` y redesplegar.
-
 **`cron-*`**: `API_INTERNAL_URL=http://api.railway.internal:4000`, `CRON_SECRET=${{shared.CRON_SECRET}}`.
 
 **`db-backup`**: `DIRECT_URL=${{Postgres.DATABASE_URL}}`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` = referencias `${{db-backups.…}}`; `BACKUP_RETENTION_DAYS=30`.
@@ -130,7 +130,7 @@ Notas:
 - Una academia que ya tiene su propia web (como la landing de F14) puede seguir con su dominio y apuntar `sistema.<su dominio>` a su `web`; en ese caso `APP_URL` usa ese dominio.
 - En la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar el CNAME de `@` en amarillo aunque funcione. No borrar y volver a crear un dominio muchas veces (Let's Encrypt limita 5 certificados por semana).
 
-**Resend (correo de envío, sin buzón; B21 + B25, decisiones 45 y 55):** una sola cuenta de Gafda E.I.R.L. y **un solo subdominio de envío para todas las academias** (`notificaciones.acadexy.app`). Se configura **una vez**: en Resend, *Domains → Add domain* `notificaciones.acadexy.app` (región `us-east-1`), y copiar en Cloudflare los registros que muestra (MX y TXT SPF en `send.notificaciones`, TXT DKIM en `resend._domainkey.notificaciones`), sin proxy. Agregar además un DMARC `_dmarc.notificaciones` con `v=DMARC1; p=none` para empezar. El subdominio **no recibe correo de personas**: el MX de `send.` solo sirve para rebotes.
+**Resend (correo de envío, sin buzón; B21 + B25, decisiones 45 y 55):** una sola cuenta de Gafda E.I.R.L. y **un solo subdominio de envío para todas las academias** (`notificaciones.acadexy.app`). Se configura **una vez**: en Resend, *Domains → Add domain* `notificaciones.acadexy.app` (región São Paulo, `sa-east-1`; hecho el 26-nov-2026), y copiar en Cloudflare los registros que muestra (MX y TXT SPF en `send.notificaciones`, TXT DKIM en `resend._domainkey.notificaciones`), sin proxy. Agregar además un DMARC `_dmarc.notificaciones` con `v=DMARC1; p=none` para empezar. El subdominio **no recibe correo de personas**: el MX de `send.` solo sirve para rebotes.
 - **Academia nueva:** no se toca el DNS del correo. Basta con `MAIL_FROM` (su nombre + `<INSTANCE_ID>@notificaciones…`), `MAIL_REPLY_TO` (su correo real) y la misma `RESEND_API_KEY`. Resend acepta cualquier dirección dentro del dominio verificado: no hay buzones que crear.
 - **No usar el dominio propio de la academia** como remitente: habría que verificar sus DNS en Resend y depender de que los configure bien.
 - **Sin duplicados:** la API manda el id de la fila del outbox como `Idempotency-Key` (Resend lo recuerda 24 h): un reintento tras un corte de red no envía dos veces.
@@ -146,7 +146,7 @@ Notas:
 
 ## 6. Primer despliegue (orden)
 
-1. Crear Postgres, Redis y los buckets; luego `api` (variables + pre-deploy), `web`, `landing` y los cron.
+1. Crear Postgres, Redis y los buckets; luego `api` (variables + pre-deploy), `web` y los cron (detalle y comprobaciones: `primera-instalacion.md`).
 2. Primer despliegue de `api`: el log del pre-deploy debe mostrar `deploy-db: OK` y `system admin created`.
 3. Dominios + DNS; esperar el certificado.
 4. Ingresar en `https://<INSTANCE_ID>.acadexy.app` con `SEED_ADMIN_EMAIL`, cambiar la contraseña, y **borrar `SEED_ADMIN_PASSWORD`** de `api`.
@@ -180,7 +180,7 @@ Notas:
 
 ## 9. Costos (aproximados)
 
-Railway cobra USD 10 por GB de RAM al mes y USD 20 por vCPU al mes, por minuto de uso. En reposo (API ~0,2 GB, web ~0,15 GB, Postgres ~0,1 GB, Redis y landing ~0,02 GB) son unos USD 6–10 al mes en Hobby. Los cron cobran solo los segundos que corren. Buckets: USD 0,015 por GB-mes. Trial: 0,5 GB de RAM por servicio y volúmenes de 0,5 GB; al terminar el trial los servicios se detienen y los buckets quedan inaccesibles hasta pasar a Hobby.
+Railway cobra USD 10 por GB de RAM al mes y USD 20 por vCPU al mes, por minuto de uso. En reposo (API ~0,2 GB, web ~0,15 GB, Postgres ~0,1 GB, Redis ~0,02 GB) son unos USD 6–10 al mes por academia. El workspace Acadexy está en **Pro** (USD 20 al mes que incluyen USD 20 de consumo). Los cron cobran solo los segundos que corren. Buckets: USD 0,015 por GB-mes. Trial: 0,5 GB de RAM por servicio y volúmenes de 0,5 GB; al terminar el trial los servicios se detienen y los buckets quedan inaccesibles hasta pasar a Hobby.
 
 ## 10. Notas de seguridad (auditoría B14-B)
 

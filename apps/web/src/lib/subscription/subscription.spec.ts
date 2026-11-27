@@ -1,5 +1,6 @@
 import {
   AcademyProfileInputSchema,
+  BRAND,
   type LicenseHistoryItemDto,
   PLAN_CATALOG,
   type SubscriptionStatusDto,
@@ -249,7 +250,8 @@ describe('prices with IGV and plan moves (user review)', () => {
     const basic = PLAN_CATALOG[0];
     if (!basic) throw new Error('catalog');
     expect(upgradeMessage(basic, null, 'academia-x', false).replaceAll('\u00a0', ' ')).toBe(
-      'Hola, soy de Acadexy (instalación academia-x). Quiero contratar el plan Básico (hasta 80 alumnos, S/ 93.22 al mes con IGV).',
+      // B26: the academy brand (BRAND.name), so an academy branch keeps this spec green.
+      `Hola, soy de ${BRAND.name} (instalación academia-x). Quiero contratar el plan Básico (hasta 80 alumnos, S/ 93.22 al mes con IGV).`,
     );
   });
 

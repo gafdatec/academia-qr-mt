@@ -36,16 +36,20 @@ Usa solo logos que la academia te entregue y te autorice a usar.
 
 **Valores por defecto.** `apps/web/src/app/globals.css` guarda la paleta de la marca demo; al
 correr la app, el layout inyecta la paleta de la marca configurada. Si cambias `primaryColor` en
-el repositorio base, regenera esos valores para que el test que los compara siga en verde.
+el repositorio base o en la rama de una academia, regenera esos valores con
+`pnpm --filter @alq/shared build && node scripts/brand/sync-brand-css.mjs` (B26) para que el
+test que los compara siga en verde (`--check` solo comprueba).
 
 ## 2. Nueva academia (instalación propia)
 
-1. Crea su copia (rama o fork) y edita `brand.ts`.
+1. Crea su rama `academia/<INSTANCE_ID>` desde `main`, edita `brand.ts`, copia el logo y corre
+   `node scripts/brand/sync-brand-css.mjs` (B26; pasos completos en `docs/deploy/primera-instalacion.md` §3).
+   Nunca se fusiona en `main`; para actualizarla se fusiona `main` en ella.
 2. Genera claves **nuevas** para ella. Nunca reutilices las de otra academia: un QR de una
    academia sería válido en la otra.
    - `QR_SIGNING_PRIVATE_KEY`: `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`
-   - `NEXT_PUBLIC_QR_PUBLIC_KEY`: la que devuelve `GET /api/v1/qr/public-key` con esa clave.
-   - `JWT_ACCESS_SECRET`, `CRON_SECRET`: valores aleatorios nuevos.
+   - La clave pública no se configura: el escáner la pide a `GET /api/v1/qr/public-key` (sesión iniciada).
+   - `JWT_ACCESS_SECRET`, `CRON_SECRET`, `APP_DB_PASSWORD`: los genera Railway en cada proyecto (`${{ secret(…) }}`).
 3. Base de datos, Redis y bucket propios. Correo (B21, decisión 45): la misma cuenta de Resend (B25; antes Mailtrap) y el mismo subdominio de envío de Gafda E.I.R.L. (`notificaciones.acadexy.app`) para todas; `MAIL_FROM` = `Nombre de la academia <INSTANCE_ID@notificaciones…>` y `MAIL_REPLY_TO` = su correo real (ver `docs/deploy/railway.md` §3 y §5). Sin DNS nuevos.
 4. Datos iniciales: `SEED_DEMO=false` y un `SEED_ADMIN_*` real (ver `packages/database/.env.example`).
    Los alumnos y apoderados se cargan con la plantilla Excel (Carga masiva).

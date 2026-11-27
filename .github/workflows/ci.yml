@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # B26: academy branches (academia/<INSTANCE_ID>) need a CI run on push for Railway "Wait for CI".
+    branches: [main, "academia/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
