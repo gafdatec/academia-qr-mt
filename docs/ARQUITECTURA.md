@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.52 · 27-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.53 · 27-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.53 (B29):** **apagado de las pruebas no pagadas** (decisión 62; sin cambios de API, base de datos ni dependencias). `scripts/deploy/trial-power.mjs` (`status`, `off`, `on`; reglas en `trial-power-lib.mjs`): el día de la suspensión quita el último despliegue (`railway down`) de los 4 cron, `web`, `api` y `Redis`, nunca `Postgres` ni los volúmenes; se niega antes de ese día, sin la fecha de inicio de la prueba o sin `--unpaid`; `on` los vuelve a desplegar en orden inverso si la academia paga. `@alq/shared`: `unpaidTrialPowerOffDate`. Términos 1.1 (aún no vigentes) cláusula 4.5: la Plataforma se apaga al suspenderse y se vuelve a encender si se contrata dentro de los 15 días (huella actualizada). Runbook `primera-instalacion.md` §14. Detalle: `docs/modules/b29-trial-power-off.md`.
 >
 > **Cambios v2.52 (F32):** **formulario de registro en el sitio** (decisión 61; sin cambios de API, base de datos ni dependencias). `/registro` reemplaza al formulario suelto "Datos de tu academia": prueba gratis o contratar, plan (preseleccionado con `?plan=`), quién contrata con las reglas de "Mi plan", marca de la academia, accesos y protección de datos; valida con el esquema de B28 (`lib/signup-form.ts`), guarda un borrador en el navegador y envía a `/api/registro` con Turnstile; si no se puede, ofrece WhatsApp y copiar el resumen. Aviso de privacidad del registro en `/legal/registro` (`registro-1.0`). La CSP del sitio (`_headers` = `Caddyfile`) permite `challenges.cloudflare.com` para el script y el iframe de Turnstile. Los botones de prueba y de planes llevan a `/registro`. Arreglo 1: ya no se pide el dígito del DNI (ni en `/registro` ni en "Mi plan"); el esquema compartido lo acepta opcional y lo valida solo si llega. Detalle: `docs/modules/f32-signup-form.md`.
 >
@@ -664,6 +666,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **B26** | Guía de la primera instalación en Railway (workspace Pro, proyecto y rama por academia, variables, subdominio, correo, licencia, cron) + `check-install.mjs` (preflight, vars, verify, mail) + `sync-brand-css.mjs`; CI en las ramas de academia · **Implementado en B26** | B14, B17, B21, B25, F30 |
 | **B27** | Guardia de ramas sin reglas de GitHub: hook `pre-push` (lefthook) + job `branch-guard` del CI con `scripts/git/branch-guard.mjs` (sin borrar ni reescribir `main`/`academia/*`, `main` sin commits de academias, ramas de academia solo con archivos de marca) · **Implementado en B27** | B26 |
 | **B28** | Registro de academias desde el sitio: Pages Function `/api/registro` con Turnstile y Resend; JSON `acadexy.signup/1` (`<slug>.json`) al correo de Gafda para el futuro Panel Acadexy · **Implementado en B28** | F30, B25 |
+| **B29** | Apagado de las pruebas no pagadas el día de la suspensión (`trial-power.mjs`: cron, web, api y Redis; Postgres se conserva hasta el borrado) y encendido si pagan; cláusula 4.5 de los Términos 1.1 · **Implementado en B29** | B26, F29 |
 | **F1** | Next.js base: Tailwind 4, shadcn/ui, tema, api-client, TanStack Query, login/recuperar | B4 |
 | **F2** | Layout admin: sidebar por rol, selector de local, notificaciones, dashboard + búsqueda inteligente | F1, B12* |
 | **F3** | Locales (ubicación/mapa) y usuarios | F2, B5 |
@@ -792,6 +795,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 60. **Registro desde el sitio** (27-nov-2026, B28; pedido del usuario): las academias llenan sus datos en el sitio y Gafda recibe un correo con `<nombre-de-la-academia>.json`, pensado para importarlo en el Panel Acadexy (antes Panel GafdaTec). Como el sitio es estático y no hay una API central (cada academia tiene la suya), lo recibe una Pages Function del mismo proyecto (gratis) que envía con Resend desde `notificaciones.acadexy.app`, con una clave propia (`acadexy-site`, solo envío). Contra el abuso: Turnstile, campo trampa, origen, tamaño y una regla opcional de límite por IP. No se guarda nada en servidores de Acadexy: el registro queda solo en el correo de Gafda.
 
 61. **Formulario de registro en el sitio** (27-nov-2026, F32; pedido del usuario): el formulario de datos de la academia pasa al sitio de Acadexy y se envía en línea (B28) en vez de por WhatsApp; WhatsApp queda como respaldo. Como el formulario recoge datos personales de quien contrata (DNI o RUC, domicilio), lleva su propio aviso de privacidad (Gafda es responsable de esos datos; se borran al año si no contrata), pendiente de revisión del abogado.
+
+62. **Apagar las pruebas no pagadas** (27-nov-2026, B29; pedido del usuario): una prueba que no pagó se apaga el día de su suspensión para que no consuma Railway durante los 15 días previos al borrado (antes seguía encendida con el personal suspendido). Se conserva Postgres para poder reactivar sin pérdida si la academia paga en ese plazo. Consecuencia aceptada: mientras está apagada nadie entra (tampoco las familias ni "Mi plan"), por eso los avisos con las fechas se dan antes, durante la prueba (F33). Por ahora es un paso manual de Gafda con el script; automático después con el Panel Acadexy.
 
 **Abiertas:**
 
