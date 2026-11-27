@@ -3,8 +3,9 @@ import type { CustomerDocumentType } from './license.js';
 
 /**
  * Academy legal profile (B17, decisions 37–38): who signs the contract with Gafda. Formats are
- * validated here (RUC módulo 11, DNI check digit printed on the card, CE format); the identity
- * itself is confirmed by Gafda against the payment.
+ * validated here (RUC módulo 11, DNI 8 digits, CE format); the identity itself is confirmed by
+ * Gafda against the payment. F32 fix 1 (user, 27-nov-2026): the DNI check character is no longer
+ * asked (most people do not remember it); if a client still sends it, it must match.
  */
 export const CUSTOMER_TYPES = ['PERSON', 'PERSON_WITH_RUC', 'COMPANY'] as const;
 export type CustomerType = (typeof CUSTOMER_TYPES)[number];
@@ -72,7 +73,7 @@ export const AcademyProfileInputSchema = z
     /** PERSON only: DNI or CE. The others always use RUC. */
     documentType: z.enum(['DNI', 'CE', 'RUC']),
     documentNumber: upper(12),
-    /** DNI only: check character printed on the card. */
+    /** DNI only, optional: check character printed on the card (validated when sent). */
     documentCheck: upper(1).optional(),
     address: text(10, 300),
     /** COMPANY only. */
@@ -166,8 +167,7 @@ function checkIdentity(
     issue(`${prefix}Number`, 'must be 8 digits');
     return;
   }
-  if (!check) issue(`${prefix}Check`, 'type the character printed after the DNI number');
-  else if (!isValidDniCheck(number, check)) {
+  if (check && !isValidDniCheck(number, check)) {
     issue(`${prefix}Check`, 'does not match the DNI number (check for a typo)');
   }
 }

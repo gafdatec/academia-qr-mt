@@ -1,4 +1,4 @@
-import { START_STEPS, WA_DEMO, WA_TRIAL } from '@/content/site';
+import { REGISTER_PATH, START_STEPS, WA_DEMO } from '@/content/site';
 
 /** How a trial becomes a paid academy (B17: same installation, license activated in "Mi plan"). */
 export function Start({ demo, trialDays }: { demo: string | null; trialDays: number }) {
@@ -36,8 +36,8 @@ export function Start({ demo, trialDays }: { demo: string | null; trialDays: num
                 Pedir una demostración
               </a>
             )}
-            <a className="btn btn-brand" href={WA_TRIAL} target="_blank" rel="noopener">
-              Pedir mi prueba gratis
+            <a className="btn btn-brand" href={REGISTER_PATH}>
+              Registrar mi academia
             </a>
           </div>
         </div>

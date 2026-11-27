@@ -27,11 +27,8 @@ import {
 } from '@/lib/subscription/academy-profile-form';
 import { useSaveAcademyProfile } from '@/lib/subscription/subscription-api';
 
-const CHECK_HINT = 'En «Dígito» va el número o letra que está después del guion en el DNI.';
-
-/** Document row: type (people only), number and the DNI check character. */
-function docGrid(withType: boolean, withCheck: boolean): string {
-  if (withType && withCheck) return 'grid gap-4 sm:grid-cols-[11rem_1fr_6rem]';
+/** Document row: type (people only) and number. F32 fix 1: no DNI check character. */
+function docGrid(withType: boolean): string {
   if (withType) return 'grid gap-4 sm:grid-cols-[11rem_1fr]';
   return 'grid gap-4 sm:max-w-xs';
 }
@@ -137,7 +134,7 @@ export function AcademyProfileDialog({
           >
             {(c) => <Input {...c} {...register('legalName')} maxLength={200} autoComplete="off" />}
           </FormField>
-          <div className={docGrid(person, person && docType === 'DNI')}>
+          <div className={docGrid(person)}>
             {person ? (
               <FormField id="profile-doc-type" label="Documento">
                 {(c) => (
@@ -151,7 +148,6 @@ export function AcademyProfileDialog({
             <FormField
               id="profile-doc-number"
               label={person ? 'Número' : 'RUC'}
-              hint={person && docType === 'DNI' ? CHECK_HINT : undefined}
               error={errors.documentNumber?.message}
             >
               {(c) => (
@@ -164,17 +160,6 @@ export function AcademyProfileDialog({
                 />
               )}
             </FormField>
-            {person && docType === 'DNI' ? (
-              <FormField
-                id="profile-doc-check"
-                label="Dígito"
-                error={errors.documentCheck?.message}
-              >
-                {(c) => (
-                  <Input {...c} {...register('documentCheck')} maxLength={1} autoComplete="off" />
-                )}
-              </FormField>
-            ) : null}
           </div>
         </FormSection>
 
@@ -198,7 +183,7 @@ export function AcademyProfileDialog({
                 />
               )}
             </FormField>
-            <div className={docGrid(true, repDocType === 'DNI')}>
+            <div className={docGrid(true)}>
               <FormField id="profile-rep-doc-type" label="Documento">
                 {(c) => (
                   <Select {...c} {...register('representativeDocumentType')}>
@@ -210,7 +195,6 @@ export function AcademyProfileDialog({
               <FormField
                 id="profile-rep-doc-number"
                 label="Número"
-                hint={repDocType === 'DNI' ? CHECK_HINT : undefined}
                 error={errors.representativeDocumentNumber?.message}
               >
                 {(c) => (
@@ -223,22 +207,6 @@ export function AcademyProfileDialog({
                   />
                 )}
               </FormField>
-              {repDocType === 'DNI' ? (
-                <FormField
-                  id="profile-rep-doc-check"
-                  label="Dígito"
-                  error={errors.representativeDocumentCheck?.message}
-                >
-                  {(c) => (
-                    <Input
-                      {...c}
-                      {...register('representativeDocumentCheck')}
-                      maxLength={1}
-                      autoComplete="off"
-                    />
-                  )}
-                </FormField>
-              ) : null}
             </div>
           </FormSection>
         ) : null}

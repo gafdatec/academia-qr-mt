@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { WA_TRIAL } from '@/content/site';
+import { REGISTER_PATH } from '@/content/site';
 import { gsap, MOTION_OK, useGSAP } from '@/lib/gsap';
 import { CourtLines } from './CourtLines';
 import { Logo } from './Logo';
@@ -83,7 +83,7 @@ export function Hero({ trialDays, trialStudents }: { trialDays: number; trialStu
               </li>
             </ul>
           </nav>
-          <a className="btn btn-brand btn-sm" href={WA_TRIAL} target="_blank" rel="noopener">
+          <a className="btn btn-brand btn-sm" href={REGISTER_PATH}>
             Prueba gratis
           </a>
         </header>
@@ -108,8 +108,8 @@ export function Hero({ trialDays, trialStudents }: { trialDays: number; trialStu
             alguien debe la cuota, lo sabes en la entrada.
           </p>
           <div className="hero-ctas" data-reveal>
-            <a className="btn btn-brand" href={WA_TRIAL} target="_blank" rel="noopener">
-              Pedir mi prueba de {trialDays} días
+            <a className="btn btn-brand" href={REGISTER_PATH}>
+              Empezar mi prueba de {trialDays} días
             </a>
             <a className="btn btn-ghost" href="#como-funciona">
               Ver cómo funciona

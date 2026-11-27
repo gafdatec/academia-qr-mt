@@ -1,4 +1,4 @@
-import { SITE, WA_DEMO, WA_TRIAL } from '@/content/site';
+import { REGISTER_PATH, SITE, WA_DEMO, WA_TRIAL } from '@/content/site';
 import { Logo } from './Logo';
 
 export function Footer({ year }: { year: number }) {
@@ -7,10 +7,13 @@ export function Footer({ year }: { year: number }) {
       <section className="section section-cta" aria-labelledby="cta-title">
         <div className="wrap cta">
           <h2 id="cta-title">Tu próxima clase puede empezar con asistencia automática.</h2>
-          <p>Escríbenos y preparamos la prueba gratis de tu academia.</p>
+          <p>Registra tu academia y preparamos tu prueba gratis.</p>
           <div className="hero-ctas">
-            <a className="btn btn-brand" href={WA_TRIAL} target="_blank" rel="noopener">
-              Pedir mi prueba por WhatsApp
+            <a className="btn btn-brand" href={REGISTER_PATH}>
+              Registrar mi academia
+            </a>
+            <a className="btn btn-ghost" href={WA_TRIAL} target="_blank" rel="noopener">
+              Pedirla por WhatsApp
             </a>
             <a className="btn btn-ghost" href={`mailto:${SITE.email}`}>
               Escribir a {SITE.email}

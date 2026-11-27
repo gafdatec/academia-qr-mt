@@ -28,6 +28,9 @@ export function waLink(message: string): string {
 export const WA_TRIAL = waLink(
   'Hola, quiero la prueba gratis de Acadexy para mi academia. ¿Qué datos necesitan?',
 );
+/** F32: the signup form of the site (B28 mails it to Gafda). */
+export const REGISTER_PATH = '/registro';
+
 export const WA_DEMO = waLink('Hola, quiero ver una demostración de Acadexy para mi academia.');
 
 export interface SportPhoto {
@@ -97,8 +100,8 @@ export const USE_STEPS = [
 
 export const START_STEPS = [
   {
-    title: 'Pide tu prueba',
-    text: 'Escríbenos por WhatsApp con el nombre de tu academia y tu correo.',
+    title: 'Registra tu academia',
+    text: 'Llena el formulario con los datos de tu academia (o escríbenos por WhatsApp).',
   },
   {
     title: 'Preparamos tu sistema',

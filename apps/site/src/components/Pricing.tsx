@@ -1,5 +1,5 @@
-import { waLink } from '@/content/site';
-import { choosePlanMessage, PRICING, SITE_PLANS } from '@/lib/plans';
+import { REGISTER_PATH } from '@/content/site';
+import { PRICING, SITE_PLANS } from '@/lib/plans';
 
 export function Pricing() {
   return (
@@ -38,9 +38,7 @@ export function Pricing() {
               <p className="plan-note">{p.note}</p>
               <a
                 className={`btn ${p.recommended ? 'btn-brand' : 'btn-ink'}`}
-                href={waLink(choosePlanMessage(p))}
-                target="_blank"
-                rel="noopener"
+                href={`${REGISTER_PATH}?plan=${p.id}`}
               >
                 Elegir el plan {p.name}
               </a>
