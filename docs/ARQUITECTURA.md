@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.54 · 27-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.55 · 28-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.55 (B30):** **catálogo firmado del Panel Acadexy** (decisión 64). `@alq/shared` `catalog.ts` (ACAT1, contrato 1.1.0 del panel); Pages Function `GET /api/catalogo` (KV `CATALOG_KV` + `LICENSE_PUBLIC_KEY`) y precios del sitio que se actualizan al cargar; en cada instalación, tabla singleton `plan_catalog_state` y `PlanCatalogService`: la tarea diaria `maintenance` descarga y verifica el catálogo (solo versiones mayores), "Mi plan" muestra precios, topes y cambios programados, y la prueba gratis usa el tope de Básico publicado. Nueva variable opcional `CATALOG_URL`. Detalle: `docs/modules/b30-plan-catalog.md`.
 >
 > **Cambios v2.54 (F33):** **avisos del apagado de la prueba** (decisión 63; sin cambios de API, base de datos ni dependencias). "Mi plan" muestra durante la prueba las dos fechas reales (`trialTimelineText`: apagado al día siguiente de la prueba y borrado 15 días después); el aviso del panel pasa a advertencia en los últimos 3 días (`TRIAL_WARNING_DAYS`) y dice que ese día nadie podrá ingresar, tampoco las familias; la pantalla de suspensión de una prueba no pagada ya no promete que el portal de las familias sigue funcionando; la pregunta frecuente del sitio explica el apagado. Detalle: `docs/modules/f33-trial-power-off-notice.md`.
 >
@@ -702,6 +704,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F31** | Ingreso con el panel de la marca: degradado del color de la academia y tarjetas flotantes animadas con GSAP (asistencia, correo al apoderado, cuota vencida, fotos de deportes), sin las franjas del club original · **Implementado en F31** | F25, F28 |
 | **F32** | Formulario de registro en el sitio (`/registro`) con Turnstile, borrador local y respaldo por WhatsApp; aviso de privacidad del registro; botones de prueba y planes al formulario · **Implementado en F32** | B28 |
 | **F33** | Avisos del apagado de la prueba: fechas de apagado y borrado en "Mi plan", aviso de advertencia los últimos 3 días, pantalla de suspensión y pregunta del sitio · **Implementado en F33** | B29 |
+| **B30** | Catálogo firmado del Panel Acadexy (ACAT1) en el sitio (`/api/catalogo` + KV) y en las instalaciones (tarea diaria, "Mi plan", tope de la prueba) · **Implementado en B30** | B17, B24, F27, PB4 (panel) |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -802,6 +805,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 62. **Apagar las pruebas no pagadas** (27-nov-2026, B29; pedido del usuario): una prueba que no pagó se apaga el día de su suspensión para que no consuma Railway durante los 15 días previos al borrado (antes seguía encendida con el personal suspendido). Se conserva Postgres para poder reactivar sin pérdida si la academia paga en ese plazo. Consecuencia aceptada: mientras está apagada nadie entra (tampoco las familias ni "Mi plan"), por eso los avisos con las fechas se dan antes, durante la prueba (F33). Por ahora es un paso manual de Gafda con el script; automático después con el Panel Acadexy.
 
 63. **Avisar el apagado antes** (27-nov-2026, F33; consecuencia de la decisión 62): como una prueba apagada no muestra nada, las fechas de apagado y de borrado se dan durante la prueba ("Mi plan" y un aviso más fuerte los últimos 3 días). El aviso sigue siendo solo para el admin del sistema, como el resto de avisos del plan.
+
+64. **Precios y topes desde el Panel Acadexy** (28-nov-2026, B30; pedido del usuario): Gafda edita precios y topes en su panel y publica un catálogo firmado (ACAT1, misma clave de las licencias) en Cloudflare KV. El sitio y cada instalación lo verifican y, si no pueden, usan el catálogo del código. Un cambio de precio vale para ventas nuevas y renovaciones (el tope de una academia que pagó sigue en su licencia); la prueba gratis usa el tope de Básico publicado, también si ya está en curso. Las instalaciones lo descargan en la tarea diaria existente (sin servicios nuevos en Railway) y nunca aceptan una versión menor. Los cambios programados se anuncian como "Desde el …".
 
 **Abiertas:**
 

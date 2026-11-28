@@ -97,3 +97,39 @@ La carpeta `functions/` de la raíz del repo (raíz del proyecto Pages) agrega `
 **Prueba local de punta a punta:** `pnpm --filter @alq/shared build && pnpm --filter @alq/site build` y luego `pnpm dlx wrangler@4 pages dev apps/site/out --binding TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA ...` con las claves de prueba de Turnstile (sitio `1x00000000000000000000AA`, siempre pasa) y `ALLOWED_ORIGINS=http://localhost:8788,https://example.com` (con las claves de prueba, Turnstile responde el hostname `example.com`). Sin `RESEND_API_KEY` real responde 502 (esperado).
 
 **Cupo de Resend:** el plan gratis (100/día, 3 000/mes) se comparte con la primera academia; al pasar a Pro (US$20) desaparece el tope diario.
+
+## Catálogo firmado (B30): Function `/api/catalogo` + KV
+
+`GET /api/catalogo` lee el catálogo de planes que el **Panel Acadexy** firma (ACAT1, con la misma clave de las licencias) y sube a **Workers KV**; comprueba la firma con `LICENSE_PUBLIC_KEY` y devuelve los precios y topes vigentes hoy (Lima) y los cambios programados. El sitio los muestra en lugar de los del código y cada instalación descarga lo mismo una vez al día (tarea `maintenance`). Sin catálogo publicado responde 404 y todos siguen con el catálogo del código. Detalle: `docs/modules/b30-plan-catalog.md`.
+
+**Una sola vez (después de desplegar B30):**
+
+1. **Crear el espacio KV.** Panel de Cloudflare → menú izquierdo **Storage & databases** → **Workers KV** (o https://dash.cloudflare.com/?to=/:account/workers/kv/namespaces) → **Create instance** → nombre `acadexy-catalog` → **Create**. En la lista aparece con su **ID** (32 caracteres hexadecimales): cópialo, es el `CLOUDFLARE_KV_NAMESPACE_ID` del panel (no es secreto).
+2. **Conectar el KV al sitio.** **Workers & Pages** → proyecto `acadexy` → **Settings** → **Bindings** → **Add** → **KV namespace** → *Variable name* `CATALOG_KV` → *KV namespace* `acadexy-catalog` → **Save**. Hazlo en **Production** (en *Preview* solo si pruebas ramas).
+3. **Clave pública en el sitio.** En el mismo proyecto → **Settings** → **Variables and Secrets** → **Production** → **Add** → tipo *Text*, nombre `LICENSE_PUBLIC_KEY`, valor = la clave pública de licencias (la misma `LICENSE_PUBLIC_KEY` de las instalaciones; si no la tienes a mano: `node scripts/license/keygen.mjs --show-public <ruta del .pem>`). Opcional: `CATALOG_KV_KEY` (por defecto `catalog`, debe coincidir con el panel).
+4. **Redesplegar:** **Deployments** → último despliegue → **⋯** → **Retry deployment** (los bindings y variables solo aplican a despliegues nuevos). Comprueba `https://acadexy.app/api/catalogo`: antes de publicar responde `{"ok":false,"message":"Sin catálogo publicado."}` (404); con 503 falta el binding o la clave.
+5. **ID de la cuenta** (para el panel): **Workers & Pages** → *Overview*, columna derecha **Account ID** (también va en la URL del panel de Cloudflare). No es secreto.
+6. **Token para el panel.** Icono de perfil → **My Profile** → **API Tokens** → **Create Token** → **Custom token** → *Get started*:
+   - *Token name*: `acadexy-panel-catalog`.
+   - *Permissions*: **Account** · **Workers KV Storage** · **Edit** (solo esa fila).
+   - *Account Resources*: **Include** · tu cuenta.
+   - *TTL*: hasta dentro de 1 año (anota la fecha para renovarlo).
+   - **Continue to summary** → **Create Token** → copia el valor (se muestra **una sola vez**). Cloudflare no permite limitar el token a un solo espacio KV: por eso es un token aparte, solo con permiso de KV, y vive en un archivo de tu PC, nunca en el chat ni en el repo.
+7. **En la PC de Gafda (WSL)**, guarda el token y la clave de licencias para el panel:
+   ```bash
+   install -m 700 -d ~/.acadexy/keys
+   read -rs CF && printf '%s' "$CF" > ~/.acadexy/keys/cloudflare-kv.token && unset CF && chmod 600 ~/.acadexy/keys/cloudflare-kv.token
+   cp /ruta/de/gafdatec-license.pem ~/.acadexy/keys/gafdatec-license.pem && chmod 600 ~/.acadexy/keys/gafdatec-license.pem
+   ```
+   y en `~/projects/acadexy-panel/apps/api/.env`:
+   ```
+   LICENSE_PRIVATE_KEY_FILE=/home/aore/.acadexy/keys/gafdatec-license.pem
+   CLOUDFLARE_ACCOUNT_ID=<Account ID>
+   CLOUDFLARE_KV_NAMESPACE_ID=<ID de acadexy-catalog>
+   CLOUDFLARE_API_TOKEN_FILE=/home/aore/.acadexy/keys/cloudflare-kv.token
+   CATALOG_KV_KEY=catalog
+   ```
+   Reinicia la API del panel. En **Planes** la tarjeta del catálogo debe mostrar la clave pública igual a `LICENSE_PUBLIC_KEY` y **Publicar** activo.
+8. **Primera publicación:** Panel → **Planes** → **Publicar** → revisa la vista previa → **Firmar y publicar**. En menos de 5 minutos `https://acadexy.app/api/catalogo` responde `ok: true` con la versión 1; el sitio muestra esos precios y cada instalación los toma en su tarea diaria (o al reiniciarse).
+
+**Instalaciones (Railway):** no necesitan variables nuevas (`CATALOG_URL` ya apunta a `https://acadexy.app/api/catalogo` y usan su `LICENSE_PUBLIC_KEY`). Solo aceptan versiones mayores a la última; un catálogo con otra firma se ignora (`last_result = INVALID` en `plan_catalog_state`).
