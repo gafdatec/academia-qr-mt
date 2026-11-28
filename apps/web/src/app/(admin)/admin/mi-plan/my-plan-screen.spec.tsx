@@ -86,6 +86,47 @@ describe('MyPlanScreen (F22)', () => {
     expect(calls.every((c) => c.headers['x-site-id'] === undefined)).toBe(true);
   });
 
+  it('B30 · shows the published catalog of Gafda and its scheduled change with IGV', async () => {
+    fakeDetail = {
+      catalog: [
+        {
+          plan: 'BASIC',
+          name: 'Básico',
+          studentLimit: 100,
+          monthlyPrice: '79.00',
+          annualPrice: '790.00',
+        },
+        {
+          plan: 'STANDARD',
+          name: 'Estándar',
+          studentLimit: 300,
+          monthlyPrice: '129.00',
+          annualPrice: '1290.00',
+        },
+        {
+          plan: 'MULTISITE',
+          name: 'Ilimitado',
+          studentLimit: null,
+          monthlyPrice: '199.00',
+          annualPrice: '1990.00',
+        },
+      ],
+      scheduledPrices: [
+        { plan: 'BASIC', period: 'MONTHLY', price: '89.00', validFrom: '2027-01-01' },
+      ],
+      catalogVersion: 4,
+    };
+    renderAdmin(OWNER, <MyPlanScreen />, api());
+    const basic = await screen.findByRole('listitem', { name: 'Plan Básico' });
+    expect(within(basic).getByText('Hasta 100 alumnos')).toBeTruthy();
+    expect(
+      within(basic).getByText(/Desde el 01\/01\/2027: S\/ 105.02 al mes con IGV/),
+    ).toBeTruthy();
+    const standard = screen.getByRole('listitem', { name: 'Plan Estándar' });
+    expect(within(standard).getByText('Hasta 300 alumnos')).toBeTruthy();
+    expect(within(standard).queryByText(/Desde el/)).toBeNull();
+  });
+
   it('offers each higher plan its own WhatsApp and email request; lower plans at renewal', async () => {
     renderAdmin(
       OWNER,

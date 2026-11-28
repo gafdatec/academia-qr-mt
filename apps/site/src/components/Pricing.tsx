@@ -1,7 +1,17 @@
-import { REGISTER_PATH } from '@/content/site';
-import { PRICING, SITE_PLANS } from '@/lib/plans';
+'use client';
 
+import { REGISTER_PATH } from '@/content/site';
+import { longDate, useLiveCatalog } from '@/lib/live-catalog';
+import { PRICING, sitePlansOf, soles, trialTextOf } from '@/lib/plans';
+
+/**
+ * F27 · plans of the site. B30: the static build shows the built-in catalog; the cards switch to
+ * the prices and limits published by Gafda (`/api/catalogo`) once they load, with any scheduled
+ * change shown below ("Desde el …").
+ */
 export function Pricing() {
+  const live = useLiveCatalog();
+  const plans = sitePlansOf(live.plans);
   return (
     <section id="precios" className="section section-pricing" aria-labelledby="pricing-title">
       <div className="wrap">
@@ -9,12 +19,12 @@ export function Pricing() {
           <h2 id="pricing-title">Un precio al mes según tus alumnos.</h2>
           <p className="section-lead">
             Todos los planes tienen todas las funciones, también varias sedes. Empiezas con{' '}
-            {PRICING.trialText}, sea cual sea el plan que elijas, y si pagas el año, pagas{' '}
-            {PRICING.annualMonths} meses.
+            {trialTextOf(live.trialStudentLimit)}, sea cual sea el plan que elijas, y si pagas el
+            año, pagas {PRICING.annualMonths} meses.
           </p>
         </div>
         <div className="plans">
-          {SITE_PLANS.map((p) => (
+          {plans.map((p) => (
             <article
               key={p.id}
               className={`plan${p.recommended ? ' plan-hl' : ''}`}
@@ -35,6 +45,15 @@ export function Pricing() {
               <p className="plan-year">
                 Anual: S/ {p.annual} {PRICING.includesTax ? '' : '+ IGV'}
               </p>
+              {live.scheduled
+                .filter((c) => c.plan.toLowerCase() === p.id)
+                .map((c) => (
+                  <p key={`${c.period}-${c.validFrom}`} className="plan-year">
+                    Desde el {longDate(c.validFrom)}: S/ {soles(c.price)}{' '}
+                    {c.period === 'MONTHLY' ? 'al mes' : 'al año'}
+                    {PRICING.includesTax ? '' : ' + IGV'}
+                  </p>
+                ))}
               <p className="plan-note">{p.note}</p>
               <a
                 className={`btn ${p.recommended ? 'btn-brand' : 'btn-ink'}`}

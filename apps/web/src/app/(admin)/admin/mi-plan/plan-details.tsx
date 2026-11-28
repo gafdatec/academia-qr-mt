@@ -6,6 +6,7 @@ import {
   limaToday,
   type PlanCatalogEntry,
   type SalesContactDto,
+  type ScheduledPriceDto,
   type SubscriptionPlan,
   type SubscriptionStatusDto,
 } from '@alq/shared';
@@ -33,16 +34,20 @@ const MOVE_ACTION: Partial<Record<PlanMove, string>> = {
 /**
  * F22 · the three plans (display only: the license is the source of truth). Prices with IGV
  * (user review: transparent total). Each plan above the current one has its own request to
- * Gafda by WhatsApp and email; lower plans are changed at renewal.
+ * Gafda by WhatsApp and email; lower plans are changed at renewal. B30: the catalog in force
+ * today comes from the signed catalog of Gafda; a published change shows "Desde el …".
  */
 export function PlanCatalog({
   catalog,
+  scheduled = [],
   current,
   pricesIncludeIgv,
   instanceId,
   sales,
 }: {
   catalog: readonly PlanCatalogEntry[];
+  /** B30: published price changes that start later. */
+  scheduled?: readonly ScheduledPriceDto[];
   current: SubscriptionPlan | null;
   pricesIncludeIgv: boolean;
   instanceId: string;
@@ -92,6 +97,15 @@ export function PlanCatalog({
               <p className="text-sm text-muted">
                 Anual: {formatMoney(annual.total)} con IGV (pagas 10 meses)
               </p>
+              {scheduled
+                .filter((c) => c.plan === entry.plan)
+                .map((c) => (
+                  <p key={`${c.period}-${c.validFrom}`} className="text-xs text-ink">
+                    Desde el {formatDate(c.validFrom)}:{' '}
+                    {formatMoney(planPrice(c.price, pricesIncludeIgv).total)}{' '}
+                    {c.period === 'MONTHLY' ? 'al mes' : 'al año'} con IGV
+                  </p>
+                ))}
               {links && action ? (
                 <div className="mt-auto space-y-2 pt-2">
                   {links.whatsappUrl ? (

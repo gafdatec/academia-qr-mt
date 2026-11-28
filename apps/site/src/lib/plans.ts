@@ -2,6 +2,7 @@ import {
   ANNUAL_MONTHS_CHARGED,
   IGV_PERCENT,
   PLAN_CATALOG,
+  type PlanCatalogEntry,
   PRICES_INCLUDE_IGV,
   TRIAL_DAYS,
   TRIAL_STUDENT_LIMIT,
@@ -37,23 +38,34 @@ export function soles(price: string): string {
   return cents === '00' ? grouped : `${grouped}.${cents}`;
 }
 
-export const SITE_PLANS: readonly SitePlan[] = PLAN_CATALOG.map((p) => ({
-  id: p.plan.toLowerCase(),
-  name: p.name,
-  students: p.studentLimit === null ? 'Alumnos sin límite' : `Hasta ${p.studentLimit} alumnos`,
-  monthly: soles(p.monthlyPrice),
-  annual: soles(p.annualPrice),
-  monthlyPrice: p.monthlyPrice,
-  recommended: p.plan === 'STANDARD',
-  note: NOTES[p.plan] ?? '',
-}));
+/** B30: the same cards from any catalog (built-in at build time, or the published one). */
+export function sitePlansOf(entries: readonly PlanCatalogEntry[]): SitePlan[] {
+  return entries.map((p) => ({
+    id: p.plan.toLowerCase(),
+    name: p.name,
+    students: p.studentLimit === null ? 'Alumnos sin límite' : `Hasta ${p.studentLimit} alumnos`,
+    monthly: soles(p.monthlyPrice),
+    annual: soles(p.annualPrice),
+    monthlyPrice: p.monthlyPrice,
+    recommended: p.plan === 'STANDARD',
+    note: NOTES[p.plan] ?? '',
+  }));
+}
+
+/** Built-in catalog: what the static build renders (and what search engines read). */
+export const SITE_PLANS: readonly SitePlan[] = sitePlansOf(PLAN_CATALOG);
+
+/** "7 días gratis con hasta 80 alumnos" for any trial limit (B30: Básico of the catalog). */
+export function trialTextOf(trialStudents: number): string {
+  return `${TRIAL_DAYS} días gratis con hasta ${trialStudents} alumnos`;
+}
 
 export const PRICING = {
   trialDays: TRIAL_DAYS,
   /** F29: the trial always has the Básico limit (B24, decision 52). */
   trialStudents: TRIAL_STUDENT_LIMIT,
   /** "7 días gratis con hasta 80 alumnos". */
-  trialText: `${TRIAL_DAYS} días gratis con hasta ${TRIAL_STUDENT_LIMIT} alumnos`,
+  trialText: trialTextOf(TRIAL_STUDENT_LIMIT),
   /** F29: unpaid trials are deleted 15 days after the suspension (decision 53). */
   trialDeleteDays: UNPAID_TRIAL_DELETE_DAYS,
   annualMonths: ANNUAL_MONTHS_CHARGED,

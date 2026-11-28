@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { REGISTER_PATH } from '@/content/site';
 import { gsap, MOTION_OK, useGSAP } from '@/lib/gsap';
+import { useLiveCatalog } from '@/lib/live-catalog';
 import { CourtLines } from './CourtLines';
 import { Logo } from './Logo';
 import { Photo } from './Photo';
@@ -14,6 +15,9 @@ const ARRIVALS = [
 ];
 
 export function Hero({ trialDays, trialStudents }: { trialDays: number; trialStudents: number }) {
+  // B30: the trial limit published by Gafda (Básico) replaces the built-in one once loaded.
+  const live = useLiveCatalog();
+  const students = live.catalogVersion === null ? trialStudents : live.trialStudentLimit;
   const root = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -116,7 +120,7 @@ export function Hero({ trialDays, trialStudents }: { trialDays: number; trialStu
             </a>
           </div>
           <p className="hero-note" data-reveal>
-            {trialDays} días gratis con hasta {trialStudents} alumnos, sin tarjeta y sin instalar
+            {trialDays} días gratis con hasta {students} alumnos, sin tarjeta y sin instalar
             aplicaciones.
           </p>
         </div>

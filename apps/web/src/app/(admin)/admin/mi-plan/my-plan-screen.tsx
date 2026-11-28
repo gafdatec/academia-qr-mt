@@ -95,6 +95,7 @@ export function MyPlanScreen() {
               <div data-tour="plan-catalog">
                 <PlanCatalog
                   catalog={detail.data.catalog}
+                  scheduled={detail.data.scheduledPrices}
                   current={current.plan}
                   pricesIncludeIgv={detail.data.pricesIncludeIgv}
                   instanceId={detail.data.instanceId}

@@ -35,6 +35,8 @@ export function subscriptionDetail(
     instanceId: 'academia-demo',
     licenses: [],
     catalog: PLAN_CATALOG,
+    scheduledPrices: [],
+    catalogVersion: null,
     pricesIncludeIgv: false,
     salesContact: {
       whatsapp: '51916501927',
