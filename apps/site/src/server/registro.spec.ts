@@ -1,4 +1,11 @@
-import { dniCheckCharacters, SIGNUP_SCHEMA_VERSION } from '@alq/shared';
+import {
+  bytesToBase64Url,
+  dniCheckCharacters,
+  INBOX_TTL_SECONDS,
+  openInbox,
+  parseInboxEnvelope,
+  SIGNUP_SCHEMA_VERSION,
+} from '@alq/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { handleSignup, type SignupEnv } from './registro';
 
@@ -201,12 +208,86 @@ describe('POST /api/registro (B28)', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     await run(post(signup()));
     const lines = log.mock.calls.map((c) => c.join(' ')).join('\n');
-    expect(lines).toBe('registro: 0b5e9a3c-1c9e-4f8a-9d3e-6a7b8c9d0e1f mail=200');
+    expect(lines).toBe('registro: 0b5e9a3c-1c9e-4f8a-9d3e-6a7b8c9d0e1f mail=200 inbox=off');
   });
 
   it('hiring now needs the billing period', async () => {
     const { res, json } = await run(post(signup({ startMode: 'PAID' })));
     expect(res.status).toBe(400);
     expect(json.fields).toEqual(['period']);
+  });
+});
+
+describe('POST /api/registro → panel inbox (B31)', () => {
+  async function inboxEnv(put = vi.fn(async () => undefined)) {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+      'deriveBits',
+    ]);
+    const publicKey = bytesToBase64Url(
+      new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)),
+    );
+    const env: SignupEnv = { ...ENV, SIGNUP_INBOX_KV: { put }, INBOX_PUBLIC_KEY: publicKey };
+    return { env, put, privateKey: pair.privateKey, publicKey };
+  }
+
+  it('stores the SAME document text as the attachment, sealed, for 7 days', async () => {
+    const k = await inboxEnv();
+    const { res, f } = await run(post(signup()), fakeFetch(), k.env);
+    expect(res.status).toBe(200);
+    expect(k.put).toHaveBeenCalledTimes(1);
+    const [key, value, options] = k.put.mock.calls[0] as unknown as [string, string, object];
+    expect(key).toBe('signup:0b5e9a3c-1c9e-4f8a-9d3e-6a7b8c9d0e1f');
+    expect(options).toEqual({ expirationTtl: INBOX_TTL_SECONDS });
+    expect(value).not.toContain('Rosa');
+    expect(value).not.toContain('12345678');
+    const envelope = parseInboxEnvelope(value);
+    if (!envelope) throw new Error('must be an envelope');
+    const text = await openInbox(envelope, k.privateKey, k.publicKey);
+    const mail = JSON.parse(String(resendCall(f)?.[1]?.body));
+    const bytes = Uint8Array.from(atob(mail.attachments[0].content), (c) => c.charCodeAt(0));
+    expect(text).toBe(new TextDecoder().decode(bytes));
+    expect(envelope.createdAt).toBe('2026-11-27T15:00:00.000Z');
+  });
+
+  it('mail down but inbox stored → 200 (the panel has it); both down → 502', async () => {
+    const k = await inboxEnv();
+    expect((await run(post(signup()), fakeFetch(undefined, 500), k.env)).res.status).toBe(200);
+    const broken = await inboxEnv(
+      vi.fn(async () => {
+        throw new Error('kv down');
+      }),
+    );
+    expect((await run(post(signup()), fakeFetch(undefined, 500), broken.env)).res.status).toBe(502);
+  });
+
+  it('a KV failure never blocks the mail and logs only the outcome', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const broken = await inboxEnv(
+      vi.fn(async () => {
+        throw new Error('kv down: Rosa 12345678');
+      }),
+    );
+    const { res, f } = await run(post(signup()), fakeFetch(), broken.env);
+    expect(res.status).toBe(200);
+    expect(resendCall(f)).toBeDefined();
+    const lines = log.mock.calls.map((c) => c.join(' ')).join('\n');
+    expect(lines).toBe('registro: 0b5e9a3c-1c9e-4f8a-9d3e-6a7b8c9d0e1f mail=200 inbox=fail');
+  });
+
+  it('half configured or a bad key → mail only, nothing stored', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const k = await inboxEnv();
+    await run(post(signup()), fakeFetch(), { ...k.env, INBOX_PUBLIC_KEY: '' });
+    await run(post(signup()), fakeFetch(), { ...k.env, INBOX_PUBLIC_KEY: 'not-a-key' });
+    expect(k.put).not.toHaveBeenCalled();
+    const lines = log.mock.calls.map((c) => String(c[0]).split(' ').pop());
+    expect(lines).toEqual(['inbox=misconfigured', 'inbox=fail']);
+  });
+
+  it('honeypot and invalid data never reach the inbox', async () => {
+    const k = await inboxEnv();
+    await run(post(signup({ website: 'http://spam.example' })), fakeFetch(), k.env);
+    await run(post(signup({ startMode: 'PAID' })), fakeFetch(), k.env);
+    expect(k.put).not.toHaveBeenCalled();
   });
 });
