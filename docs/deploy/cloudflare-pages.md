@@ -92,7 +92,7 @@ La carpeta `functions/` de la raíz del repo (raíz del proyecto Pages) agrega `
 | `SIGNUP_MAIL_TO` | Texto | `gafdatec@gmail.com` |
 
 4. *Deployments* → *Retry deployment* (o un push a `main`). Sin alguna variable, la Function responde 503 y el formulario ofrece WhatsApp.
-5. **Límite por IP (obligatorio antes de publicar el formulario, auditoría B28-A M-1):** zona `acadexy.app` → *Security* → *WAF* → *Rate limiting rules* (el plan Free trae 1 regla): ruta igual a `/api/registro`, método POST, 5 solicitudes cada 10 s por IP → bloquear 10 s.
+5. **Límite por IP (obligatorio antes de publicar el formulario, auditoría B28-A M-1):** zona `acadexy.app` → *Security* → *WAF* → *Rate limiting rules* (el plan Free trae 1 regla): ruta igual a `/api/registro`, método POST, 5 solicitudes cada 10 s por IP → bloquear 10 s. Desde B31 la misma regla cubre también `/api/panel/registros` (ver § Bandeja del panel).
 
 **Prueba local de punta a punta:** `pnpm --filter @alq/shared build && pnpm --filter @alq/site build` y luego `pnpm dlx wrangler@4 pages dev apps/site/out --binding TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA ...` con las claves de prueba de Turnstile (sitio `1x00000000000000000000AA`, siempre pasa) y `ALLOWED_ORIGINS=http://localhost:8788,https://example.com` (con las claves de prueba, Turnstile responde el hostname `example.com`). Sin `RESEND_API_KEY` real responde 502 (esperado).
 
@@ -133,3 +133,21 @@ La carpeta `functions/` de la raíz del repo (raíz del proyecto Pages) agrega `
 8. **Primera publicación:** Panel → **Planes** → **Publicar** → revisa la vista previa → **Firmar y publicar**. En menos de 5 minutos `https://acadexy.app/api/catalogo` responde `ok: true` con la versión 1; el sitio muestra esos precios y cada instalación los toma en su tarea diaria (o al reiniciarse).
 
 **Instalaciones (Railway):** no necesitan variables nuevas (`CATALOG_URL` ya apunta a `https://acadexy.app/api/catalogo` y usan su `LICENSE_PUBLIC_KEY`). Solo aceptan versiones mayores a la última; un catálogo con otra firma se ignora (`last_result = INVALID` en `plan_catalog_state`).
+
+## Bandeja del panel (B31): KV `acadexy-inbox` + Function `/api/panel/registros`
+
+Con esto los registros llegan solos al **Panel Acadexy** (sin abrir el correo, que sigue llegando como respaldo). La Function de `/api/registro` cifra el registro con la **clave pública del panel** y lo guarda 7 días en KV; el panel lo recoge con un token. Cloudflare nunca puede leerlo. Detalle: `docs/modules/b31-signup-inbox.md`. **Hazlo después de PB6** (el panel genera la clave y el token); sin estos pasos el sitio funciona igual que antes.
+
+1. **En la PC de Gafda (WSL)**, genera la clave y el token del panel (PB6): `cd ~/projects/acadexy-panel && pnpm --filter @acp/api inbox:keygen`. Crea `~/.acadexy/keys/inbox-private.pem` y `~/.acadexy/keys/inbox-pull.token` (chmod 600, nunca salen de tu PC) y muestra dos valores **que no son secretos**: `INBOX_PUBLIC_KEY` y `PANEL_INBOX_TOKEN_SHA256`.
+2. **Crear el espacio KV:** **Storage & databases** → **Workers KV** → **Create instance** → nombre `acadexy-inbox` → **Create** (aparte del catálogo).
+3. **Conectarlo al sitio:** **Workers & Pages** → `acadexy` → **Settings** → **Bindings** → **Add** → **KV namespace** → *Variable name* `SIGNUP_INBOX_KV` → `acadexy-inbox` → **Save** (Production).
+4. **Variables:** **Settings** → **Variables and Secrets** → **Production** → **Add**: `INBOX_PUBLIC_KEY` tipo *Text* (pega el valor del paso 1) y `PANEL_INBOX_TOKEN_SHA256` tipo *Secret* (es solo el hash del token, pero así no se muestra).
+5. **Ampliar la regla de límite:** zona `acadexy.app` → **Security** → **Security rules** → regla `registro` → **Edit** → **Edit expression**:
+   ```
+   (http.request.uri.path in {"/api/registro" "/api/panel/registros"})
+   ```
+   Mismo resto (IP, 5 solicitudes cada 10 s, Block 10 s) → **Save**. En Free la regla solo puede usar la ruta, por eso cubre todos los métodos.
+6. **Redesplegar:** **Deployments** → último → **⋯** → **Retry deployment**.
+7. **Comprobar:** `curl -s -o /dev/null -w '%{http_code}\n' https://acadexy.app/api/panel/registros` responde **401** (configurado, sin token). 404 = falta el binding o el hash. Luego en el panel → **Registros** → **Revisar ahora**: "Bandeja conectada". Haz un registro de prueba en `/registro`: en menos de 2 minutos aparece en la bandeja del panel.
+
+**Cambiar la clave o el token:** vuelve a correr `inbox:keygen --rotate` en el panel y repite el paso 4 + Retry deployment. Los registros cifrados con la clave anterior que sigan en KV quedan sin abrir hasta caducar (7 días): impórtalos desde el correo.

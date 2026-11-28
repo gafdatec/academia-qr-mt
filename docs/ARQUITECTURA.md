@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.55 · 28-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.56 · 28-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.56 (B31):** **bandeja cifrada de registros para el Panel Acadexy** (decisión 65; sin cambios de API de las instalaciones, base de datos ni dependencias). `@alq/shared` `inbox.ts` (contrato `acadexy.inbox/1`: ECDH P-256 + HKDF-SHA-256 + AES-256-GCM, solo WebCrypto). `POST /api/registro` además del correo guarda el mismo JSON del adjunto, cifrado con la clave pública del panel, en KV `SIGNUP_INBOX_KV` por 7 días (`signup:<id>`); el registro vale si llegó por al menos un canal. Nueva Pages Function `GET`/`DELETE /api/panel/registros` con token Bearer (el sitio guarda solo su SHA-256), sin `Origin` ni CORS; la regla WAF `registro` cubre ambas rutas. Variables nuevas de Pages: `INBOX_PUBLIC_KEY`, `PANEL_INBOX_TOKEN_SHA256`. Detalle: `docs/modules/b31-signup-inbox.md`.
 >
 > **Cambios v2.55 (B30):** **catálogo firmado del Panel Acadexy** (decisión 64). `@alq/shared` `catalog.ts` (ACAT1, contrato 1.1.0 del panel); Pages Function `GET /api/catalogo` (KV `CATALOG_KV` + `LICENSE_PUBLIC_KEY`) y precios del sitio que se actualizan al cargar; en cada instalación, tabla singleton `plan_catalog_state` y `PlanCatalogService`: la tarea diaria `maintenance` descarga y verifica el catálogo (solo versiones mayores), "Mi plan" muestra precios, topes y cambios programados, y la prueba gratis usa el tope de Básico publicado. Nueva variable opcional `CATALOG_URL`. Detalle: `docs/modules/b30-plan-catalog.md`.
 >
@@ -705,6 +707,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F32** | Formulario de registro en el sitio (`/registro`) con Turnstile, borrador local y respaldo por WhatsApp; aviso de privacidad del registro; botones de prueba y planes al formulario · **Implementado en F32** | B28 |
 | **F33** | Avisos del apagado de la prueba: fechas de apagado y borrado en "Mi plan", aviso de advertencia los últimos 3 días, pantalla de suspensión y pregunta del sitio · **Implementado en F33** | B29 |
 | **B30** | Catálogo firmado del Panel Acadexy (ACAT1) en el sitio (`/api/catalogo` + KV) y en las instalaciones (tarea diaria, "Mi plan", tope de la prueba) · **Implementado en B30** | B17, B24, F27, PB4 (panel) |
+| **B31** | Bandeja cifrada de registros para el Panel Acadexy: registro sellado en KV 7 días y `/api/panel/registros` (GET/DELETE con token) · **Implementado en B31** | B28, PB6 (panel) |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -807,6 +810,8 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 63. **Avisar el apagado antes** (27-nov-2026, F33; consecuencia de la decisión 62): como una prueba apagada no muestra nada, las fechas de apagado y de borrado se dan durante la prueba ("Mi plan" y un aviso más fuerte los últimos 3 días). El aviso sigue siendo solo para el admin del sistema, como el resto de avisos del plan.
 
 64. **Precios y topes desde el Panel Acadexy** (28-nov-2026, B30; pedido del usuario): Gafda edita precios y topes en su panel y publica un catálogo firmado (ACAT1, misma clave de las licencias) en Cloudflare KV. El sitio y cada instalación lo verifican y, si no pueden, usan el catálogo del código. Un cambio de precio vale para ventas nuevas y renovaciones (el tope de una academia que pagó sigue en su licencia); la prueba gratis usa el tope de Básico publicado, también si ya está en curso. Las instalaciones lo descargan en la tarea diaria existente (sin servicios nuevos en Railway) y nunca aceptan una versión menor. Los cambios programados se anuncian como "Desde el …".
+
+65. **Registros directo al panel, cifrados** (28-nov-2026, B31; pedido del usuario): los registros del formulario llegan al Panel Acadexy sin abrir el correo. Como el panel no se publica (decisión P1 del panel), el sitio guarda el registro cifrado con la clave pública del panel en Cloudflare KV (gratis, 7 días) y el panel lo recoge cada 2 minutos con un token; Cloudflare solo ve texto cifrado. El correo sigue como respaldo y basta que uno de los dos canales funcione. Descartados: webhook o túnel hacia el panel (lo expone a internet) y leer KV con el token de Cloudflare de cuenta completa (el token de la bandeja solo sirve para esa ruta).
 
 **Abiertas:**
 

@@ -10,3 +10,4 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `b29-trial-power-off.md` — power off an unpaid trial on its suspension day (`trial-power.mjs`), B29.
 - `f33-trial-power-off-notice.md` — trial notices with the power-off and deletion dates (Mi plan, banner, suspended screen, site FAQ), F33.
 - `b30-plan-catalog.md` — signed plan catalog of the Panel Acadexy in the site (`/api/catalogo`) and the installations (daily download, Mi plan, trial limit), B30.
+- `b31-signup-inbox.md` — sealed signup inbox for the Panel Acadexy (KV `acadexy-inbox`, `/api/panel/registros`, `acadexy.inbox/1`), B31.
