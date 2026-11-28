@@ -18,6 +18,7 @@ export * from './groups.js';
 export * from './guardians.js';
 export * from './import-labels.js';
 export * from './imports.js';
+export * from './inbox.js';
 export * from './installments.js';
 export * from './leaves.js';
 export * from './legal/index.js';

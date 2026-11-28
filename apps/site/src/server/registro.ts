@@ -1,8 +1,11 @@
 import {
   buildSignupDocument,
+  INBOX_TTL_SECONDS,
+  inboxKvKey,
   PRODUCT,
   SIGNUP_MAX_BYTES,
   SignupInputSchema,
+  sealInbox,
   signupFileName,
   signupSummary,
 } from '@alq/shared';
@@ -12,6 +15,9 @@ import {
  * re-exports this module). Validates the signup of the site, checks Turnstile and mails the
  * document to Gafda's inbox through Resend as `<academy-slug>.json`. No database, no logs with
  * personal data: only the submission id and the outcome.
+ * B31 (decision 65) · when the inbox is configured it also seals the SAME document text with the
+ * Panel Acadexy public key and stores it in KV for 7 days (`signup:<submissionId>`), so the panel
+ * picks it up without opening the mail. The signup succeeds when at least one channel took it.
  */
 export interface SignupEnv {
   RESEND_API_KEY?: string;
@@ -20,6 +26,41 @@ export interface SignupEnv {
   ALLOWED_ORIGINS?: string;
   SIGNUP_MAIL_FROM?: string;
   SIGNUP_MAIL_TO?: string;
+  /** B31 · KV namespace `acadexy-inbox` (binding `SIGNUP_INBOX_KV`). Optional with the key. */
+  SIGNUP_INBOX_KV?: {
+    put(key: string, value: string, options: { expirationTtl: number }): Promise<void>;
+  };
+  /** B31 · Panel Acadexy inbox public key (raw P-256, base64url, 87 chars). Not secret. */
+  INBOX_PUBLIC_KEY?: string;
+}
+
+type InboxOutcome = 'ok' | 'off' | 'misconfigured' | 'fail';
+
+/** Seals the document text for the panel and stores it; never throws, never logs the data. */
+async function storeInInbox(
+  env: SignupEnv,
+  id: string,
+  text: string,
+  now: Date,
+): Promise<InboxOutcome> {
+  const kv = env.SIGNUP_INBOX_KV;
+  const key = env.INBOX_PUBLIC_KEY?.trim();
+  if (!kv && !key) return 'off';
+  if (!kv || !key) return 'misconfigured';
+  try {
+    const envelope = await sealInbox({
+      plaintext: text,
+      recipientPublicKey: key,
+      id,
+      createdAt: now,
+    });
+    await kv.put(inboxKvKey(envelope.id), JSON.stringify(envelope), {
+      expirationTtl: INBOX_TTL_SECONDS,
+    });
+    return 'ok';
+  } catch {
+    return 'fail';
+  }
 }
 
 type Fetch = typeof fetch;
@@ -145,7 +186,11 @@ export async function handleSignup(
     return fail(400, 'Revisa los datos marcados.', { fields });
   }
   const input = result.data;
-  const doc = buildSignupDocument(input, now());
+  const at = now();
+  const doc = buildSignupDocument(input, at);
+  // One text for both channels: the panel reads the same JSON as the mail attachment.
+  const docText = JSON.stringify(doc, null, 2);
+  const inbox = await storeInInbox(env, input.submissionId, docText, at);
   const mode = input.startMode === 'TRIAL' ? 'prueba gratis' : 'contratar';
   const subject = `Registro ${PRODUCT.name}: ${input.brand.academyName} (${mode})`;
 
@@ -167,7 +212,7 @@ export async function handleSignup(
         attachments: [
           {
             filename: signupFileName(input.brand.academyName),
-            content: toBase64(JSON.stringify(doc, null, 2)),
+            content: toBase64(docText),
           },
         ],
         tags: [{ name: 'source', value: 'signup' }],
@@ -177,8 +222,9 @@ export async function handleSignup(
   } catch {
     status = 0;
   }
-  console.log(`registro: ${input.submissionId} mail=${status}`);
-  if (status < 200 || status >= 300) {
+  console.log(`registro: ${input.submissionId} mail=${status} inbox=${inbox}`);
+  const mailed = status >= 200 && status < 300;
+  if (!mailed && inbox !== 'ok') {
     return fail(502, 'No pudimos enviar tus datos. Inténtalo de nuevo o escríbenos por WhatsApp.');
   }
   return reply(200, { ok: true, submissionId: input.submissionId });
