@@ -2,6 +2,7 @@ import { AUTH_POLICY, type MaintenanceRunResultDto } from '@alq/shared';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { DeletedPhotoPurger } from '../students/deleted-photo-purger.js';
+import { PlanCatalogService } from '../subscription/plan-catalog.service.js';
 
 /** Retention (ARQUITECTURA §7.4, B11). */
 export const RETENTION = {
@@ -18,13 +19,15 @@ export const RETENTION = {
  * Daily housekeeping (`POST /cron/maintenance`): reset links never stay in the outbox after the
  * email left (or its link expired), expired sessions and reset tokens are purged, and old
  * outbox rows and notifications are deleted. B16: photos of deleted students are removed from
- * the bucket (retries a failed removal after a delete and catches older rows).
+ * the bucket (retries a failed removal after a delete and catches older rows). B30: downloads the
+ * signed plan catalog of the Panel Acadexy (decision 64, no extra Railway service).
  */
 @Injectable()
 export class MaintenanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly photos: DeletedPhotoPurger,
+    private readonly catalog: PlanCatalogService,
   ) {}
 
   async run(): Promise<MaintenanceRunResultDto> {
@@ -55,6 +58,7 @@ export class MaintenanceService {
               AND read_at < now() - make_interval(days => ${RETENTION.readNotificationsDays}::int))
           OR created_at < now() - make_interval(days => ${RETENTION.unreadNotificationsDays}::int)`;
     const deletedStudentPhotosRemoved = await this.photos.purge();
+    const catalog = await this.catalog.refresh();
     return {
       resetLinksCleared,
       sessionsDeleted,
@@ -62,6 +66,7 @@ export class MaintenanceService {
       emailsDeleted,
       notificationsDeleted,
       deletedStudentPhotosRemoved,
+      catalog,
     };
   }
 }

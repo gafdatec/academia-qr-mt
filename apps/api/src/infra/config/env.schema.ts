@@ -187,6 +187,16 @@ export const envSchema = z
       .regex(/^\d{8,15}$/, { message: 'must be digits only, with country code' })
       .default(PRODUCT.whatsapp),
     SALES_CONTACT_EMAIL: z.email().max(160).default(PRODUCT.email),
+    // ---- B30 · signed plan catalog (decision 64) ----
+    /**
+     * Where the daily maintenance job downloads the ACAT1 catalog published by the Panel Acadexy
+     * (Pages Function of the site). https only; the signature is checked with LICENSE_PUBLIC_KEY,
+     * so the host is never trusted. Without LICENSE_PUBLIC_KEY nothing is downloaded.
+     */
+    CATALOG_URL: z
+      .url({ protocol: /^https$/, message: 'must be an https URL' })
+      .max(200)
+      .default('https://acadexy.app/api/catalogo'),
   })
   .superRefine((env, ctx) => {
     checkStorage(env, ctx);

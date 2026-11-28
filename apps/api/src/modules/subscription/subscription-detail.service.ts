@@ -2,7 +2,6 @@ import {
   BRAND,
   LEGAL_PARAMS,
   type LicenseHistoryItemDto,
-  PLAN_CATALOG,
   PRICES_INCLUDE_IGV,
   type SubscriptionDetailDto,
   salesContact,
@@ -11,6 +10,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PlanCatalogService } from './plan-catalog.service.js';
 import { SubscriptionService } from './subscription.service.js';
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -21,6 +21,7 @@ export class SubscriptionDetailService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly subscription: SubscriptionService,
+    private readonly catalog: PlanCatalogService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -54,7 +55,9 @@ export class SubscriptionDetailService {
       status: await this.subscription.status(),
       instanceId,
       licenses,
-      catalog: PLAN_CATALOG,
+      catalog: this.catalog.entries(),
+      scheduledPrices: this.catalog.scheduled(),
+      catalogVersion: this.catalog.version(),
       pricesIncludeIgv: PRICES_INCLUDE_IGV,
       salesContact: salesContact(
         this.config.SALES_CONTACT_WHATSAPP ?? null,

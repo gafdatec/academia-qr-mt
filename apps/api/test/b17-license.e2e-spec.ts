@@ -78,11 +78,15 @@ describe('B17 · license activation and legal acceptance (e2e)', () => {
     });
     expect((await c.api.call('general', 'put', '/academy-profile').send(PROFILE)).status).toBe(403);
     expect((await c.api.call('site', 'get', '/academy-profile')).status).toBe(403);
-    const audit = await c.fx.db.auditLog.findFirst({
-      where: { entity: 'academy_profile', actorId: c.userIds.system },
-      orderBy: { createdAt: 'desc' },
+    // Files run in parallel on one database and the profile is a singleton: if another file
+    // already saved the same PROFILE, this file's PUT changes nothing and writes no audit. So check
+    // every academy_profile audit (there is always at least the CREATE).
+    const audits = await c.fx.db.auditLog.findMany({
+      where: { entity: 'academy_profile' },
+      select: { before: true, after: true },
     });
-    expect(JSON.stringify(audit?.after)).not.toContain('12345678');
+    expect(audits.length).toBeGreaterThan(0);
+    expect(JSON.stringify(audits)).not.toContain('12345678');
   });
 
   it('legal documents: filled preview with SHA-256; terms and privacy public; DPA never public', async () => {

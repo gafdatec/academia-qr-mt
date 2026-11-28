@@ -13,6 +13,10 @@ import {
   LEGAL_CATALOG_TOKEN,
   LEGAL_PARAMS_TOKEN,
 } from '../../src/modules/subscription/legal.tokens.js';
+import {
+  CATALOG_FETCHER,
+  type CatalogFetcher,
+} from '../../src/modules/subscription/plan-catalog.service.js';
 import { SubscriptionService } from '../../src/modules/subscription/subscription.service.js';
 import {
   AlwaysActiveSubscription,
@@ -32,7 +36,13 @@ export interface TestAppOptions {
   realSubscription?: boolean;
   /** B18: versions of the legal documents (default: the real `LEGAL_VERSIONS`). */
   legalCatalog?: LegalCatalog;
+  /** B30: download of the signed plan catalog (default: unavailable; e2e never use the network). */
+  catalogFetcher?: CatalogFetcher;
 }
+
+const offline: CatalogFetcher = async () => {
+  throw new Error('no network in e2e');
+};
 
 /** Fixed Ed25519 seed for e2e only (any 32 bytes are a valid key); never used outside tests. */
 export const TEST_QR_SEED = 'ZTJlLW9ubHktcXItc2VlZC0wMTIzNDU2Nzg5YWJjZGU';
@@ -83,6 +93,8 @@ export async function createTestApp(
     builder = builder.overrideProvider(LEGAL_CATALOG_TOKEN).useValue(options.legalCatalog);
   }
   builder = builder
+    .overrideProvider(CATALOG_FETCHER)
+    .useValue(options.catalogFetcher ?? offline)
     .overrideProvider(SubscriptionService)
     .useClass(options.realSubscription ? NoTrialLimitSubscription : AlwaysActiveSubscription);
   const moduleRef = await builder.compile();

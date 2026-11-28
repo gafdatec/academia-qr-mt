@@ -6,6 +6,7 @@ import type { Clock } from '../../infra/clock/clock.js';
 import type { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { RedisService } from '../../infra/redis/redis.service.js';
 import type { LegalDocumentsService } from './legal-documents.service.js';
+import type { PlanCatalogService } from './plan-catalog.service.js';
 import { PlanLimitService } from './plan-limit.service.js';
 import {
   type CurrentLicense,
@@ -60,6 +61,7 @@ function service(db: object, snap?: Partial<SubscriptionSnapshot>) {
     {} as RedisService,
     { now: () => new Date('2026-11-25T15:00:00Z') } as Clock,
     {} as LegalDocumentsService,
+    { trialLimit: () => TRIAL_STUDENT_LIMIT } as unknown as PlanCatalogService,
   );
   const full: SubscriptionSnapshot = {
     trialStartedOn: '2026-11-24',

@@ -5,6 +5,7 @@ export * from './billing.js';
 export * from './billing-dto.js';
 export * from './brand.js';
 export * from './brand-palette.js';
+export * from './catalog.js';
 export * from './class-cancellations.js';
 export * from './constants.js';
 export * from './dashboard.js';

@@ -1,9 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import { createPrivateKey, createPublicKey } from 'node:crypto';
+import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type ComputedState, LEGAL_PARAMS, type LegalParams } from '@alq/shared';
+import {
+  type CatalogPayload,
+  CatalogPayloadSchema,
+  type ComputedState,
+  catalogSigningMessage,
+  formatCatalog,
+  LEGAL_PARAMS,
+  type LegalParams,
+} from '@alq/shared';
 import { Injectable } from '@nestjs/common';
 import { SubscriptionService } from '../../src/modules/subscription/subscription.service.js';
 
@@ -107,4 +115,62 @@ export function issueLicense(o: IssueOptions): string {
     ...(o.licenseId ? ['--license-id', o.licenseId] : []),
   ];
   return execFileSync(process.execPath, args, { encoding: 'utf8' }).trim();
+}
+
+/** B30 · an ACAT1 catalog signed with the e2e "GafdaTec" key (what the Panel Acadexy publishes). */
+export function signTestCatalog(payload: CatalogPayload): string {
+  const checked = CatalogPayloadSchema.parse(payload);
+  const sig = sign(null, Buffer.from(catalogSigningMessage(checked)), privateKey);
+  return formatCatalog(checked, sig.toString('base64url'));
+}
+
+/** Catalog of version `v`: Básico with `basicLimit` and a monthly change from `basicFrom`. */
+export function testCatalog(
+  v: number,
+  basicLimit: number,
+  basicFrom = '2099-01-01',
+): CatalogPayload {
+  const p = (
+    period: 'MONTHLY' | 'ANNUAL',
+    amountCents: number,
+    validFrom = '2026-11-01',
+    validTo: string | null = null,
+  ) => ({
+    period,
+    amountCents,
+    validFrom,
+    validTo,
+  });
+  return {
+    v: 1,
+    catalogVersion: v,
+    issuedAt: '2026-11-28T15:00:00.000Z',
+    currency: 'PEN',
+    pricesIncludeIgv: false,
+    igvPercent: 18,
+    plans: [
+      {
+        plan: 'BASIC',
+        name: 'Básico',
+        studentLimit: basicLimit,
+        prices: [
+          p('MONTHLY', 7_900, '2026-11-01', basicFrom),
+          p('MONTHLY', 8_900, basicFrom),
+          p('ANNUAL', 79_000),
+        ],
+      },
+      {
+        plan: 'STANDARD',
+        name: 'Estándar',
+        studentLimit: 250,
+        prices: [p('MONTHLY', 12_900), p('ANNUAL', 129_000)],
+      },
+      {
+        plan: 'MULTISITE',
+        name: 'Ilimitado',
+        studentLimit: null,
+        prices: [p('MONTHLY', 19_900), p('ANNUAL', 199_000)],
+      },
+    ],
+  };
 }

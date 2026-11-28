@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Page, PageQuerySchema } from './auth.js';
+import type { CatalogRefreshResult } from './catalog.js';
 import { IsoDateSchema } from './dates.js';
 import { BooleanQuerySchema } from './text.js';
 
@@ -152,4 +153,6 @@ export interface MaintenanceRunResultDto {
   notificationsDeleted: number;
   /** B16: photos of deleted students removed from the bucket. */
   deletedStudentPhotosRemoved: number;
+  /** B30: download of the signed plan catalog (ACAT1). */
+  catalog: CatalogRefreshResult;
 }

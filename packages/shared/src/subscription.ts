@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ScheduledPriceDto } from './catalog.js';
 import { addDaysIso } from './dates.js';
 import { LICENSE_MAX_LENGTH, type LicensePeriod, type SubscriptionPlan } from './license.js';
 
@@ -210,7 +211,12 @@ export interface SubscriptionDetailDto {
   status: SubscriptionStatusDto;
   instanceId: string;
   licenses: LicenseHistoryItemDto[];
+  /** B30: the catalog in force today (signed ACAT1 accepted by this installation, or built-in). */
   catalog: readonly PlanCatalogEntry[];
+  /** B30: published price changes that start later (shown as "Desde el …"). */
+  scheduledPrices: ScheduledPriceDto[];
+  /** B30: version of the accepted signed catalog; null = built-in catalog. */
+  catalogVersion: number | null;
   /** false = show "+ IGV" next to the catalog prices. */
   pricesIncludeIgv: boolean;
   salesContact: SalesContactDto;

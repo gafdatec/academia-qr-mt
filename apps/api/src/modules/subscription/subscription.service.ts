@@ -10,7 +10,6 @@ import {
   type SubscriptionPlan,
   type SubscriptionStatusDto,
   studentLimitOf,
-  TRIAL_STUDENT_LIMIT,
 } from '@alq/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../infra/clock/clock.js';
@@ -18,6 +17,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { ThrottledWarn } from '../../infra/redis/throttled-warn.js';
 import { LegalDocumentsService, type LegalPending } from './legal-documents.service.js';
+import { PlanCatalogService } from './plan-catalog.service.js';
 
 /** Cached 60 s (B17): license, trial start and legal status; cleared by every change. */
 export const STATE_CACHE_KEY = 'sub:state';
@@ -91,6 +91,7 @@ export class SubscriptionService {
     private readonly redis: RedisService,
     private readonly clock: Clock,
     private readonly legal: LegalDocumentsService,
+    private readonly catalog: PlanCatalogService,
   ) {}
 
   today(): string {
@@ -153,11 +154,12 @@ export class SubscriptionService {
   }
 
   /**
-   * B24: students allowed while there is no license (Básico, decision 52). Only the e2e doubles
-   * override it, because their shared database holds students of every suite.
+   * B24: students allowed while there is no license (Básico, decision 52). B30: the Básico limit
+   * of the accepted signed catalog, also for trials in progress (decision 64). Only the e2e
+   * doubles override it, because their shared database holds students of every suite.
    */
   trialStudentLimit(): number | null {
-    return TRIAL_STUDENT_LIMIT;
+    return this.catalog.trialLimit();
   }
 
   /** B24: the license's limit (null = Ilimitado) or, without a license, the trial's. */

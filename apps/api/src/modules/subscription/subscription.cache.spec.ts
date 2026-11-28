@@ -1,9 +1,11 @@
+import { TRIAL_STUDENT_LIMIT } from '@alq/shared';
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Clock } from '../../infra/clock/clock.js';
 import type { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { RedisService } from '../../infra/redis/redis.service.js';
 import type { LegalDocumentsService } from './legal-documents.service.js';
+import type { PlanCatalogService } from './plan-catalog.service.js';
 import {
   STATE_CACHE_KEY,
   SubscriptionService,
@@ -23,6 +25,7 @@ function service(redis: { get?: unknown; set?: unknown; del?: unknown }) {
     { client: redis } as unknown as RedisService,
     { now: () => new Date('2026-11-23T15:00:00Z') } as Clock,
     {} as LegalDocumentsService,
+    { trialLimit: () => TRIAL_STUDENT_LIMIT } as unknown as PlanCatalogService,
   );
   const load = vi.spyOn(s, 'load').mockResolvedValue(SNAP);
   return { s, load };

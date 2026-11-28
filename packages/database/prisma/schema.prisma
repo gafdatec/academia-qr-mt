@@ -1043,6 +1043,20 @@ model SubscriptionState {
   @@map("subscription_state")
 }
 
+/// B30 (decision 63): singleton (id = 1, CHECK) with the last ACAT1 catalog this installation
+/// accepted (signature checked with LICENSE_PUBLIC_KEY; versions only go up) and the last check.
+/// Raw SQL: CHECKs, RLS. The token is public data (served by the site).
+model PlanCatalogState {
+  id             Int       @id @default(1) @db.SmallInt
+  catalogVersion Int?      @map("catalog_version")
+  token          String?
+  acceptedAt     DateTime? @map("accepted_at") @db.Timestamptz(3)
+  checkedAt      DateTime? @map("checked_at") @db.Timestamptz(3)
+  lastResult     String?   @map("last_result") @db.VarChar(16)
+
+  @@map("plan_catalog_state")
+}
+
 /// B17 (decisions 37–38): singleton (id = 1, CHECK) with the academy that signs with Gafda.
 /// Raw SQL: CHECKs by customer type, RLS.
 model AcademyProfile {
