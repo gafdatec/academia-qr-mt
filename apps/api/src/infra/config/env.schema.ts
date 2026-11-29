@@ -8,6 +8,7 @@ import {
   PRODUCT,
 } from '@alq/shared';
 import { z } from 'zod';
+import { licenseDeliveryEnvShape } from './env.license.js';
 import { checkStorage, groupS3, isRailwayPrivateHost, storageEnvShape } from './env.storage.js';
 
 export { isRailwayPrivateHost } from './env.storage.js';
@@ -197,6 +198,8 @@ export const envSchema = z
       .url({ protocol: /^https$/, message: 'must be an https URL' })
       .max(200)
       .default('https://acadexy.app/api/catalogo'),
+    // ---- B32 · automatic license delivery (decision 66): env.license.ts ----
+    ...licenseDeliveryEnvShape,
   })
   .superRefine((env, ctx) => {
     checkStorage(env, ctx);

@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.56 · 28-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.57 · 29-nov-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.57 (B32):** **entrega automática de licencias desde el Panel Acadexy** (decisión 66; sin cambios de base de datos ni dependencias). `@alq/shared` `license-delivery.ts` (contrato `acadexy.license-delivery/1` del panel, `@acp/contracts` 1.3.0: HKDF-SHA-256 del token de entrega + AES-256-GCM). Nueva Pages Function `GET`/`POST /api/licencia?instance=<id>` (KV `LICENSE_KV`, Bearer comparado con el SHA-256 que escribe el panel, sin `Origin` ni CORS). En cada instalación, la tarea diaria `maintenance` (y el arranque en producción) recoge la licencia sellada para su `INSTANCE_ID`, la abre con `LICENSE_DELIVERY_TOKEN`, la activa como `LICENSE_TOKEN` (`activateFromSystem`, auditada con `source: DELIVERY`) y responde ACTIVATED/UNCHANGED/REJECTED para que el panel cierre su pendiente. Variables nuevas opcionales de `api`: `LICENSE_DELIVERY_TOKEN`, `LICENSE_DELIVERY_URL`. Detalle: `docs/modules/b32-license-delivery.md`.
 >
 > **Cambios v2.56 (B31):** **bandeja cifrada de registros para el Panel Acadexy** (decisión 65; sin cambios de API de las instalaciones, base de datos ni dependencias). `@alq/shared` `inbox.ts` (contrato `acadexy.inbox/1`: ECDH P-256 + HKDF-SHA-256 + AES-256-GCM, solo WebCrypto). `POST /api/registro` además del correo guarda el mismo JSON del adjunto, cifrado con la clave pública del panel, en KV `SIGNUP_INBOX_KV` por 7 días (`signup:<id>`); el registro vale si llegó por al menos un canal. Nueva Pages Function `GET`/`DELETE /api/panel/registros` con token Bearer (el sitio guarda solo su SHA-256), sin `Origin` ni CORS; la regla WAF `registro` cubre ambas rutas. Variables nuevas de Pages: `INBOX_PUBLIC_KEY`, `PANEL_INBOX_TOKEN_SHA256`. Detalle: `docs/modules/b31-signup-inbox.md`.
 >
@@ -708,6 +710,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F33** | Avisos del apagado de la prueba: fechas de apagado y borrado en "Mi plan", aviso de advertencia los últimos 3 días, pantalla de suspensión y pregunta del sitio · **Implementado en F33** | B29 |
 | **B30** | Catálogo firmado del Panel Acadexy (ACAT1) en el sitio (`/api/catalogo` + KV) y en las instalaciones (tarea diaria, "Mi plan", tope de la prueba) · **Implementado en B30** | B17, B24, F27, PB4 (panel) |
 | **B31** | Bandeja cifrada de registros para el Panel Acadexy: registro sellado en KV 7 días y `/api/panel/registros` (GET/DELETE con token) · **Implementado en B31** | B28, PB6 (panel) |
+| **B32** | Entrega automática de licencias del Panel Acadexy: licencia sellada en KV, `/api/licencia` (GET/POST con token de entrega) y activación en la tarea diaria · **Implementado en B32** | B17, B30, PB8 (panel) |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -812,6 +815,7 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 64. **Precios y topes desde el Panel Acadexy** (28-nov-2026, B30; pedido del usuario): Gafda edita precios y topes en su panel y publica un catálogo firmado (ACAT1, misma clave de las licencias) en Cloudflare KV. El sitio y cada instalación lo verifican y, si no pueden, usan el catálogo del código. Un cambio de precio vale para ventas nuevas y renovaciones (el tope de una academia que pagó sigue en su licencia); la prueba gratis usa el tope de Básico publicado, también si ya está en curso. Las instalaciones lo descargan en la tarea diaria existente (sin servicios nuevos en Railway) y nunca aceptan una versión menor. Los cambios programados se anuncian como "Desde el …".
 
 65. **Registros directo al panel, cifrados** (28-nov-2026, B31; pedido del usuario): los registros del formulario llegan al Panel Acadexy sin abrir el correo. Como el panel no se publica (decisión P1 del panel), el sitio guarda el registro cifrado con la clave pública del panel en Cloudflare KV (gratis, 7 días) y el panel lo recoge cada 2 minutos con un token; Cloudflare solo ve texto cifrado. El correo sigue como respaldo y basta que uno de los dos canales funcione. Descartados: webhook o túnel hacia el panel (lo expone a internet) y leer KV con el token de Cloudflare de cuenta completa (el token de la bandeja solo sirve para esa ruta).
+66. **Licencias que llegan solas a la academia** (29-nov-2026, B32 + PB8 del panel; pedido del usuario): al emitir la licencia en el Panel Acadexy, la instalación la recoge y la activa sin que el admin pegue nada, gratis y sin publicar el panel. El panel la sella para esa instalación con un token propio (derivado en el panel, guardado solo en Railway) y la deja en Cloudflare KV; la instalación la toma en su tarea diaria y contesta si la activó o por qué no. Copiar, correo y WhatsApp quedan como respaldo. Descartados: que el panel llame a la API de la instalación (la API no es pública y el panel tampoco) y dejar la licencia legible en KV (lleva el DNI/RUC). Crear la rama y el proyecto de Railway desde el panel queda para la segunda parte, con un botón y confirmación (cuesta dinero real).
 
 **Abiertas:**
 

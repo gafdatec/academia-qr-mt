@@ -23,6 +23,8 @@ export * from './installments.js';
 export * from './leaves.js';
 export * from './legal/index.js';
 export * from './license.js';
+export * from './license-delivery.js';
+export * from './license-pull.js';
 export * from './money.js';
 export * from './notifications.js';
 export * from './offline.js';

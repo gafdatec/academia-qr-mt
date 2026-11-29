@@ -79,6 +79,8 @@
 | `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
 | `LICENSE_PUBLIC_KEY` | **B17**, obligatoria: clave pública de licencias de GafdaTec (la imprime `scripts/license/keygen.mjs`; la misma en todas las instalaciones) |
 | `LICENSE_TOKEN` | **B17**, opcional: licencia firmada; se activa al arrancar si es más nueva que la vigente (renovar sin entrar a "Mi plan") |
+| `LICENSE_DELIVERY_TOKEN` | **B32**, recomendada: token de entrega de esta instalación (Panel Acadexy → Cobros → Licencia → "Token de entrega"; **secreto**). Con él la tarea diaria recoge y activa sola cada licencia nueva |
+| `LICENSE_DELIVERY_URL` | **B32**, opcional: por defecto `https://acadexy.app/api/licencia` |
 | `SALES_CONTACT_WHATSAPP` / `SALES_CONTACT_EMAIL` | **B17**, opcionales: por defecto `51916501927` / `contacto@acadexy.app` (**B25**, `PRODUCT` en `@alq/shared`; "Mejorar plan" y copia de la constancia legal) |
 
 Clave QR (en WSL; cambiarla invalida todos los QR):

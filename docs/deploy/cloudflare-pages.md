@@ -151,3 +151,21 @@ Con esto los registros llegan solos al **Panel Acadexy** (sin abrir el correo, q
 7. **Comprobar:** `curl -s -o /dev/null -w '%{http_code}\n' https://acadexy.app/api/panel/registros` responde **401** (configurado, sin token). 404 = falta el binding o el hash. Luego en el panel → **Registros** → **Revisar ahora**: "Bandeja conectada". Haz un registro de prueba en `/registro`: en menos de 2 minutos aparece en la bandeja del panel.
 
 **Cambiar la clave o el token:** vuelve a correr `inbox:keygen --rotate` en el panel y repite el paso 4 + Retry deployment. Los registros cifrados con la clave anterior que sigan en KV quedan sin abrir hasta caducar (7 días): impórtalos desde el correo.
+
+## Entrega de licencias (B32): KV `acadexy-licenses` + Function `/api/licencia`
+
+`GET /api/licencia?instance=<id>` entrega a **una** instalación la licencia que el Panel Acadexy selló para ella (texto cifrado: Cloudflare no ve el documento del cliente) y `POST` guarda lo que la instalación hizo con ella, para que el panel cierre su pendiente. Se autentica con el token de entrega de cada instalación (el panel escribe su SHA-256 junto a la licencia). Sin el binding responde 404 y todo sigue como antes (copiar, correo, WhatsApp). Detalle: `docs/modules/b32-license-delivery.md`.
+
+**Una sola vez (después de desplegar B32 y PB8):**
+
+1. **Crear el espacio KV.** **Storage & databases** → **Workers KV** → **Create instance** → nombre `acadexy-licenses` → **Create**. Copia su **ID** (32 hexadecimales): es `CLOUDFLARE_LICENSE_KV_NAMESPACE_ID` del panel (no es secreto).
+2. **Conectar el KV al sitio.** **Workers & Pages** → proyecto `acadexy` → **Settings** → **Bindings** → **Add** → **KV namespace** → *Variable name* `LICENSE_KV` → *KV namespace* `acadexy-licenses` → **Save** (en **Production**).
+3. **Límite por IP:** zona `acadexy.app` → *Security* → *WAF* → *Rate limiting rules* → edita la regla `registro` y agrega la condición **O** ruta igual a `/api/licencia` (cada instalación hace 1 GET y a lo más 1 POST por día).
+4. **Redesplegar:** **Deployments** → último → **⋯** → **Retry deployment**. Comprueba `curl -i "https://acadexy.app/api/licencia?instance=prueba"` → `404 Sin licencia publicada.` (con 404 `No encontrado.` falta el binding).
+5. **Panel (WSL):** `pnpm --filter @acp/api license:keygen` y en `~/projects/acadexy-panel/apps/api/.env`:
+   ```
+   LICENSE_DELIVERY_KEY_FILE=/home/aore/.acadexy/keys/license-delivery.key
+   CLOUDFLARE_LICENSE_KV_NAMESPACE_ID=<ID de acadexy-licenses>
+   ```
+   (usa el mismo `CLOUDFLARE_ACCOUNT_ID` y el mismo token de KV del catálogo). Reinicia la API: en **Cobros → (instalación) → Licencia** aparece "Entrega automática activa" y el botón **Token de entrega**.
+6. **Cada instalación:** copia su **Token de entrega** del panel a Railway (servicio `api` → `LICENSE_DELIVERY_TOKEN`) y redespliega. Desde ahí cada licencia emitida llega sola en su tarea diaria (o al reiniciar la API).

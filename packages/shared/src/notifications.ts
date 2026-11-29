@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type Page, PageQuerySchema } from './auth.js';
 import type { CatalogRefreshResult } from './catalog.js';
 import { IsoDateSchema } from './dates.js';
+import type { LicensePullResult } from './license-pull.js';
 import { BooleanQuerySchema } from './text.js';
 
 /**
@@ -155,4 +156,6 @@ export interface MaintenanceRunResultDto {
   deletedStudentPhotosRemoved: number;
   /** B30: download of the signed plan catalog (ACAT1). */
   catalog: CatalogRefreshResult;
+  /** B32: license sealed for this installation by the Panel Acadexy. */
+  license: LicensePullResult;
 }

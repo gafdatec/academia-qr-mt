@@ -2,6 +2,7 @@ import { AUTH_POLICY, type MaintenanceRunResultDto } from '@alq/shared';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { DeletedPhotoPurger } from '../students/deleted-photo-purger.js';
+import { LicenseDeliveryService } from '../subscription/license-delivery.service.js';
 import { PlanCatalogService } from '../subscription/plan-catalog.service.js';
 
 /** Retention (ARQUITECTURA §7.4, B11). */
@@ -20,7 +21,8 @@ export const RETENTION = {
  * email left (or its link expired), expired sessions and reset tokens are purged, and old
  * outbox rows and notifications are deleted. B16: photos of deleted students are removed from
  * the bucket (retries a failed removal after a delete and catches older rows). B30: downloads the
- * signed plan catalog of the Panel Acadexy (decision 64, no extra Railway service).
+ * signed plan catalog of the Panel Acadexy (decision 64, no extra Railway service). B32: pulls the
+ * license the panel sealed for this installation and activates it (decision 66).
  */
 @Injectable()
 export class MaintenanceService {
@@ -28,6 +30,7 @@ export class MaintenanceService {
     private readonly prisma: PrismaService,
     private readonly photos: DeletedPhotoPurger,
     private readonly catalog: PlanCatalogService,
+    private readonly licenses: LicenseDeliveryService,
   ) {}
 
   async run(): Promise<MaintenanceRunResultDto> {
@@ -59,6 +62,12 @@ export class MaintenanceService {
           OR created_at < now() - make_interval(days => ${RETENTION.unreadNotificationsDays}::int)`;
     const deletedStudentPhotosRemoved = await this.photos.purge();
     const catalog = await this.catalog.refresh();
+    const license = await this.licenses.check().catch((): MaintenanceRunResultDto['license'] => ({
+      result: 'UNAVAILABLE',
+      licenseId: null,
+      code: null,
+      acknowledged: false,
+    }));
     return {
       resetLinksCleared,
       sessionsDeleted,
@@ -67,6 +76,7 @@ export class MaintenanceService {
       notificationsDeleted,
       deletedStudentPhotosRemoved,
       catalog,
+      license,
     };
   }
 }

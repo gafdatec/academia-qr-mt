@@ -14,6 +14,10 @@ import {
   LEGAL_PARAMS_TOKEN,
 } from '../../src/modules/subscription/legal.tokens.js';
 import {
+  LICENSE_DELIVERY_FETCHER,
+  type LicenseDeliveryFetcher,
+} from '../../src/modules/subscription/license-delivery.service.js';
+import {
   CATALOG_FETCHER,
   type CatalogFetcher,
 } from '../../src/modules/subscription/plan-catalog.service.js';
@@ -38,6 +42,8 @@ export interface TestAppOptions {
   legalCatalog?: LegalCatalog;
   /** B30: download of the signed plan catalog (default: unavailable; e2e never use the network). */
   catalogFetcher?: CatalogFetcher;
+  /** B32: calls to the site's `/api/licencia` (default: unavailable; no network in e2e). */
+  licenseFetcher?: LicenseDeliveryFetcher;
 }
 
 const offline: CatalogFetcher = async () => {
@@ -79,6 +85,8 @@ export async function createTestApp(
     INSTANCE_ID: TEST_INSTANCE_ID,
     LICENSE_PUBLIC_KEY: TEST_LICENSE_PUBLIC_KEY,
     LICENSE_TOKEN: '',
+    // B32: never pull a license with the developer's token (empty = unset).
+    LICENSE_DELIVERY_TOKEN: '',
     ...overrides,
   });
   let builder = Test.createTestingModule({
@@ -95,6 +103,8 @@ export async function createTestApp(
   builder = builder
     .overrideProvider(CATALOG_FETCHER)
     .useValue(options.catalogFetcher ?? offline)
+    .overrideProvider(LICENSE_DELIVERY_FETCHER)
+    .useValue(options.licenseFetcher ?? offline)
     .overrideProvider(SubscriptionService)
     .useClass(options.realSubscription ? NoTrialLimitSubscription : AlwaysActiveSubscription);
   const moduleRef = await builder.compile();

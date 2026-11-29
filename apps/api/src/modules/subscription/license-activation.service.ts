@@ -119,42 +119,53 @@ export class LicenseActivationService implements OnApplicationBootstrap {
   }
 
   /**
+   * A license that reaches the installation without a person (decision 36 + B32): `LICENSE_TOKEN`
+   * at boot or the automatic delivery of the Panel Acadexy. Same checks as "Mi plan" except the
+   * legal acceptance, which stays pending for the SYSTEM_ADMIN (14 days). ACTIVATED = stored now,
+   * UNCHANGED = already stored. Throws AppException (LICENSE_INVALID, _OUTDATED, _CUSTOMER_…).
+   */
+  async activateFromSystem(
+    token: string,
+    source: 'LICENSE_TOKEN' | 'DELIVERY',
+  ): Promise<{ result: 'ACTIVATED' | 'UNCHANGED'; licenseId: string }> {
+    const payload = await checkLicense(token, this.keys());
+    const created = await this.prisma.client.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LICENSE_LOCK}))`;
+      const same = await tx.subscriptionLicense.findUnique({
+        where: { licenseId: payload.licenseId },
+        select: { id: true },
+      });
+      if (same) return false;
+      assertNotOutdated(payload, (await currentLicense(tx))?.issuedAt ?? null);
+      const profile = await this.legal.profile(tx);
+      if (profile) assertSameCustomer(payload, profile);
+      const id = await this.insert(tx, payload, token.trim(), null);
+      await this.audit.record(
+        tx,
+        { userId: null, role: null },
+        {
+          action: 'CREATE',
+          entity: 'subscription_license',
+          entityId: id,
+          after: { ...licenseAudit(payload, []), source },
+        },
+      );
+      return true;
+    });
+    if (created) await this.subscription.invalidate();
+    return { result: created ? 'ACTIVATED' : 'UNCHANGED', licenseId: payload.licenseId };
+  }
+
+  /**
    * `LICENSE_TOKEN` (Railway variable): activated at boot when newer than the license in force.
-   * The legal documents stay pending for the SYSTEM_ADMIN (14 days). Never stops the boot and
-   * never logs the token.
+   * Never stops the boot and never logs the token.
    */
   async onApplicationBootstrap(): Promise<void> {
     const token = this.config.LICENSE_TOKEN;
     if (!token) return;
     try {
-      const payload = await checkLicense(token, this.keys());
-      const created = await this.prisma.client.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LICENSE_LOCK}))`;
-        const same = await tx.subscriptionLicense.findUnique({
-          where: { licenseId: payload.licenseId },
-          select: { id: true },
-        });
-        if (same) return false;
-        assertNotOutdated(payload, (await currentLicense(tx))?.issuedAt ?? null);
-        const profile = await this.legal.profile(tx);
-        if (profile) assertSameCustomer(payload, profile);
-        const id = await this.insert(tx, payload, token, null);
-        await this.audit.record(
-          tx,
-          { userId: null, role: null },
-          {
-            action: 'CREATE',
-            entity: 'subscription_license',
-            entityId: id,
-            after: { ...licenseAudit(payload, []), source: 'LICENSE_TOKEN' },
-          },
-        );
-        return true;
-      });
-      if (created) {
-        await this.subscription.invalidate();
-        this.logger.log('LICENSE_TOKEN activated');
-      }
+      const { result } = await this.activateFromSystem(token, 'LICENSE_TOKEN');
+      if (result === 'ACTIVATED') this.logger.log('LICENSE_TOKEN activated');
     } catch (error) {
       const code = error instanceof AppException ? error.code : 'INTERNAL_ERROR';
       this.logger.warn(`LICENSE_TOKEN not activated (${code})`);

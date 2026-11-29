@@ -256,7 +256,8 @@ Pide la clave de Resend **sin mostrarla** (no la pases como argumento: quedaría
 
 ## 9. Licencia o prueba
 
-- **Ya pagó:** emite la licencia con el **mismo documento** que registró en "Datos de facturación y contrato":
+- **Ya pagó (con el Panel Acadexy, PB8/B32):** registra el pago en **Cobros**; en el pendiente "Emitir y enviar la licencia" pulsa **Emitir y enviar**. Si la instalación tiene `LICENSE_DELIVERY_TOKEN` (ponlo en el paso 4, servicio `api`: Panel → Cobros → Licencia → **Token de entrega**), la licencia llega sola en su tarea diaria o al reiniciar la API, y el pendiente se cierra cuando la academia la activa (**Comprobar entrega**). Si no, usa **Copiar**, **Enviar por correo** o **Abrir WhatsApp**: el admin la pega en "Mi plan → Activar licencia".
+- **Ya pagó (sin el panel):** emite la licencia con el **mismo documento** que registró en "Datos de facturación y contrato":
   ```bash
   node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-license.pem \
     --instance los-andes --academy "Academia Los Andes" --plan BASIC --paid-until 2026-12-31 --customer RUC:20XXXXXXXXX
