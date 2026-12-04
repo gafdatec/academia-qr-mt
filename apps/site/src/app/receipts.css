@@ -1,0 +1,48 @@
+/* B33 · /comprobantes (reuses the signup card, fields and buttons). */
+.receipt-data {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: 0.5rem 1.25rem;
+  margin-top: var(--s-2);
+}
+
+.receipt-data dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.receipt-data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.receipt-total {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.receipt-note {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  font-weight: 600;
+}
+
+.receipt-warn {
+  background: #fdecec;
+  color: #8a1c22;
+}
+
+.receipt-back {
+  margin-top: var(--s-2);
+}
+
+@media (max-width: 40rem) {
+  .receipt-data {
+    grid-template-columns: 1fr;
+  }
+
+  .receipt-data dd {
+    margin-bottom: 0.4rem;
+  }
+}

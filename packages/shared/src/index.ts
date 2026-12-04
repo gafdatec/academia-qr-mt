@@ -33,6 +33,7 @@ export * from './people.js';
 export * from './permissions.js';
 export * from './product.js';
 export * from './qr.js';
+export * from './receipt.js';
 export * from './reports.js';
 export * from './retention.js';
 export * from './search.js';

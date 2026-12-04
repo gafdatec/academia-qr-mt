@@ -87,6 +87,10 @@ export async function createTestApp(
     LICENSE_TOKEN: '',
     // B32: never pull a license with the developer's token (empty = unset).
     LICENSE_DELIVERY_TOKEN: '',
+    // B33: the cron tests expect "no secret" unless they pass one (a local apps/api/.env may
+    // hold the developer's CRON_SECRET).
+    CRON_SECRET: '',
+    CRON_SECRET_PREVIOUS: '',
     ...overrides,
   });
   let builder = Test.createTestingModule({

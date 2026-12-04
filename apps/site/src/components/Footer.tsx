@@ -1,4 +1,4 @@
-import { REGISTER_PATH, SITE, WA_DEMO, WA_TRIAL } from '@/content/site';
+import { RECEIPTS_PATH, REGISTER_PATH, SITE, WA_DEMO, WA_TRIAL } from '@/content/site';
 import { Logo } from './Logo';
 
 export function Footer({ year }: { year: number }) {
@@ -48,6 +48,9 @@ export function Footer({ year }: { year: number }) {
             </p>
             <p>RUC {SITE.ruc}</p>
             <p>{SITE.city}</p>
+            <p>
+              <a href={RECEIPTS_PATH}>Consulta tu comprobante</a>
+            </p>
           </div>
         </div>
         <p className="wrap footer-copy">

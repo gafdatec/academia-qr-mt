@@ -30,6 +30,8 @@ export const WA_TRIAL = waLink(
 );
 /** F32: the signup form of the site (B28 mails it to Gafda). */
 export const REGISTER_PATH = '/registro';
+/** B33 · buyer's web access to Gafda's electronic invoices (one year). */
+export const RECEIPTS_PATH = '/comprobantes';
 
 export const WA_DEMO = waLink('Hola, quiero ver una demostración de Acadexy para mi academia.');
 

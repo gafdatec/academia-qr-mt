@@ -7,6 +7,7 @@ import './features.css';
 import './closing.css';
 import './footer.css';
 import './signup.css';
+import './receipts.css';
 import { SITE } from '@/content/site';
 import { indexingEnabled, jsonLdScript, siteUrl } from '@/lib/seo';
 

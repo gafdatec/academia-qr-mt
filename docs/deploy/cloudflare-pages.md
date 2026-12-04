@@ -169,3 +169,19 @@ Con esto los registros llegan solos al **Panel Acadexy** (sin abrir el correo, q
    ```
    (usa el mismo `CLOUDFLARE_ACCOUNT_ID` y el mismo token de KV del catálogo). Reinicia la API: en **Cobros → (instalación) → Licencia** aparece "Entrega automática activa" y el botón **Token de entrega**.
 6. **Cada instalación:** copia su **Token de entrega** del panel a Railway (servicio `api` → `LICENSE_DELIVERY_TOKEN`) y redespliega. Desde ahí cada licencia emitida llega sola en su tarea diaria (o al reiniciar la API).
+
+## Consulta de comprobantes (B33): KV `acadexy-receipts` + Function `/api/comprobantes`
+
+`/comprobantes` deja que el cliente de Gafda consulte y descargue durante un año su factura, boleta o nota de crédito electrónica (obligación del SEE-Del contribuyente). El **Panel Acadexy** (PB12) sella cada comprobante aceptado y lo deja en KV; `POST /api/comprobantes` lo abre con el secreto `RECEIPT_PEPPER` solo si el comprador escribe bien la serie y número, la fecha, el total y su DNI/RUC. Sin el binding o el secreto responde 503 ("no está disponible") y el resto del sitio sigue igual. Detalle: `docs/modules/b33-receipt-lookup.md`.
+
+**Una sola vez (después de desplegar B33 y con PB12 en el panel):**
+
+1. **Crear el espacio KV** (si aún no existe): **Storage & databases** → **Workers KV** → **Create instance** → nombre `acadexy-receipts` → **Create**. Su **ID** va en el panel como `CLOUDFLARE_RECEIPT_KV_NAMESPACE_ID`.
+2. **Conectar el KV al sitio:** **Workers & Pages** → proyecto `acadexy` → **Settings** → **Bindings** → **Add** → **KV namespace** → *Variable name* `RECEIPT_KV` → *KV namespace* `acadexy-receipts` → **Save** (en **Production**).
+3. **Secreto:** **Settings** → **Variables and Secrets** → **Add** → tipo **Secret**, nombre `RECEIPT_PEPPER`, valor = contenido de `~/.acadexy/keys/receipt-pepper.key` del panel (en WSL: `cat ~/.acadexy/keys/receipt-pepper.key`; cópialo tú, nunca al chat) → **Save** (Production). `ALLOWED_ORIGINS` ya existe desde B28.
+4. **Límite por IP:** zona `acadexy.app` → **Security** → **Security rules** → regla `registro` → **Edit** → **Edit expression** y agrega **O** ruta igual a `/api/comprobantes` (protege contra quien intente adivinar comprobantes).
+5. **Redesplegar:** **Deployments** → último → **⋯** → **Retry deployment**.
+6. **Comprobar:** abre `https://acadexy.app/comprobantes` y consulta un comprobante publicado (en beta: en el panel, comprobante aceptado → **Publicar**; dura 7 días). `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://acadexy.app/api/comprobantes` responde **403** (configurado; sin `Origin`). 503 = falta el binding o el secreto.
+
+**Cambiar el secreto:** `receipt:keygen --rotate` en el panel, repite el paso 3 + Retry deployment; las copias anteriores dejan de abrirse hasta que el panel las vuelve a publicar (su ronda horaria lo hace con las de producción).
+

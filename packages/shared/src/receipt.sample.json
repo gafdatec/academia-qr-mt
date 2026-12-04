@@ -1,0 +1,50 @@
+{
+  "note": "TEST ONLY: fixed pepper and IV (real ones are random). Sealed by the panel (@acp/contracts sealReceipt); academia-qr B33 must open it with the lookup to the same payload.",
+  "pepper": "TESTONLY-receipt-pepper-000000000000000000A",
+  "ivHex": "0102030405060708090a0b0c",
+  "kvKey": "receipt:uaLfh5IwybcfsNv1Z26hmwZxOsfw7wwU5E8bNycG2a8",
+  "lookup": {
+    "series": "B001",
+    "number": 12,
+    "issueDate": "2026-12-04",
+    "totalCents": 11000,
+    "customerDocument": "99000002"
+  },
+  "payload": {
+    "v": "acadexy.receipt/1",
+    "environment": "PRODUCTION",
+    "issuer": {
+      "ruc": "20612538086",
+      "name": "GAFDA E.I.R.L."
+    },
+    "type": "03",
+    "series": "B001",
+    "number": 12,
+    "issueDate": "2026-12-04",
+    "currency": "PEN",
+    "amountCents": 9322,
+    "igvCents": 1678,
+    "totalCents": 11000,
+    "customerDocumentType": "DNI",
+    "customerDocument": "99000002",
+    "customerName": "Ñaña Pérez Quispe",
+    "description": "Suscripción al plan Básico (mensual) de Acadexy para Academia Los Andes, del 04/12/2026 al 03/01/2027",
+    "status": "ACCEPTED",
+    "cancelledBy": null,
+    "reference": null,
+    "publishedAt": "2026-12-04T15:00:00.000Z",
+    "availableUntil": "2028-01-03",
+    "files": {
+      "pdf": "JVBERi0xLjcgdGVzdCBvbmx5",
+      "xml": "PEludm9pY2U-dGVzdCBvbmx5PC9JbnZvaWNlPg",
+      "cdr": "PEFwcGxpY2F0aW9uUmVzcG9uc2U-dGVzdCBvbmx5PC9BcHBsaWNhdGlvblJlc3BvbnNlPg"
+    }
+  },
+  "entry": {
+    "v": "acadexy.receipt/1",
+    "id": "uaLfh5IwybcfsNv1Z26hmwZxOsfw7wwU5E8bNycG2a8",
+    "environment": "PRODUCTION",
+    "iv": "AQIDBAUGBwgJCgsM",
+    "ct": "8c1dRAa9RWJRscyQ3_XCN5gQm7Ya4NbFuSJQQ2TDI16j16mPiNacM4MYWhKTX4RBDi8k1dE1EvXqwezk52ePwoqo9v8Z58aAW-ndOF_QzhVGbOBjhANBFlXjy3G1HrzfMdhqtWYGHz3Z26GU8FO9t8cjJr64xVly-uXaVNJY2J_w7FjRNk-BaPFYWaCfcLlt0oGMaQabIBsln1DDHN89JbhC1KAadaWEOEU541_Xrenw1Sz3VUtO531rmUJySHism3d-cgwodoloZzCrgXVVIGtBea4UEDF6lWLSTaR3xdbP_CVOT22cZm13H8V7iCf4SsAYkYr39vxwxUmcdfhHacdY5HS-zCTK6cPOywloatR85RcQolLzabib1v8b4X7aW40BDr1p8CZx6WAuXQNqwn2f-yO17M3eUAJClxTacKpSFHY0GIKqyfba-XYnRqB8aRCitcr1AILoZkQdi9Dnd05FTRM-YzfzeXRMLkw_aZUa6Ge_Zo8KdTvdcticGn2d8anYFamO9W3frKnWEX82SV74gn0kUKZgrY4bsfl-PealWowc4k1FlO4S6BpjIEFy5xyO-dXkCJY1VRkc_Fn19G-68b7Y6E_W1xvslaRvANOF0zEb4Z4quV0juAUd2p6LL3ouKxh5yh4MlPnxeMtbYB4Fb5rHerRfjXD6rpgtN_BbHqipg1w61JgDg8ZBwwJp4Z17KnZ11dW3P6iUuQeSAN2GgWUGvBAizurSYrigH4tMh_Bc2Pe7siEayqN7fZ1h57I4cmq-urD4Q0WUswbLu5Qo3xNBfsZiVjkUkrsKYYRB7tqhIQwCPcbVSN9hcbsEbb1bbmYMbM9E6y6jjar65ffYNCHHm7lQSANMPSU85H55CfE1cwtXuMmCBnuFbTGKtFZJYmcZZdWXhljJMykJCtyH4bwbGufWAOXNFWflTX5ljv3Bpg1mUZy5UcxaYc9gCW3RPusnoqf6vQ7BPktLBzq72TDTEd3sdFx2JwqOwGPAU1eMsKlq9ugT1jTdY964vt6CaQ"
+  }
+}
