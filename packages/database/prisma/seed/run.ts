@@ -72,7 +72,13 @@ async function seedSystemAdmin(tx: Tx, opts: SeedOptions, passwordHash: string):
   return true;
 }
 
-async function seedDemo(tx: Tx, passwordHash: string, today: string, now: Date): Promise<void> {
+/** B34: also used by `demo:reset` (showcase database). */
+export async function seedDemo(
+  tx: Tx,
+  passwordHash: string,
+  today: string,
+  now: Date,
+): Promise<void> {
   const catalog = await seedCatalog(tx, passwordHash, now);
   const receiptCounters = await seedStudents(tx, catalog, passwordHash, today, now);
   const { siteIds } = catalog;

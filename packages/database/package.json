@@ -25,6 +25,7 @@
     "db:reset": "prisma migrate reset",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "demo:reset": "tsx prisma/demo-reset.ts",
     "db:ping": "node --env-file=.env scripts/ping.mjs",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",

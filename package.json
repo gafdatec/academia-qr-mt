@@ -19,6 +19,8 @@
     "db:ps": "docker compose --env-file .env -f docker/docker-compose.yml ps -a",
     "db:logs": "docker compose --env-file .env -f docker/docker-compose.yml logs --tail=50",
     "db:generate": "pnpm --filter @alq/database db:generate",
+    "demo:reset": "pnpm --filter @alq/database demo:reset",
+    "demo:dev": "node scripts/demo/demo-dev.mjs",
     "prepare": "lefthook install"
   },
   "devDependencies": {

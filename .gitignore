@@ -23,6 +23,7 @@ verify-*.log
 
 # local file storage (STORAGE_DRIVER=local)
 .storage/
+.storage-demo/
 
 # misc
 .vercel
