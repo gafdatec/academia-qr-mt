@@ -10,13 +10,13 @@ import type { GuideDefinition } from './guide-types';
 export const RECORD_GUIDES = {
   'admin.student-record': {
     title: 'Ficha del alumno',
-    summary: 'Datos, apoderados, matrículas, pagos y QR del alumno.',
+    summary: 'Datos, apoderados, matrículas, pagos, QR y calendario del alumno.',
     routes: ['/admin/alumnos/ficha'],
     steps: [
       {
         target: 'record-header',
         title: 'La ficha del alumno',
-        body: 'Todo del alumno en una sola pantalla: sus datos, su estado y su local. «Editar» corrige sus datos; «Eliminar» lo oculta sin borrar su historial.',
+        body: 'Arriba, sus datos, su estado y su local, con sus apoderados, su cuenta del portal y su QR a la vista. «Editar» corrige sus datos; «Eliminar» lo oculta sin borrar su historial.',
       },
       {
         target: 'student-photo',
@@ -30,27 +30,6 @@ export const RECORD_GUIDES = {
         body: `«Agregar apoderado» suma uno nuevo o uno ya registrado (hermanos), hasta ${MAX_GUARDIANS_PER_STUDENT}. El principal recibe los avisos de asistencia y pagos.`,
       },
       {
-        target: 'student-enrollments',
-        title: 'Grupos y cuotas',
-        body: 'Con «Matricular» lo inscribes en un grupo con su plan de cuota. Desde ahí tiene horario y se le generan sus cuotas cada mes.',
-      },
-      {
-        target: 'student-billing',
-        title: 'Cuotas y pagos',
-        body: 'Lo que debe, sus cuotas y los últimos pagos. Desde aquí registras un pago, creas un cargo o le envías un aviso de deuda.',
-      },
-      {
-        target: 'student-extras',
-        title: 'Recuperaciones y uniforme',
-        body: 'Sus clases de recuperación disponibles y el control del uniforme: el cargo y cada entrega.',
-      },
-      {
-        target: 'student-attendance',
-        title: 'Asistencias',
-        body: 'Sus asistencias de los últimos 3 meses, del escáner y las registradas a mano.',
-        side: 'top',
-      },
-      {
         target: 'record-account',
         title: 'Cuenta del portal',
         body: 'Crea su cuenta para que vea su QR, su horario y sus asistencias en el celular. Solo para alumnos activos.',
@@ -58,8 +37,34 @@ export const RECORD_GUIDES = {
       {
         target: 'student-qr',
         title: 'Código QR de asistencia',
-        body: '«Mostrar QR» lo muestra para descargarlo o compartirlo. Si se pierde o alguien más lo tiene, usa «Generar QR nuevo»: el anterior deja de servir.',
+        body: '«Mostrar QR» lo abre para descargarlo o para que lo escaneen desde tu pantalla. Si se pierde o alguien más lo tiene, usa «Generar QR nuevo»: el anterior deja de servir.',
+      },
+      {
+        target: 'student-billing',
+        title: 'Cuotas y pagos',
+        body: 'Lo que debe, sus cuotas y los últimos pagos. Desde aquí registras un pago, creas un cargo o le envías un aviso de deuda.',
+      },
+      {
+        target: 'student-enrollments',
+        title: 'Grupos y cuotas',
+        body: 'Con «Matricular» lo inscribes en un grupo con su plan de cuota. Desde ahí tiene horario y se le generan sus cuotas cada mes.',
+      },
+      {
+        target: 'student-extras',
+        title: 'Uniforme',
+        body: 'El control del uniforme: el cargo y cada entrega.',
+      },
+      {
+        target: 'student-attendance',
+        title: 'Registro de asistencias',
+        body: 'Cada asistencia de los últimos 3 meses, del escáner y las registradas a mano. Aquí corriges un registro.',
         side: 'top',
+      },
+      {
+        target: 'student-calendar',
+        title: 'Calendario del mes',
+        body: 'Cada clase del mes con su estado: presente, tardanza, falta, justificada, recuperación, descanso o cancelada. Toca un día para ver el detalle; debajo, el resumen del mes y sus clases de recuperación.',
+        side: 'left',
       },
     ],
   },

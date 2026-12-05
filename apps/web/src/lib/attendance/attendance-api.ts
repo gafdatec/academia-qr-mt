@@ -11,6 +11,7 @@ import type {
   GroupDto,
   MakeupCreditDto,
   Page,
+  StudentCalendarDto,
 } from '@alq/shared';
 import {
   keepPreviousData,
@@ -113,6 +114,22 @@ export function useMakeupCredits(studentId: string | null) {
     queryFn: ({ signal }) =>
       apiFetch<MakeupCreditDto[]>(studentPath(studentId ?? '', '/makeup-credits'), { signal }),
     enabled: studentId !== null,
+  });
+}
+
+/**
+ * F35 · a student's month (B35 `GET /students/:id/calendar`): one entry per class, the month's
+ * summary and the makeup classes. The previous month stays on screen while the next one loads.
+ */
+export function useStudentCalendar(studentId: string, month: string) {
+  return useQuery({
+    queryKey: queryKeys.attendance.calendar(studentId, month),
+    queryFn: ({ signal }) =>
+      apiFetch<StudentCalendarDto>(
+        studentPath(studentId, `/calendar?month=${encodeURIComponent(month)}`),
+        { signal },
+      ),
+    placeholderData: keepPreviousData,
   });
 }
 

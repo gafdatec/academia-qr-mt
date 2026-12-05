@@ -1,11 +1,12 @@
 'use client';
 
 import { can, type StudentDto } from '@alq/shared';
-import { Download, EyeOff, QrCode, RefreshCw } from 'lucide-react';
+import { Download, QrCode, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -19,6 +20,8 @@ import { fullName } from '@/lib/people/labels';
  * The student's QR (B8). It works like a key (anyone holding it can check the student in), so
  * it is loaded only when staff open it and dropped from memory when they close it. Rotating
  * makes every previous copy (screenshots, prints) stop working.
+ * F35: a mini card of the record's header; the code opens in a dialog (big enough to scan from
+ * the staff's screen) and leaves memory when the dialog closes.
  */
 export function StudentQr({
   student,
@@ -39,19 +42,19 @@ export function StudentQr({
     cleanReason.length > 0 && (cleanReason.length < 3 || cleanReason.length > 200);
 
   return (
-    <section data-tour="student-qr" className="space-y-3">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-heading">
-        <QrCode aria-hidden="true" className="size-5" />
+    <section data-tour="student-qr" aria-labelledby="student-qr-title" className="space-y-2">
+      <h2
+        id="student-qr-title"
+        className="flex items-center gap-2 text-base font-bold text-heading"
+      >
+        <QrCode aria-hidden="true" className="size-4" />
         Código QR de asistencia
       </h2>
-      <p className="text-sm text-muted">
-        El alumno lo muestra en el escáner. Compártelo solo con el alumno o su apoderado.
-      </p>
-      {shown ? <QrImage studentId={student.id} name={name} /> : null}
+      <p className="text-sm text-muted">Para el escáner. Compártelo solo con la familia.</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" onClick={() => setShown((on) => !on)}>
-          {shown ? <EyeOff aria-hidden="true" /> : <QrCode aria-hidden="true" />}
-          {shown ? 'Ocultar QR' : 'Mostrar QR'}
+        <Button variant="secondary" size="sm" onClick={() => setShown(true)}>
+          <QrCode aria-hidden="true" />
+          Mostrar QR
         </Button>
         {canRotate ? (
           <Button
@@ -68,6 +71,16 @@ export function StudentQr({
           </Button>
         ) : null}
       </div>
+
+      <Modal
+        open={shown}
+        onOpenChange={setShown}
+        size="sm"
+        title="Código QR de asistencia"
+        description={name}
+      >
+        {shown ? <QrImage studentId={student.id} name={name} /> : null}
+      </Modal>
 
       <ConfirmDialog
         open={confirming}
@@ -125,7 +138,7 @@ function QrImage({ studentId, name }: { studentId: string; name: string }) {
   const src = qrImageSrc(qr.data.svg);
   if (!src) return <Alert tone="error">El QR recibido no es válido. Recarga la página.</Alert>;
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-col items-center gap-2">
       {/* biome-ignore lint/performance/noImgElement: inline data URL of the API's SVG */}
       <img
         src={src}

@@ -55,6 +55,7 @@ export function AccountPanel({
   canWrite,
   blockedReason,
   onDone,
+  compact = false,
 }: {
   owner: AccountOwner;
   ownerId: string;
@@ -64,6 +65,8 @@ export function AccountPanel({
   /** Why a new account cannot be created yet (e.g. student not active). */
   blockedReason: string | null;
   onDone: (message: string) => void;
+  /** F35: a mini card of the student record's header (smaller title). */
+  compact?: boolean;
 }) {
   const create = useCreateAccount(owner);
   const reset = useResetAccountPassword(owner);
@@ -109,8 +112,15 @@ export function AccountPanel({
   const copy = COPY[action ?? 'create'];
 
   return (
-    <section data-tour="record-account" aria-labelledby={`${owner}-account`} className="space-y-3">
-      <h2 id={`${owner}-account`} className="text-lg font-bold text-heading">
+    <section
+      data-tour="record-account"
+      aria-labelledby={`${owner}-account`}
+      className={compact ? 'space-y-2' : 'space-y-3'}
+    >
+      <h2
+        id={`${owner}-account`}
+        className={compact ? 'text-base font-bold text-heading' : 'text-lg font-bold text-heading'}
+      >
         Cuenta del portal
       </h2>
       {account ? (

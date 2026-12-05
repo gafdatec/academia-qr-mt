@@ -115,6 +115,9 @@ export const queryKeys = {
     student: (studentId: string, page: number) =>
       ['attendance', 'student', studentId, page] as const,
     makeupCredits: (studentId: string) => ['attendance', 'makeup-credits', studentId] as const,
+    /** F35: the student's month (B35); under `attendance` so any attendance write refreshes it. */
+    calendar: (studentId: string, month: string) =>
+      ['attendance', 'calendar', studentId, month] as const,
   },
   /**
    * F8: lists key by the active site; a payment (receipt) and a student account do not (the API

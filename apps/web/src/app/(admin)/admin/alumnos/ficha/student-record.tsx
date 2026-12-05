@@ -5,6 +5,7 @@ import { ArrowLeft, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
+import { StudentCalendar } from '@/components/attendance/student-calendar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { AccountPanel } from '@/components/people/account-panel';
 import { RecordNotFound } from '@/components/people/record-not-found';
@@ -27,10 +28,10 @@ import {
 import { readRecordId, STUDENTS_HREF } from '@/lib/people/record-links';
 import { useDeleteStudent, useRestoreStudent, useStudent } from '@/lib/people/students-api';
 import { useActiveSite } from '@/lib/site/site-context';
+import { cn } from '@/lib/utils';
 import { StudentStatusBadges } from '../student-row';
 import { StudentAttendance } from './student-attendance';
 import { StudentBilling } from './student-billing';
-import { StudentCredits } from './student-credits';
 import { StudentEditDialog } from './student-edit-dialog';
 import { StudentEnrollments } from './student-enrollments';
 import { StudentGuardians } from './student-guardians';
@@ -123,72 +124,87 @@ function StudentRecord({ student }: { student: StudentDto }) {
 
       <section
         data-tour="record-header"
-        className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:flex-row xl:items-start xl:gap-6 xl:p-4"
+        aria-label="Datos del alumno"
+        className="space-y-4 rounded-xl border border-line bg-surface p-5 xl:p-4"
       >
-        <StudentPhoto student={student} canWrite={canWrite} onDone={done} />
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight break-words text-heading">{name}</h1>
-            <p className="flex flex-wrap items-center gap-2">
-              <StudentStatusBadges student={student} />
-              <Badge tone="neutral" title={student.site.name}>
-                {student.site.code} · {student.site.name}
-              </Badge>
-            </p>
-          </div>
-          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
-            <Item label={DOCUMENT_TYPE_LABELS[student.documentType]}>{student.documentNumber}</Item>
-            <Item label="Nacimiento">
-              {formatCalendarDate(student.birthDate)} (
-              {formatAge(ageOn(student.birthDate, limaToday()))})
-            </Item>
-            <Item label="Inscripción">{formatCalendarDate(student.enrollmentDate)}</Item>
-            {student.notes ? (
-              <div className="sm:col-span-2 xl:col-span-4">
-                <dt className="font-semibold text-ink">Observaciones</dt>
-                <dd className="whitespace-pre-line text-muted">{student.notes}</dd>
-              </div>
-            ) : null}
-          </dl>
-          <div className="flex flex-wrap gap-2">
-            {canWrite ? (
-              <>
-                <Button variant="secondary" size="sm" onClick={() => setEditing(student)}>
-                  <Pencil aria-hidden="true" />
-                  Editar
+        <div className="flex flex-col gap-5 sm:flex-row xl:items-start xl:gap-6">
+          <StudentPhoto student={student} canWrite={canWrite} onDone={done} />
+          <div className="min-w-0 flex-1 space-y-3">
+            <div className="space-y-2">
+              <h1 className="text-2xl font-bold tracking-tight break-words text-heading">{name}</h1>
+              <p className="flex flex-wrap items-center gap-2">
+                <StudentStatusBadges student={student} />
+                <Badge tone="neutral" title={student.site.name}>
+                  {student.site.code} · {student.site.name}
+                </Badge>
+              </p>
+            </div>
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+              <Item label={DOCUMENT_TYPE_LABELS[student.documentType]}>
+                {student.documentNumber}
+              </Item>
+              <Item label="Nacimiento">
+                {formatCalendarDate(student.birthDate)} (
+                {formatAge(ageOn(student.birthDate, limaToday()))})
+              </Item>
+              <Item label="Inscripción">{formatCalendarDate(student.enrollmentDate)}</Item>
+              {student.notes ? (
+                <div className="sm:col-span-2 xl:col-span-4">
+                  <dt className="font-semibold text-ink">Observaciones</dt>
+                  <dd className="whitespace-pre-line text-muted">{student.notes}</dd>
+                </div>
+              ) : null}
+            </dl>
+            <div className="flex flex-wrap gap-2">
+              {canWrite ? (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setEditing(student)}>
+                    <Pencil aria-hidden="true" />
+                    Editar
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirm('delete')}>
+                    <Trash2 aria-hidden="true" />
+                    Eliminar
+                  </Button>
+                </>
+              ) : null}
+              {deleted && me.role === 'SYSTEM_ADMIN' ? (
+                <Button variant="secondary" size="sm" onClick={() => setConfirm('restore')}>
+                  <RotateCcw aria-hidden="true" />
+                  Restaurar
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirm('delete')}>
-                  <Trash2 aria-hidden="true" />
-                  Eliminar
-                </Button>
-              </>
-            ) : null}
-            {deleted && me.role === 'SYSTEM_ADMIN' ? (
-              <Button variant="secondary" size="sm" onClick={() => setConfirm('restore')}>
-                <RotateCcw aria-hidden="true" />
-                Restaurar
-              </Button>
-            ) : null}
+              ) : null}
+            </div>
           </div>
+        </div>
+        <div className="grid gap-3 border-t border-line pt-4 md:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,3fr)]">
+          <MiniCard className="md:col-span-2 xl:col-span-1">
+            <StudentGuardians student={student} canWrite={canWrite} onDone={done} />
+          </MiniCard>
+          <MiniCard>
+            <AccountPanel
+              compact
+              owner="student"
+              ownerId={student.id}
+              name={name}
+              account={student.account}
+              canWrite={canWrite}
+              blockedReason={
+                student.status === 'ACTIVE' ? null : 'Solo los alumnos activos pueden tener cuenta.'
+              }
+              onDone={done}
+            />
+          </MiniCard>
+          {deleted ? null : (
+            <MiniCard>
+              <StudentQr student={student} onDone={done} />
+            </MiniCard>
+          )}
         </div>
       </section>
 
       <StudentSections
         width={width}
-        guardians={<StudentGuardians student={student} canWrite={canWrite} onDone={done} />}
-        account={
-          <AccountPanel
-            owner="student"
-            ownerId={student.id}
-            name={name}
-            account={student.account}
-            canWrite={canWrite}
-            blockedReason={
-              student.status === 'ACTIVE' ? null : 'Solo los alumnos activos pueden tener cuenta.'
-            }
-            onDone={done}
-          />
-        }
         enrollments={
           <StudentEnrollments
             student={student}
@@ -197,18 +213,15 @@ function StudentRecord({ student }: { student: StudentDto }) {
           />
         }
         billing={can(me.role, 'billing', 'read') ? <StudentBilling student={student} /> : null}
-        extras={
+        uniform={
           can(me.role, 'billing', 'read') ? (
-            <div data-tour="student-extras" className="space-y-5">
-              <StudentCredits student={student} />
-              <div className="border-t border-line pt-5">
-                <StudentUniform student={student} canWrite={canWrite} onDone={done} />
-              </div>
+            <div data-tour="student-extras">
+              <StudentUniform student={student} canWrite={canWrite} onDone={done} />
             </div>
           ) : null
         }
         attendance={<StudentAttendance student={student} onDone={done} />}
-        qr={deleted ? null : <StudentQr student={student} onDone={done} />}
+        calendar={<StudentCalendar studentId={student.id} />}
       />
 
       {canWrite ? (
@@ -245,6 +258,12 @@ function StudentRecord({ student }: { student: StudentDto }) {
         )}
       </ConfirmDialog>
     </div>
+  );
+}
+
+function MiniCard({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn('min-w-0 rounded-lg border border-line p-3', className)}>{children}</div>
   );
 }
 

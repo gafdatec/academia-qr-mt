@@ -49,7 +49,7 @@ function GuardianLinkRow({
 }) {
   const name = fullName(link);
   return (
-    <div className="flex gap-3 py-3">
+    <div className="flex gap-3 py-2">
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex flex-wrap items-center gap-2">
           <Link
@@ -129,7 +129,10 @@ function GuardianLinkRow({
   );
 }
 
-/** Guardians of a student; contact data is staff-only (the API fills it only for staff). */
+/**
+ * Guardians of a student; contact data is staff-only (the API fills it only for staff).
+ * F35: a mini card of the record's header.
+ */
 export function StudentGuardians({
   student,
   canWrite,
@@ -149,7 +152,7 @@ export function StudentGuardians({
       className="space-y-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="student-guardians" className="text-lg font-bold text-heading">
+        <h2 id="student-guardians" className="text-base font-bold text-heading">
           Apoderados
         </h2>
         {canWrite ? (

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ScreenWidth } from '@/lib/layout/media-query';
+import { cn } from '@/lib/utils';
 
 const card = 'rounded-xl border border-line bg-surface p-5 xl:p-4';
 
@@ -8,86 +9,59 @@ function Card({ children }: { children: ReactNode }) {
 }
 
 interface Sections {
-  guardians: ReactNode;
-  account: ReactNode;
   enrollments: ReactNode;
   billing: ReactNode | null;
-  extras: ReactNode | null;
+  uniform: ReactNode | null;
   attendance: ReactNode;
-  qr: ReactNode | null;
-}
-
-function Column({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-5">{children}</div>;
+  calendar: ReactNode;
 }
 
 /**
- * F18 · the record's sections by screen width. Below 1280 px the original stacked layout;
- * 1280–1535 px two columns (the family and enrollment on the left, money and attendance on
- * the right); from 1536 px three columns (family · enrollment · money and attendance). Each layout renders every section once and in its
- * reading order (left to right), so keyboard and screen-reader order match what is seen.
+ * F35 · the record's body by screen width (the family, portal and QR live in the header).
+ * Money goes first: on a 1366×768 laptop "Registrar pago" is in view without scrolling (F18).
+ * Below 1280 px one column: money, enrollment, the month's calendar, uniform and the attendance
+ * log. From 1280 px the work column (money, enrollment, uniform, log) and, on the right, a panel
+ * that stays in view while scrolling with the calendar, the month's summary and the makeup
+ * classes; from 1536 px that panel gets wider. Every section renders once and in reading order.
  */
 export function StudentSections({ width, ...s }: Sections & { width: ScreenWidth }) {
   const optional = (node: ReactNode | null) => (node ? <Card>{node}</Card> : null);
-  if (width === 'xwide') {
+  if (width === 'narrow') {
     return (
-      <div
-        data-layout="xwide"
-        className="grid grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,6fr)] items-start gap-5"
-      >
-        <Column>
-          <Card>{s.guardians}</Card>
-          <Card>{s.account}</Card>
-          {optional(s.qr)}
-        </Column>
-        <Column>
-          <Card>{s.enrollments}</Card>
-          {optional(s.extras)}
-        </Column>
-        <Column>
-          {optional(s.billing)}
-          <Card>{s.attendance}</Card>
-        </Column>
-      </div>
-    );
-  }
-  if (width === 'wide') {
-    return (
-      <div
-        data-layout="wide"
-        className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-5"
-      >
-        <Column>
-          <Card>{s.enrollments}</Card>
-          <Card>{s.guardians}</Card>
-          <Card>{s.account}</Card>
-          {optional(s.extras)}
-          {optional(s.qr)}
-        </Column>
-        <Column>
-          {optional(s.billing)}
-          <Card>{s.attendance}</Card>
-        </Column>
+      <div data-layout="narrow" className="space-y-5">
+        {optional(s.billing)}
+        <Card>{s.enrollments}</Card>
+        <Card>{s.calendar}</Card>
+        {optional(s.uniform)}
+        <Card>{s.attendance}</Card>
       </div>
     );
   }
   return (
-    <div data-layout="narrow" className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className={`${card} lg:col-span-2`}>{s.guardians}</div>
-        <Card>{s.account}</Card>
+    <div
+      data-layout={width}
+      className={cn(
+        'grid items-start gap-5',
+        width === 'xwide'
+          ? 'grid-cols-[minmax(0,1fr)_minmax(0,28rem)]'
+          : 'grid-cols-[minmax(0,1fr)_minmax(0,24rem)]',
+      )}
+    >
+      <div className="flex min-w-0 flex-col gap-5">
+        {optional(s.billing)}
+        <Card>{s.enrollments}</Card>
+        {optional(s.uniform)}
+        <Card>{s.attendance}</Card>
       </div>
-      <Card>{s.enrollments}</Card>
-      {s.billing ? (
-        <div className="grid gap-5 lg:grid-cols-3">
-          <div className={`${card} lg:col-span-2`}>{s.billing}</div>
-          {optional(s.extras)}
-        </div>
-      ) : null}
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className={`${card} lg:col-span-2`}>{s.attendance}</div>
-        {optional(s.qr)}
-      </div>
+      <aside
+        aria-label="Calendario del alumno"
+        className={cn(
+          card,
+          'sticky top-20 max-h-[calc(100dvh-6rem)] min-w-0 overflow-y-auto overscroll-contain',
+        )}
+      >
+        {s.calendar}
+      </aside>
     </div>
   );
 }
