@@ -44,6 +44,28 @@ const SUMMARY: DashboardSummary = {
       amount: '240.00',
     },
   ],
+  // B35 series (the current dashboard does not read them yet: F34).
+  period: {
+    key: '30d',
+    from: '2026-10-11',
+    to: '2026-11-09',
+    previousFrom: '2026-09-11',
+    previousTo: '2026-10-10',
+  },
+  kpis: {
+    students: { value: 52, previous: 50 },
+    attendanceRate: { value: 90, previous: 88.5 },
+    income: { value: '3250.50', previous: '3000.00' },
+    newStudents: { value: 3, previous: 2 },
+    overdue: { value: '480.00', students: 4, previous: null },
+  },
+  incomeByMonth: [],
+  paymentStatus: { upToDate: 40, dueSoon: 8, overdue: 4 },
+  dueSoon: { total: 0, items: [] },
+  attendanceDaily: [],
+  heatmap: [],
+  occupancy: [],
+  movements: [],
 };
 
 function api(call: ApiCall): Response {

@@ -148,9 +148,9 @@ describe('Dashboard (e2e)', () => {
     }
   });
 
-  it('caches the answer for 2 minutes per scope and date (Redis dash:{scope}:{date})', async () => {
+  it('caches the answer for 2 minutes per scope and date (Redis dash:v2:{scope}:{date}:{period})', async () => {
     const redis = app.get(RedisService).client;
-    const key = `dash:${s1}:${day}`;
+    const key = `dash:v2:${s1}:${day}:30d`;
     expect(await redis.ttl(key)).toBeGreaterThan(0);
     expect(await redis.ttl(key)).toBeLessThanOrEqual(120);
     await fx.db.student.create({

@@ -43,7 +43,7 @@ describe('search contract', () => {
 
 describe('dashboard and reports contracts', () => {
   it('dashboard date is optional and must be a real date', () => {
-    expect(DashboardQuerySchema.parse({})).toEqual({});
+    expect(DashboardQuerySchema.parse({})).toEqual({ period: '30d' });
     expect(DashboardQuerySchema.safeParse({ date: '2026-02-30' }).success).toBe(false);
   });
 

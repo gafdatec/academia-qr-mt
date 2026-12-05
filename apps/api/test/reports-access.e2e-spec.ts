@@ -153,7 +153,7 @@ describe('Reports: access, audit and limits (e2e)', () => {
     expect(res.status).toBe(422);
     expect(problem(res)).toMatchObject({ code: 'REPORT_TOO_LARGE', maxRows: 20000 });
     expect(await fx.db.auditLog.count({ where: mine })).toBe(before);
-  });
+  }, 30_000); // seeds 20 001 rows: slow when the whole e2e suite runs in parallel (b35-fix1)
 
   it('rate limit: 30 exports per 15 minutes per user (429 with Retry-After)', async () => {
     const http = request(app.getHttpServer());
