@@ -14,3 +14,4 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `b32-license-delivery.md` — automatic ALQL1 license delivery from the Panel Acadexy (KV `acadexy-licenses`, `/api/licencia`, `acadexy.license-delivery/1`, daily maintenance job), B32.
 - `b33-receipt-lookup.md` — buyer's web access to Gafda's electronic invoices for one year (`/comprobantes`, `POST /api/comprobantes`, KV `acadexy-receipts`, `acadexy.receipt/1`), B33.
 - `b34-demo-reset.md` — local demo database with a year of fictitious data (`pnpm demo:reset`, `pnpm demo:dev`), B34.
+- `b35-dashboard-calendar.md` — dashboard API with periods and new series (`GET /dashboard?period`) and the student monthly calendar (`GET /students/:id/calendar`), B35.
