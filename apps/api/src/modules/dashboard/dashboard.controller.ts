@@ -17,6 +17,6 @@ export class DashboardController {
     @Ctx() ctx: AccessContext,
     @Query({ schema: DashboardQuerySchema }) query: DashboardQuery,
   ): Promise<DashboardSummary> {
-    return this.dashboard.summary(ctx, query.date);
+    return this.dashboard.summary(ctx, query.date, query.period);
   }
 }

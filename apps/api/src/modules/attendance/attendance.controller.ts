@@ -15,6 +15,9 @@ import {
   type Page,
   type StudentAttendanceQuery,
   StudentAttendanceQuerySchema,
+  type StudentCalendarDto,
+  type StudentCalendarQuery,
+  StudentCalendarQuerySchema,
 } from '@alq/shared';
 import {
   Body,
@@ -37,6 +40,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.guard.js';
 import { AttendanceQueryService } from './attendance-query.service.js';
 import { ManualAttendanceService } from './manual-attendance.service.js';
 import { ScanService } from './scan.service.js';
+import { StudentCalendarService } from './student-calendar.service.js';
 
 const uuid = () => new ParseUUIDPipe();
 
@@ -115,7 +119,10 @@ export class AttendanceController {
 /** `GET /students/:id/attendance`: every role, scoped like the student itself. */
 @Controller('students/:id')
 export class StudentAttendanceController {
-  constructor(private readonly queries: AttendanceQueryService) {}
+  constructor(
+    private readonly queries: AttendanceQueryService,
+    private readonly calendars: StudentCalendarService,
+  ) {}
 
   @Get('attendance')
   @Permission('attendance', 'read')
@@ -125,5 +132,17 @@ export class StudentAttendanceController {
     @Query({ schema: StudentAttendanceQuerySchema }) query: StudentAttendanceQuery,
   ): Promise<Page<AttendanceDto>> {
     return this.queries.forStudent(ctx, id, query);
+  }
+
+  /** Month view: classes, attendance, leaves, cancellations and makeup credits. */
+  @Get('calendar')
+  @Permission('attendance', 'read')
+  @RateLimit({ name: 'student-calendar', limit: 300, windowSeconds: 900, by: 'user' })
+  calendar(
+    @Ctx() ctx: AccessContext,
+    @Param('id', uuid()) id: string,
+    @Query({ schema: StudentCalendarQuerySchema }) query: StudentCalendarQuery,
+  ): Promise<StudentCalendarDto> {
+    return this.calendars.calendar(ctx, id, query);
   }
 }

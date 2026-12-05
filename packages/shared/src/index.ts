@@ -39,6 +39,7 @@ export * from './retention.js';
 export * from './search.js';
 export * from './signup.js';
 export * from './sites.js';
+export * from './student-calendar.js';
 export * from './students.js';
 export * from './subscription.js';
 export * from './text.js';

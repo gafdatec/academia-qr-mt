@@ -2,6 +2,7 @@ import { Prisma } from '@alq/database';
 import {
   addDaysIso,
   DASHBOARD_MAX_DAYS_BACK,
+  type DashboardPeriod,
   type DashboardSummary,
   limaClock,
   limaInstant,
@@ -19,6 +20,7 @@ import {
 import { Clock } from '../../infra/clock/clock.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
+import { computeInsights } from './dashboard-insights.js';
 
 const TTL_SECONDS = 120;
 const TOP = 5;
@@ -26,7 +28,7 @@ const TOP = 5;
 /**
  * `GET /dashboard?date` (B12, ARQUITECTURA §9): numbers of the caller's site scope for one
  * Lima business date (today by default, up to 366 days back). Cached 2 min in Redis
- * (`dash:{scope}:{date}`: numbers and the 5 largest debtors' names only); Redis failures go
+ * (`dash:v2:{scope}:{date}:{period}`: numbers and the 5 largest debtors' names only); Redis failures go
  * straight to Postgres.
  */
 @Injectable()
@@ -37,7 +39,11 @@ export class DashboardService {
     private readonly clock: Clock,
   ) {}
 
-  async summary(ctx: AccessContext, requested?: string): Promise<DashboardSummary> {
+  async summary(
+    ctx: AccessContext,
+    requested?: string,
+    period: DashboardPeriod = '30d',
+  ): Promise<DashboardSummary> {
     const today = limaClock(this.clock.now()).date;
     const date = requested ?? today;
     if (date > today || date < addDaysIso(today, -DASHBOARD_MAX_DAYS_BACK)) {
@@ -51,19 +57,23 @@ export class DashboardService {
         ],
       });
     }
-    const key = `dash:${scopeKey(ctx)}:${date}`;
+    const key = `dash:v2:${scopeKey(ctx)}:${date}:${period}`;
     const cached = await this.read(key);
     if (cached) return cached;
-    const summary = await this.compute(ctx, date);
+    const summary = await this.compute(ctx, date, period);
     await this.write(key, summary);
     return summary;
   }
 
-  private async compute(ctx: AccessContext, date: string): Promise<DashboardSummary> {
+  private async compute(
+    ctx: AccessContext,
+    date: string,
+    period: DashboardPeriod,
+  ): Promise<DashboardSummary> {
     const db = this.prisma.client;
     const day = Prisma.sql`${date}::date`;
     const inSite = (col: string) => scopeSql(ctx, Prisma.raw(col));
-    const [counts, week, debt, top, income] = await Promise.all([
+    const [counts, week, debt, top, income, insights] = await Promise.all([
       db.$queryRaw<{ present: number; late: number; expected: number; active: number }[]>`
         SELECT
           (SELECT count(*) FROM attendances a JOIN students s ON s.id = a.student_id
@@ -110,16 +120,23 @@ export class DashboardService {
         WHERE ${inSite('p.site_id')} AND p.status = 'VALID'
           AND p.paid_at >= ${limaInstant(`${date.slice(0, 7)}-01`, '00:00')}
           AND p.paid_at < ${limaInstant(addDaysIso(date, 1), '00:00')}`,
+      computeInsights(db, ctx, date, period),
     ]);
     const c = counts[0];
+    const overdue = { students: debt[0]?.students ?? 0, amount: debt[0]?.amount ?? '0.00' };
     return {
       date,
       attendanceToday: { present: c?.present ?? 0, late: c?.late ?? 0, expected: c?.expected ?? 0 },
       activeStudents: c?.active ?? 0,
-      overdue: { students: debt[0]?.students ?? 0, amount: debt[0]?.amount ?? '0.00' },
+      overdue,
       monthIncome: { amount: income[0]?.amount ?? '0.00', payments: income[0]?.payments ?? 0 },
       week,
       overdueTop: top,
+      ...insights,
+      kpis: {
+        ...insights.kpis,
+        overdue: { value: overdue.amount, students: overdue.students, previous: null },
+      },
     };
   }
 
