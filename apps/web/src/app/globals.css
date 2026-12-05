@@ -42,6 +42,7 @@
   --color-on-primary: #ffffff;
   --color-focus: #2d6bd8; /* focus ring (>= 3:1 against the background) */
   --color-info: #2d6bd8; /* chart bars, unread dot */
+  --color-chart-2: #d4621f; /* F34: second chart series (orange, validated against info) */
 
   --color-danger: #b42318;
   --color-danger-soft: #fef3f2;
@@ -72,6 +73,7 @@
   --color-on-primary: #ffffff;
   --color-focus: #84b1fe;
   --color-info: #6197f4;
+  --color-chart-2: #e76624;
 
   --color-danger: #ff9a8f;
   --color-danger-soft: #3a1a1d;

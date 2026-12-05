@@ -21,7 +21,9 @@ import type { UsersListParams } from './users/users-api';
  */
 export const queryKeys = {
   me: ['me'] as const,
-  dashboard: (siteId: SiteSelection, date: string) => ['dashboard', siteId, date] as const,
+  /** F34: one entry per site scope, Lima date and period (`today|7d|30d|12m`). */
+  dashboard: (siteId: SiteSelection, date: string, period: string) =>
+    ['dashboard', siteId, date, period] as const,
   search: (siteId: SiteSelection, params: { q: string; kind: string; status: string }) =>
     ['search', siteId, params] as const,
   /** In-app notices (B11, F10): `scope` = `admin:<siteId|all>` or `portal`. */

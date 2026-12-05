@@ -8,6 +8,7 @@ import { OfflineOnlyNotice, OfflineSessionBanner } from '@/components/offline/of
 import { SyncChip } from '@/components/offline/sync-chip';
 import { HelpMenu } from '@/components/onboarding/help-menu';
 import { OnboardingProvider } from '@/components/onboarding/onboarding-provider';
+import { CommandSearch } from '@/components/search/command-search';
 import { SubscriptionGate } from '@/components/subscription/subscription-gate';
 import { useSidebarCollapsed } from '@/lib/layout/sidebar';
 import { OfflineProvider, useSessionSource } from '@/lib/offline/offline-context';
@@ -30,6 +31,7 @@ import { UserMenu } from './user-menu';
  * notice instead of every screen but "Mi plan" (not with the phone's offline session).
  * F25: in-app onboarding (guides, welcome, "Primeros pasos") and the help menu "?"; never with
  * the phone's offline session, and only inside the plan gate (see `SubscriptionGate`).
+ * F34: the smart search lives in the top bar (`CommandSearch`, Ctrl+K / ⌘K), never offline.
  */
 export function AdminShell({ me, children }: { me: MeResponse; children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
@@ -74,6 +76,7 @@ export function AdminShell({ me, children }: { me: MeResponse; children: ReactNo
                 <div className="min-w-0 flex-1">
                   <SiteSelector />
                 </div>
+                {offlineSession ? null : <CommandSearch />}
                 <SyncChip />
                 {offlineSession ? null : <HelpMenu />}
                 {offlineSession ? null : <NotificationsBell />}

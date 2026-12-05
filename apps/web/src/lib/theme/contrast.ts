@@ -67,4 +67,5 @@ export const CONTRAST_PAIRS: [string, string, number][] = [
   ['focus', 'mist', 3],
   ['primary', 'surface', 3],
   ['info', 'surface', 3],
+  ['chart-2', 'surface', 3], // F34: second chart series
 ];

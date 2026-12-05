@@ -10,7 +10,7 @@ import type { GuideDefinition } from './guide-types';
 export const ADMIN_GUIDES = {
   'admin.overview': {
     title: 'Recorrido general',
-    summary: 'Menú, selector de local, búsqueda y resumen del día.',
+    summary: 'Menú, selector de local, búsqueda (Ctrl+K) y resumen del periodo.',
     routes: ['/admin'],
     steps: [
       {
@@ -32,12 +32,19 @@ export const ADMIN_GUIDES = {
       {
         target: 'search',
         title: 'Búsqueda inteligente',
-        body: 'Escribe un nombre, DNI o celular y encuentra al alumno o apoderado sin entrar a cada lista.',
+        body: 'Desde cualquier pantalla: pulsa Ctrl+K (⌘K en Mac) o este botón, escribe un nombre, DNI o celular y abre la ficha con Enter.',
+        side: 'bottom',
+      },
+      {
+        target: 'period',
+        title: 'Periodo del resumen',
+        body: 'Elige Hoy, 7 días, 30 días o 12 meses: los números de arriba se comparan con el periodo anterior del mismo largo.',
+        side: 'bottom',
       },
       {
         target: 'kpis',
-        title: 'Resumen del día',
-        body: 'Asistencias de hoy, alumnos activos, alumnos con deuda vencida e ingresos del mes del local elegido.',
+        title: 'Resumen del periodo',
+        body: 'Alumnos activos, asistencia, ingresos, nuevos alumnos y deuda vencida del local elegido. Cada gráfico de abajo tiene «Ver tabla» con los números exactos.',
       },
       {
         target: 'overdue',
