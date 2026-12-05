@@ -2,28 +2,18 @@
 
 import {
   IGV_PERCENT,
-  type LicenseHistoryItemDto,
-  limaToday,
   type PlanCatalogEntry,
   type SalesContactDto,
   type ScheduledPriceDto,
   type SubscriptionPlan,
-  type SubscriptionStatusDto,
 } from '@alq/shared';
 import { Check, Copy, Mail, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SectionTitle } from '@/components/ui/form-section';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
-import { PERIOD_LABELS, planName } from '@/lib/subscription/labels';
-import {
-  licenseBadge,
-  type PlanMove,
-  planMove,
-  planPrice,
-  upgradeLinks,
-} from '@/lib/subscription/upgrade';
+import { formatDate, formatMoney } from '@/lib/format';
+import { type PlanMove, planMove, planPrice, upgradeLinks } from '@/lib/subscription/upgrade';
 import { cn } from '@/lib/utils';
 
 const MOVE_ACTION: Partial<Record<PlanMove, string>> = {
@@ -165,69 +155,5 @@ export function InstanceCode({ instanceId }: { instanceId: string }) {
         {copied ? 'Copiado' : 'Copiar'}
       </Button>
     </div>
-  );
-}
-
-/**
- * Licenses activated in this installation, newest first (the token is never returned). The
- * newest one is in force: green / amber (≤ 5 days or grace) / red; older ones are expired or
- * were replaced.
- */
-export function LicenseHistory({
-  licenses,
-  status,
-}: {
-  licenses: readonly LicenseHistoryItemDto[];
-  status: SubscriptionStatusDto;
-}) {
-  const today = limaToday();
-  return (
-    <section aria-labelledby="licenses-heading" className="space-y-3">
-      <SectionTitle id="licenses-heading">Licencias activadas</SectionTitle>
-      {licenses.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface p-5 text-sm text-muted">
-          Todavía no se activó ninguna licencia.
-        </p>
-      ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-          {licenses.map((l, i) => {
-            const badge = licenseBadge(l, i === 0, status, today);
-            return (
-              <li key={l.id} className="space-y-1 p-4 text-sm">
-                <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-heading">Plan {planName(l.plan)}</span>
-                  <Badge tone={badge.tone} data-testid="license-badge">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'size-2 rounded-full',
-                        badge.tone === 'success' && 'bg-success',
-                        badge.tone === 'warning' && 'bg-warning',
-                        badge.tone === 'danger' && 'bg-danger',
-                        badge.tone === 'muted' && 'bg-muted',
-                      )}
-                    />
-                    {badge.label}
-                  </Badge>
-                  <Badge tone="muted">{PERIOD_LABELS[l.period]}</Badge>
-                  <span className="text-ink">
-                    del {formatDate(l.startsAt)} al {formatDate(l.paidUntil)}
-                  </span>
-                </p>
-                <p className="text-muted">
-                  {l.studentLimit === null
-                    ? 'Sin límite de alumnos'
-                    : `Hasta ${l.studentLimit} alumnos`}{' '}
-                  · {l.graceDays} días de gracia · activada el {formatDateTime(l.activatedAt)}{' '}
-                  {l.activatedBy
-                    ? `por ${l.activatedBy.firstName} ${l.activatedBy.lastName}`
-                    : 'al iniciar el servidor'}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
   );
 }

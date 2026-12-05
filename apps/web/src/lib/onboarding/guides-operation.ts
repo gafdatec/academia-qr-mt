@@ -133,10 +133,25 @@ export const OPERATION_GUIDES = {
         body: 'Aquí ves cuántos alumnos usas del límite y hasta cuándo está pagado. El administrador del sistema activa aquí la licencia que le envía el proveedor del sistema.',
       },
       {
+        target: 'plan-licenses',
+        title: 'Licencias activadas',
+        body: 'Las últimas licencias, la vigente primero. «Ver todas» muestra el historial completo.',
+      },
+      {
         target: 'plan-catalog',
         title: 'Mejorar de plan',
         body: 'Compara los planes y pide el cambio por WhatsApp o correo: tus datos se conservan.',
         side: 'top',
+      },
+      {
+        target: 'plan-billing',
+        title: 'Datos de facturación',
+        body: 'Un resumen de los datos con los que se emite tu comprobante. «Ver todos los datos» muestra el resto.',
+      },
+      {
+        target: 'plan-legal',
+        title: 'Documentos aceptados',
+        body: 'Cada documento con su versión vigente y su copia exacta. Las aceptaciones anteriores quedan en «Historial».',
       },
     ],
   },

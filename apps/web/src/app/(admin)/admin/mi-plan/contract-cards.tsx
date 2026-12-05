@@ -1,13 +1,13 @@
 'use client';
 
-import type { AcademyProfileDto, LegalAcceptanceDto } from '@alq/shared';
-import { ExternalLink, FileSignature, Pencil } from 'lucide-react';
-import { Alert } from '@/components/ui/alert';
+import type { AcademyProfileDto } from '@alq/shared';
+import { ChevronDown, Pencil } from 'lucide-react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { SectionTitle } from '@/components/ui/form-section';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { CUSTOMER_TYPE_LABELS } from '@/lib/subscription/academy-profile-form';
-import { acceptedDocumentUrl } from '@/lib/subscription/subscription-api';
+import { cn } from '@/lib/utils';
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -18,7 +18,10 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** F22 · "Datos de facturación y contrato" (SYSTEM_ADMIN edits, GENERAL_ADMIN reads). */
+/**
+ * F22 · F36 · "Datos de facturación y contrato" (SYSTEM_ADMIN edits, GENERAL_ADMIN reads). F36:
+ * a summary (name, document, email, receipt); the rest under "Ver todos los datos".
+ */
 export function AcademyProfileCard({
   profile,
   canEdit,
@@ -28,8 +31,10 @@ export function AcademyProfileCard({
   canEdit: boolean;
   onEdit: () => void;
 }) {
+  const [more, setMore] = useState(false);
+  const moreId = useId();
   return (
-    <section aria-labelledby="profile-heading" className="space-y-3">
+    <section data-tour="plan-billing" aria-labelledby="profile-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionTitle id="profile-heading">Datos de facturación y contrato</SectionTitle>
         {canEdit && profile ? (
@@ -40,31 +45,47 @@ export function AcademyProfileCard({
         ) : null}
       </div>
       {profile ? (
-        <dl className="space-y-2 rounded-xl border border-line bg-surface p-5">
-          <Row label="Tipo de cliente" value={CUSTOMER_TYPE_LABELS[profile.customerType]} />
-          <Row
-            label={profile.customerType === 'COMPANY' ? 'Razón social' : 'Nombre'}
-            value={profile.legalName}
-          />
-          <Row label="Documento" value={`${profile.documentType} ${profile.documentNumber}`} />
-          {profile.representativeName ? (
+        <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
+          <dl className="space-y-2">
             <Row
-              label="Representante legal"
-              value={`${profile.representativeName} (${profile.representativeDocumentType ?? ''} ${profile.representativeDocumentNumber ?? ''})`}
+              label={profile.customerType === 'COMPANY' ? 'Razón social' : 'Nombre'}
+              value={profile.legalName}
             />
-          ) : null}
-          <Row label="Dirección" value={profile.address} />
-          <Row label="Correo" value={profile.email} />
-          <Row label="Teléfono" value={profile.phone} />
-          <Row label="Comprobante" value={profile.receipt} />
-          <p className="pt-1 text-xs text-muted">
-            Actualizado el {formatDateTime(profile.updatedAt)}
-            {profile.updatedBy
-              ? ` por ${profile.updatedBy.firstName} ${profile.updatedBy.lastName}`
-              : ''}
-            .
-          </p>
-        </dl>
+            <Row label="Documento" value={`${profile.documentType} ${profile.documentNumber}`} />
+            <Row label="Correo" value={profile.email} />
+            <Row label="Comprobante" value={profile.receipt} />
+          </dl>
+          <dl id={moreId} hidden={!more} className="space-y-2 border-t border-line pt-3">
+            <Row label="Tipo de cliente" value={CUSTOMER_TYPE_LABELS[profile.customerType]} />
+            {profile.representativeName ? (
+              <Row
+                label="Representante legal"
+                value={`${profile.representativeName} (${profile.representativeDocumentType ?? ''} ${profile.representativeDocumentNumber ?? ''})`}
+              />
+            ) : null}
+            <Row label="Dirección" value={profile.address} />
+            <Row label="Teléfono" value={profile.phone} />
+          </dl>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted">
+              Actualizado el {formatDateTime(profile.updatedAt)}
+              {profile.updatedBy
+                ? ` por ${profile.updatedBy.firstName} ${profile.updatedBy.lastName}`
+                : ''}
+              .
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={more}
+              aria-controls={moreId}
+              onClick={() => setMore((v) => !v)}
+            >
+              <ChevronDown aria-hidden="true" className={cn(more && 'rotate-180')} />
+              {more ? 'Ver menos' : 'Ver todos los datos'}
+            </Button>
+          </div>
+        </div>
       ) : (
         <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
           <p className="text-sm text-ink">
@@ -78,68 +99,6 @@ export function AcademyProfileCard({
           )}
         </div>
       )}
-    </section>
-  );
-}
-
-/** F22 · legal documents accepted by the academy (SYSTEM_ADMIN only). */
-export function LegalCard({
-  acceptances,
-  pending,
-  deadline,
-  onAccept,
-}: {
-  acceptances: readonly LegalAcceptanceDto[];
-  pending: boolean;
-  deadline: string | null;
-  onAccept: () => void;
-}) {
-  return (
-    <section aria-labelledby="legal-heading" className="space-y-3">
-      <SectionTitle id="legal-heading">Documentos aceptados</SectionTitle>
-      {pending ? (
-        <Alert tone="info">
-          <p>
-            Hay documentos por aceptar
-            {deadline ? ` antes del ${formatDate(deadline)}` : ''}. Después de esa fecha el personal
-            no podrá ingresar hasta que se acepten.
-          </p>
-          <Button size="sm" onClick={onAccept}>
-            <FileSignature aria-hidden="true" />
-            Revisar y aceptar
-          </Button>
-        </Alert>
-      ) : null}
-      {acceptances.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface p-5 text-sm text-muted">
-          Se aceptan al activar la licencia. Aquí quedará una copia exacta de cada uno.
-        </p>
-      ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-          {acceptances.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="font-semibold text-heading">
-                  {a.title} · versión {a.version}
-                </p>
-                <p className="text-muted">
-                  Aceptado el {formatDateTime(a.acceptedAt)} por {a.acceptedBy.firstName}{' '}
-                  {a.acceptedBy.lastName} · {a.customerDocument}
-                </p>
-              </div>
-              <Button asChild variant="ghost" size="sm">
-                <a href={acceptedDocumentUrl(a.id)} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink aria-hidden="true" />
-                  Ver copia
-                </a>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-xs text-muted">
-        La copia se abre en otra pestaña; para guardarla en PDF usa «Imprimir» del navegador.
-      </p>
     </section>
   );
 }

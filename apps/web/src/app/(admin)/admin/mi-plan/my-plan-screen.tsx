@@ -16,8 +16,10 @@ import {
 import { AcademyProfileDialog } from './academy-profile-dialog';
 import { AcceptLegalDialog } from './accept-legal-dialog';
 import { ActivateLicenseDialog } from './activate-license-dialog';
-import { AcademyProfileCard, LegalCard } from './contract-cards';
-import { InstanceCode, LicenseHistory, PlanCatalog } from './plan-details';
+import { AcademyProfileCard } from './contract-cards';
+import { LegalCard } from './legal-card';
+import { LicenseHistory } from './license-history';
+import { InstanceCode, PlanCatalog } from './plan-details';
 import { PlanStatusCard } from './plan-status-card';
 
 type Open = 'activate' | 'profile' | 'legal' | null;
@@ -26,7 +28,8 @@ type Open = 'activate' | 'profile' | 'legal' | null;
  * F22 · "Mi plan" (B17, decisions 33–38). Every staff role sees the plan state; the details
  * (catalog, licenses, billing data) are for SYSTEM_ADMIN and GENERAL_ADMIN; activating a
  * license, editing the billing data and accepting documents only for SYSTEM_ADMIN. Open while
- * the plan is suspended (the API allows these routes).
+ * the plan is suspended (the API allows these routes). F36: the activated licenses right under
+ * the status (last 3 + "Ver todas"), billing data summarized and documents grouped by type.
  */
 export function MyPlanScreen() {
   const me = useSession();
@@ -92,6 +95,9 @@ export function MyPlanScreen() {
             </div>
             {detail.data ? <InstanceCode instanceId={detail.data.instanceId} /> : null}
             {detail.data ? (
+              <LicenseHistory licenses={detail.data.licenses} status={current} />
+            ) : null}
+            {detail.data ? (
               <div data-tour="plan-catalog">
                 <PlanCatalog
                   catalog={detail.data.catalog}
@@ -127,9 +133,6 @@ export function MyPlanScreen() {
                   deadline={current.legalDeadline}
                   onAccept={() => setOpen('legal')}
                 />
-              ) : null}
-              {detail.data ? (
-                <LicenseHistory licenses={detail.data.licenses} status={current} />
               ) : null}
             </div>
           ) : null}
