@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.62 · 05-dic-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.63 · 05-dic-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.63 (F36):** **Mi plan reordenado** (decisión 72; solo web, sin cambios de API, base de datos ni dependencias). "Licencias activadas" sube debajo del estado del plan y del código de la instalación, antes de los planes: muestra las 3 últimas (la vigente primero) y "Ver todas (n)" despliega el resto (`aria-expanded`). "Datos de facturación y contrato" queda resumido (nombre o razón social, documento, correo y comprobante) con "Ver todos los datos" para tipo de cliente, representante, dirección y teléfono. "Documentos aceptados" se agrupa por tipo (términos, acuerdo de tratamiento de datos, privacidad): cada uno muestra su versión vigente (la aceptación más reciente) con su copia, y las aceptaciones anteriores en "Historial (n)" con su copia cada una. La guía de Mi plan suma 3 pasos (licencias, facturación, documentos), misma versión. Detalle: `docs/modules/f36-my-plan.md`.
 >
 > **Cambios v2.62 (F35):** **ficha del alumno con calendario mensual** (decisión 71; solo web, sin cambios de API, base de datos ni dependencias). Cabecera con apoderados, cuenta del portal y QR como mini-tarjetas (el QR se abre en un diálogo y se carga solo mientras está abierto). Cuerpo: cuotas y pagos primero (en 1366×768 "Registrar pago" sigue a la vista), grupos y cuotas, uniforme y registro de asistencias; desde 1280 px, a la derecha, un panel fijo (sticky) con el calendario de `GET /students/:id/calendar` (B35): mes con navegación de −36 a +3 meses, un botón por día que dice sus clases en texto, letras por estado además del color, teclado tipo cuadrícula de fechas (flechas, Inicio/Fin, RePág/AvPág), detalle del día elegido, resumen del mes (tasa = presentes + tardanzas ÷ esperadas) y clases de recuperación (reemplazan a `StudentCredits`). Guía de la ficha con 10 pasos, misma versión. Detalle: `docs/modules/f35-student-record.md`.
 >
@@ -726,6 +728,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **B35** | API del panel nuevo (`GET /dashboard` con periodo, KPI con periodo anterior, ingresos 12 meses, estado de pagos, por vencer, tasa diaria, mapa de calor, ocupación, altas y bajas) + `GET /students/:id/calendar` (calendario mensual del alumno) | B34 |
 | **F34** | Panel nuevo con Recharts sobre la API de B35: selector de periodo, 5 KPI con tendencia, "Ver tabla" por gráfico, estados vacíos y búsqueda inteligente en la barra superior (`Ctrl/⌘ + K`) · **Implementado en F34** | B35 |
 | **F35** | Ficha del alumno: apoderados, portal y QR como mini-tarjetas en la cabecera; cobros, matrículas, uniforme y asistencias al centro; calendario mensual de B35 en un panel fijo con resumen del mes y clases de recuperación · **Implementado en F35** | B35, F34 |
+| **F36** | Mi plan: licencias activadas arriba (3 últimas + "Ver todas"), datos de facturación resumidos y documentos aceptados agrupados por tipo con versión vigente + "Historial (n)" · **Implementado en F36** | F35 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 
@@ -837,6 +840,7 @@ Cada tarea cierra con: lint + typecheck + tests en verde → auditoría de segur
 70. **Panel con gráficos y búsqueda en la barra superior** (05-dic-2026, F34; rediseño pedido por el usuario): Recharts 3.11 (sin orígenes de terceros; la CSP ya permite estilos en línea) para barras y áreas; el mapa de calor, el estado de pagos y la ocupación son HTML (más legibles y sin otra librería). Cada gráfico tiene su tabla equivalente ("Ver tabla") y un estado vacío; nunca dos ejes, nunca un color de estado como serie. Los KPI comparados son "más es mejor" (sube = verde, baja = rojo, siempre con ícono y texto); la deuda vencida no se compara (decisión 69). La búsqueda pasa a la barra superior porque es la tarea más frecuente desde cualquier pantalla, no solo desde el inicio.
 
 71. **Ficha del alumno con calendario en panel fijo** (05-dic-2026, F35; rediseño pedido por el usuario): lo que se consulta de un vistazo (familia, portal, QR) pasa a mini-tarjetas de la cabecera; el calendario del mes queda a la vista mientras se trabaja en cobros y matrículas. Cobros va primero en la columna de trabajo para conservar la regla de F18 (en 1366×768 se ve "Registrar pago" sin desplazar). El calendario nunca depende solo del color (letra por estado y nombre completo de cada día) y es reutilizable para el portal.
+72. **Mi plan ordenado por lo que se consulta** (05-dic-2026, F36; rediseño pedido por el usuario): lo primero que se busca en Mi plan es hasta cuándo está pagado y con qué licencia, por eso las licencias van junto al estado y antes del catálogo. Las listas que crecen con los años (licencias, aceptaciones de documentos) muestran solo lo vigente o lo reciente y dejan el resto a un clic; el agrupado de documentos se calcula en la web (`groupAcceptances`, sin confiar en el orden de la API) y no cambia `GET /legal/acceptances`. Ninguna copia aceptada se oculta del todo: cada aceptación anterior conserva su enlace "Ver copia".
 
 **Abiertas:**
 
