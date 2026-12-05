@@ -244,43 +244,86 @@ describe('StudentRecordPage', () => {
   });
 });
 
-describe('StudentRecordPage on wide screens (F18)', () => {
+describe('StudentRecordPage layout (F18 · F35)', () => {
   const columns = (layout: string) => {
     const grid = document.querySelector(`[data-layout="${layout}"]`);
     if (!grid) throw new Error(`no ${layout} layout`);
     return Array.from(grid.children) as HTMLElement[];
   };
+  const withCalendar = (call: ApiCall): Response =>
+    call.path.startsWith(`/students/${STUDENT_ID}/calendar?month=`)
+      ? json({
+          studentId: STUDENT_ID,
+          month: call.path.slice(-7),
+          today: `${call.path.slice(-7)}-05`,
+          days: [],
+          summary: {
+            expected: 0,
+            present: 0,
+            late: 0,
+            absent: 0,
+            excused: 0,
+            makeup: 0,
+            leave: 0,
+            cancelled: 0,
+            rate: null,
+          },
+          makeups: [],
+        })
+      : base(call);
+  const header = () => screen.getByRole('region', { name: 'Datos del alumno' }) as HTMLElement;
 
-  it('phone and small laptop windows keep the stacked record', async () => {
+  it('family, portal and QR are mini cards of the header on every width', async () => {
+    mockViewport(390);
+    renderAdmin(SITE_ADMIN, <StudentRecordPage />, withCalendar);
+    await screen.findByRole('heading', { name: 'Mateo Quispe Huamán' });
+    expect(within(header()).getByRole('link', { name: 'Rosa Huamán' })).toBeTruthy();
+    expect(within(header()).getByRole('heading', { name: 'Cuenta del portal' })).toBeTruthy();
+    expect(within(header()).getByRole('heading', { name: 'Código QR de asistencia' })).toBeTruthy();
+  });
+
+  it('phone and small laptop windows: one column, money first and the calendar after the enrollment', async () => {
     mockViewport(1024);
-    renderAdmin(SITE_ADMIN, <StudentRecordPage />, base);
+    renderAdmin(SITE_ADMIN, <StudentRecordPage />, withCalendar);
     await screen.findByRole('heading', { name: 'Mateo Quispe Huamán' });
-    expect(document.querySelector('[data-layout="narrow"]')).toBeTruthy();
-  });
-
-  it('1366 px laptop: two columns, family and enrollment left, money right', async () => {
-    mockViewport(1366);
-    renderAdmin(SITE_ADMIN, <StudentRecordPage />, base);
-    await screen.findByRole('heading', { name: 'Mateo Quispe Huamán' });
-    const [left, right] = columns('wide');
-    expect(columns('wide')).toHaveLength(2);
-    expect(within(left as HTMLElement).getByRole('link', { name: 'Rosa Huamán' })).toBeTruthy();
-    expect(within(right as HTMLElement).queryByRole('link', { name: 'Rosa Huamán' })).toBeNull();
-    // every section is rendered once
-    expect(screen.getAllByRole('link', { name: 'Rosa Huamán' })).toHaveLength(1);
-  });
-
-  it('1920 px monitor: three columns; resizing back keeps one copy of each section', async () => {
-    const viewport = mockViewport(1920);
-    renderAdmin(SITE_ADMIN, <StudentRecordPage />, base);
-    await screen.findByRole('heading', { name: 'Mateo Quispe Huamán' });
-    expect(columns('xwide')).toHaveLength(3);
+    const cards = columns('narrow');
     expect(
-      within(columns('xwide')[0] as HTMLElement).getByRole('link', { name: 'Rosa Huamán' }),
+      within(cards[0] as HTMLElement).getByRole('heading', { name: /Cuotas y pagos/ }),
     ).toBeTruthy();
+    expect(
+      within(cards[1] as HTMLElement).getByRole('heading', { name: /Grupos y cuotas/ }),
+    ).toBeTruthy();
+    expect(
+      within(cards[2] as HTMLElement).getByRole('heading', { name: 'Calendario de asistencia' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Calendario del alumno' })).toBeNull();
+  });
+
+  it('1366 px laptop: the work column and the calendar panel on the right', async () => {
+    mockViewport(1366);
+    renderAdmin(SITE_ADMIN, <StudentRecordPage />, withCalendar);
+    await screen.findByRole('heading', { name: 'Mateo Quispe Huamán' });
+    const [main, panel] = columns('wide');
+    expect(columns('wide')).toHaveLength(2);
+    expect(panel?.tagName).toBe('ASIDE');
+    expect(panel?.className).toContain('sticky');
+    expect(
+      within(panel as HTMLElement).getByRole('heading', { name: 'Calendario de asistencia' }),
+    ).toBeTruthy();
+    expect(await within(panel as HTMLElement).findByText('Resumen del mes')).toBeTruthy();
+    expect(within(main as HTMLElement).getByRole('heading', { name: /Asistencias/ })).toBeTruthy();
+    expect(within(main as HTMLElement).queryByRole('link', { name: 'Rosa Huamán' })).toBeNull();
+  });
+
+  it('1920 px monitor: a wider panel; resizing back keeps one copy of each section', async () => {
+    const viewport = mockViewport(1920);
+    renderAdmin(SITE_ADMIN, <StudentRecordPage />, withCalendar);
+    await screen.findByRole('heading', { name: 'Mateo Quispe Huamán' });
+    expect(columns('xwide')).toHaveLength(2);
     act(() => viewport.resize(800));
     expect(document.querySelector('[data-layout="xwide"]')).toBeNull();
     expect(document.querySelector('[data-layout="narrow"]')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: 'Rosa Huamán' })).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { name: 'Calendario de asistencia' })).toHaveLength(1);
   });
 });

@@ -54,12 +54,16 @@ describe('Student record: QR and attendance history', () => {
     expect(calls.some((c) => c.path === `/students/${STUDENT_ID}/qr`)).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: /Mostrar QR/ }));
-    const image = (await screen.findByAltText(/Código QR de asistencia de/)) as HTMLImageElement;
+    const dialog = await screen.findByRole('dialog', { name: 'Código QR de asistencia' });
+    const image = (await within(dialog).findByAltText(
+      /Código QR de asistencia de/,
+    )) as HTMLImageElement;
     expect(image.getAttribute('src')).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
-    expect(screen.getByText('Versión 1')).toBeTruthy();
+    expect(within(dialog).getByText('Versión 1')).toBeTruthy();
+    expect(within(dialog).getByRole('link', { name: /Descargar/ })).toBeTruthy();
     expect(document.querySelector('svg path[d="M0 0h1"]')).toBeNull(); // never injected as markup
-    fireEvent.click(screen.getByRole('button', { name: /Ocultar QR/ }));
-    expect(screen.queryByAltText(/Código QR de asistencia de/)).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(screen.queryByAltText(/Código QR de asistencia de/)).toBeNull());
   });
 
   it('rotates after confirming, with an optional reason', async () => {

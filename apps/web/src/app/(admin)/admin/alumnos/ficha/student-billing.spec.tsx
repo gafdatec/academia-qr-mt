@@ -2,21 +2,17 @@
 import { ManualChargeCreateSchema, PaymentCreateSchema } from '@alq/shared';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { account, CHARGE_2_ID, credit, payment } from '@/test/billing-fixtures';
+import { account, CHARGE_2_ID, payment } from '@/test/billing-fixtures';
 import { ENROLLMENT_ID } from '@/test/catalog-fixtures';
 import { type ApiCall, json, problem } from '@/test/fake-api';
 import { me, STUDENT_ID, student } from '@/test/fixtures';
 import { renderAdmin, typeInto } from '@/test/render-admin';
 import { StudentBilling } from './student-billing';
-import { StudentCredits } from './student-credits';
 
 const SITE_ADMIN = me({ role: 'SITE_ADMIN' });
 
 function base(call: ApiCall): Response {
   if (call.path === `/students/${STUDENT_ID}/billing`) return json(account());
-  if (call.path === `/students/${STUDENT_ID}/makeup-credits`) {
-    return json([credit(), credit({ id: '0190a000-0000-7000-8000-000000000cc2', state: 'USED' })]);
-  }
   if (call.path === '/payments' && call.method === 'POST') {
     return json(
       { payment: payment({ amount: '450.00' }), replayed: false, issuedChargeIds: ['x'] },
@@ -106,13 +102,5 @@ describe('student account (F8)', () => {
     expect(
       screen.queryByRole('button', { name: /Registrar pago|Cobrar|Exonerar|Anular|Nuevo cargo/ }),
     ).toBeNull();
-  });
-
-  it('lists makeup classes with their state', async () => {
-    renderAdmin(SITE_ADMIN, <StudentCredits student={student()} />, base);
-    expect(await screen.findByText(/1 disponible/)).toBeTruthy();
-    expect(screen.getByText('Disponible')).toBeTruthy();
-    expect(screen.getByText('Usada')).toBeTruthy();
-    expect(screen.getByText(/Vence el 09\/12\/2026/)).toBeTruthy();
   });
 });

@@ -64,12 +64,15 @@ test('1366×768 laptop: the record shows name, payment status and "Registrar pag
   await noSidewaysScroll(page);
 });
 
-test('1920×1080 monitor: three columns and the content uses the width', async ({ page }) => {
+test('1920×1080 monitor: work column + calendar panel (F35) and the content uses the width', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openRecord(page);
   const grid = page.locator('[data-layout="xwide"]');
   await expect(grid).toBeVisible();
-  await expect(grid.locator(':scope > div')).toHaveCount(3);
+  await expect(grid.locator(':scope > div')).toHaveCount(1);
+  await expect(grid.locator(':scope > aside')).toHaveCount(1);
   const share = await page.evaluate(() => {
     const main = document.getElementById('contenido');
     const aside = document.querySelector('aside');
