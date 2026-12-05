@@ -2,6 +2,7 @@
 import {
   AcademyProfileInputSchema,
   BRAND,
+  type LegalAcceptanceDto,
   LicenseActivateSchema,
   type SubscriptionDetailDto,
   type SubscriptionStatusDto,
@@ -27,6 +28,7 @@ interface Setup {
   profile?: ReturnType<typeof academyProfile> | null;
   preview?: ReturnType<typeof legalPreview>;
   activate?: (call: ApiCall) => Response;
+  acceptances?: LegalAcceptanceDto[];
 }
 
 function api(setup: Setup = {}) {
@@ -42,7 +44,9 @@ function api(setup: Setup = {}) {
       profile = academyProfile();
       return json({ profile });
     }
-    if (call.path === '/legal/acceptances' && call.method === 'GET') return json([]);
+    if (call.path === '/legal/acceptances' && call.method === 'GET') {
+      return json(setup.acceptances ?? []);
+    }
     if (call.path === '/legal/preview') return json(setup.preview ?? legalPreview());
     if (call.path === '/subscription/license') {
       return setup.activate
@@ -343,5 +347,109 @@ describe('MyPlanScreen in the free trial (F29)', () => {
     );
     expect(await screen.findByText(/Llegaste al límite de la prueba gratis/)).toBeTruthy();
     expect(screen.getByText(/activar el plan Estándar o Ilimitado/)).toBeTruthy();
+  });
+});
+
+describe('MyPlanScreen layout (F36)', () => {
+  const license = (n: number) => ({
+    id: `l${n}`,
+    licenseId: `l${n}`,
+    plan: 'BASIC' as const,
+    studentLimit: 80,
+    period: 'MONTHLY' as const,
+    startsAt: `2026-0${n}-01`,
+    paidUntil: n === 5 ? '2099-12-31' : `2026-0${n}-28`,
+    graceDays: 7,
+    issuedAt: `2026-0${n}-01T15:00:00.000Z`,
+    activatedAt: `2026-0${n}-01T15:00:00.000Z`,
+    activatedBy: null,
+  });
+  const acceptance = (
+    id: string,
+    documentId: LegalAcceptanceDto['documentId'],
+    title: string,
+    version: string,
+    acceptedAt: string,
+  ): LegalAcceptanceDto => ({
+    id,
+    documentId,
+    title,
+    version,
+    contentHash: 'a'.repeat(64),
+    acceptedAt,
+    acceptedBy: { id: 'u1', firstName: 'Ana', lastName: 'Pérez' },
+    customerDocument: 'DNI ****5678',
+  });
+
+  it('puts the licenses above the plans: the last 3, then "Ver todas (n)"', async () => {
+    fakeDetail = { licenses: [5, 4, 3, 2, 1].map(license) };
+    renderAdmin(OWNER, <MyPlanScreen />, api());
+    const heading = await screen.findByRole('heading', { name: 'Licencias activadas' });
+    const plans = screen.getByRole('heading', { name: 'Planes' });
+    expect(heading.compareDocumentPosition(plans) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByTestId('license-badge')).toHaveLength(3);
+    const more = screen.getByRole('button', { name: 'Ver todas (5)' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(screen.getAllByTestId('license-badge')).toHaveLength(5);
+    const less = screen.getByRole('button', { name: 'Ver solo las últimas' });
+    expect(less.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByTestId('license-badge')[0]?.textContent).toBe('Vigente');
+  });
+
+  it('does not offer "Ver todas" with 3 licenses or fewer', async () => {
+    fakeDetail = { licenses: [3, 2, 1].map(license) };
+    renderAdmin(OWNER, <MyPlanScreen />, api());
+    expect(await screen.findAllByTestId('license-badge')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /Ver todas/ })).toBeNull();
+  });
+
+  it('summarizes the billing data and shows the rest on demand', async () => {
+    renderAdmin(OWNER, <MyPlanScreen />, api());
+    expect(await screen.findByText('Rosa Quispe Huamán')).toBeTruthy();
+    expect(screen.getByText('DNI 12345678')).toBeTruthy();
+    expect(screen.getByText('rosa@example.com')).toBeTruthy();
+    const address = screen.getByText('Jr. Lima 123, El Tambo, Huancayo, Junín');
+    expect(address.closest('dl')?.hidden).toBe(true);
+    const toggle = screen.getByRole('button', { name: 'Ver todos los datos' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(address.closest('dl')?.hidden).toBe(false);
+    expect(screen.getByRole('button', { name: 'Ver menos' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+  });
+
+  it('groups the accepted documents by type with the version in force and its history', async () => {
+    const acceptances = [
+      acceptance('t2', 'terms', 'Términos y condiciones', '1.1', '2026-12-01T15:00:00.000Z'),
+      acceptance('d1', 'dpa', 'Acuerdo de tratamiento de datos', '1.0', '2026-11-01T15:00:00.000Z'),
+      acceptance('t1', 'terms', 'Términos y condiciones', '1.0', '2026-11-01T15:00:00.000Z'),
+    ];
+    renderAdmin(OWNER, <MyPlanScreen />, api({ acceptances }));
+    const groups = await screen.findAllByTestId('legal-group');
+    expect(groups).toHaveLength(2);
+    const terms = screen.getByRole('listitem', { name: 'Términos y condiciones' });
+    expect(within(terms).getByText('Versión 1.1 vigente')).toBeTruthy();
+    expect(within(terms).getByText('Historial (1)')).toBeTruthy();
+    const current = within(terms).getByRole('link', {
+      name: 'Ver copia de Términos y condiciones, versión 1.1',
+    });
+    expect(current.getAttribute('href')).toContain('/legal/acceptances/t2/document');
+    const old = within(terms).getByRole('link', { name: /versión 1\.0, aceptado el/ });
+    expect(old.getAttribute('href')).toContain('/legal/acceptances/t1/document');
+    const dpa = screen.getByRole('listitem', { name: 'Acuerdo de tratamiento de datos' });
+    expect(within(dpa).queryByText(/Historial/)).toBeNull();
+  });
+
+  it('says "aceptada" instead of "vigente" while a newer version waits', async () => {
+    const status = subscriptionStatus({ legalPending: true, legalDeadline: '2026-12-19' });
+    const acceptances = [
+      acceptance('t1', 'terms', 'Términos y condiciones', '1.0', '2026-11-01T15:00:00.000Z'),
+    ];
+    renderAdmin(OWNER, <MyPlanScreen />, api({ status, acceptances }));
+    const terms = await screen.findByRole('listitem', { name: 'Términos y condiciones' });
+    expect(within(terms).getByText('Versión 1.0 aceptada')).toBeTruthy();
+    expect(within(terms).queryByText(/vigente/)).toBeNull();
   });
 });

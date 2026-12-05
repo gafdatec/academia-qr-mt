@@ -29,6 +29,13 @@ test('administrador del sistema: ve la prueba gratis, los planes y la activació
   await expect(basic).toContainText('S/ 93.22');
   await expect(basic).toContainText('S/ 79.00 + IGV (18 %)');
   await expect(basic.getByRole('link', { name: 'Contratar Básico por WhatsApp' })).toBeVisible();
+  // F36: the activated licenses come right after the status, before the plans.
+  const licenses = page.getByRole('heading', { name: 'Licencias activadas' });
+  await expect(licenses).toBeVisible();
+  await expect(page.getByText('Todavía no se activó ninguna licencia.')).toBeVisible();
+  const plans = page.getByRole('heading', { name: 'Planes', exact: true });
+  const [licensesBox, plansBox] = [await licenses.boundingBox(), await plans.boundingBox()];
+  expect(licensesBox && plansBox && licensesBox.y < plansBox.y).toBe(true);
   await page.getByRole('button', { name: 'Activar licencia' }).click();
   const dialog = page.getByRole('dialog', { name: 'Activar licencia' });
   await expect(dialog.getByRole('button', { name: 'Completar datos' })).toBeVisible();
