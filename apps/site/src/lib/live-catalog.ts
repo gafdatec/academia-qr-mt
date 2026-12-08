@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type CatalogOfferDto,
   PLAN_CATALOG,
   type PlanCatalogEntry,
   type ScheduledPriceDto,
@@ -21,6 +22,11 @@ export interface LiveCatalog {
   trialStudentLimit: number;
   /** null = built-in catalog. */
   catalogVersion: number | null;
+  /**
+   * B36: the "Academias Fundadoras" offer signed by Gafda while slots are left; null when there is
+   * none, it is sold out or the catalog is the built-in one (the counter is never invented).
+   */
+  offer: CatalogOfferDto | null;
 }
 
 export const BUILT_IN: LiveCatalog = {
@@ -28,7 +34,56 @@ export const BUILT_IN: LiveCatalog = {
   scheduled: [],
   trialStudentLimit: TRIAL_STUDENT_LIMIT,
   catalogVersion: null,
+  offer: null,
 };
+
+/** Strict reading of the offer: anything unexpected means "no offer" (the plans still load). */
+export function readOffer(value: unknown): CatalogOfferDto | null {
+  if (!value || typeof value !== 'object') return null;
+  const o = value as Record<string, unknown>;
+  const int = (v: unknown, max: number) =>
+    Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+  if (
+    o.code !== 'FOUNDERS' ||
+    typeof o.label !== 'string' ||
+    o.label.length < 3 ||
+    o.label.length > 60 ||
+    !int(o.slots, 1000) ||
+    !int(o.taken, 1000) ||
+    !int(o.remaining, 1000) ||
+    !int(o.months, 36) ||
+    (o.slots as number) < 1 ||
+    (o.taken as number) + (o.remaining as number) !== o.slots ||
+    (o.remaining as number) < 1 ||
+    !Array.isArray(o.prices) ||
+    o.prices.length !== SUBSCRIPTION_PLANS.length
+  ) {
+    return null;
+  }
+  const prices = o.prices as Record<string, unknown>[];
+  const ok = prices.every(
+    (p, i) =>
+      p.plan === SUBSCRIPTION_PLANS[i] &&
+      typeof p.monthlyPrice === 'string' &&
+      MONEY.test(p.monthlyPrice) &&
+      typeof p.annualPrice === 'string' &&
+      MONEY.test(p.annualPrice),
+  );
+  if (!ok) return null;
+  return {
+    code: 'FOUNDERS',
+    label: o.label,
+    slots: o.slots as number,
+    taken: o.taken as number,
+    remaining: o.remaining as number,
+    months: o.months as number,
+    prices: prices.map((p) => ({
+      plan: p.plan as CatalogOfferDto['prices'][number]['plan'],
+      monthlyPrice: p.monthlyPrice as string,
+      annualPrice: p.annualPrice as string,
+    })),
+  };
+}
 
 const MONEY = /^\d{1,7}\.\d{2}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -84,6 +139,7 @@ export function readCatalogAnswer(json: unknown): LiveCatalog | null {
     })),
     trialStudentLimit: limit as number,
     catalogVersion: Number.isInteger(a.catalogVersion) ? (a.catalogVersion as number) : null,
+    offer: readOffer(a.offer),
   };
 }
 

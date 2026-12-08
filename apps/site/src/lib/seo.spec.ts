@@ -32,10 +32,10 @@ describe('demoUrl', () => {
 });
 
 describe('JSON-LD', () => {
-  it('lists one PEN offer per plan without IGV and every FAQ', () => {
+  it('lists one PEN offer per plan with IGV included and every FAQ', () => {
     const graph = buildJsonLd('https://acadexy.app')['@graph'];
     const app = graph[1] as { offers: { price: string; priceCurrency: string }[] };
-    expect(app.offers.map((o) => o.price)).toEqual(['79.00', '129.00', '199.00']);
+    expect(app.offers.map((o) => o.price)).toEqual(['89.00', '149.00', '229.00']);
     expect(app.offers.every((o) => o.priceCurrency === 'PEN')).toBe(true);
     const faq = graph[2] as { mainEntity: unknown[] };
     expect(faq.mainEntity).toHaveLength(FAQS.length);

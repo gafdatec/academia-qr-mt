@@ -1,5 +1,6 @@
+import { parseCatalog } from '@alq/shared';
 import { describe, expect, it } from 'vitest';
-import { type CatalogEnv, handleCatalog } from './catalogo';
+import { type CatalogEnv, catalogAnswer, handleCatalog } from './catalogo';
 
 /** Sample of the Panel Acadexy (THROWAWAY key; Básico 100 alumnos, change on 2027-01-01). */
 const PUBLIC_KEY = 'VTPJOnJWyhgxdVIzjm1wTpz2QhaliRpHFMJO-0yWF0w';
@@ -34,16 +35,43 @@ describe('GET /api/catalogo (B30)', () => {
       plan: 'BASIC',
       name: 'Básico',
       studentLimit: 100,
-      monthlyPrice: '79.00',
-      annualPrice: '790.00',
+      // B36: a catalog before IGV (panel before PB13) is answered WITH IGV.
+      monthlyPrice: '93.22',
+      annualPrice: '932.20',
     });
     expect(body.scheduled).toEqual([
-      { plan: 'BASIC', period: 'MONTHLY', price: '89.00', validFrom: '2027-01-01' },
-      { plan: 'BASIC', period: 'ANNUAL', price: '890.00', validFrom: '2027-01-01' },
+      { plan: 'BASIC', period: 'MONTHLY', price: '105.02', validFrom: '2027-01-01' },
+      { plan: 'BASIC', period: 'ANNUAL', price: '1050.20', validFrom: '2027-01-01' },
     ]);
     const later = await (await get(env(), new Date('2027-01-01T15:00:00Z'))).json();
-    expect(later.plans[0].monthlyPrice).toBe('89.00');
+    expect(later.plans[0].monthlyPrice).toBe('105.02');
     expect(later.scheduled).toEqual([]);
+  });
+
+  it('B36: answers the signed founders offer with its real counter; none when sold out', async () => {
+    expect((await (await get(env())).json()).offer).toBeNull();
+    const payload = parseCatalog(TOKEN)?.payload;
+    if (!payload) throw new Error('sample must parse');
+    const offer = {
+      code: 'FOUNDERS' as const,
+      label: 'Academias Fundadoras',
+      slots: 10,
+      taken: 4,
+      months: 12,
+      prices: (['BASIC', 'STANDARD', 'MULTISITE'] as const).flatMap((plan) => [
+        { plan, period: 'MONTHLY' as const, amountCents: 6_900 },
+        { plan, period: 'ANNUAL' as const, amountCents: 69_000 },
+      ]),
+    };
+    const totals = { ...payload, pricesIncludeIgv: true, offer };
+    expect(catalogAnswer(totals, TOKEN, '2026-12-15').offer).toMatchObject({
+      taken: 4,
+      remaining: 6,
+      prices: [{ plan: 'BASIC', monthlyPrice: '69.00', annualPrice: '690.00' }, {}, {}],
+    });
+    expect(
+      catalogAnswer({ ...totals, offer: { ...offer, taken: 10 } }, TOKEN, '2026-12-15').offer,
+    ).toBeNull();
   });
 
   it('404 when nothing was published (the site keeps its built-in prices)', async () => {

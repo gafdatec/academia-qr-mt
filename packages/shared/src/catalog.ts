@@ -12,7 +12,9 @@ import { IGV_PERCENT, PLAN_CATALOG, type PlanCatalogEntry, TRIAL_PLAN } from './
  * every installation verify it with `LICENSE_PUBLIC_KEY` and fall back to PLAN_CATALOG.
  *   `ACAT1.<payload JSON as base64url>.<Ed25519 signature base64url, 86 chars>`
  * The prefix keeps a catalog from ever being read as a license and vice versa.
- * Prices are integer cents BEFORE IGV. `prices` lists, per period, the price in force on
+ * Prices are integer cents: BEFORE IGV when `pricesIncludeIgv` is false (contract 1.1.0–1.4.0) and
+ * the TOTAL the academy pays, IGV included, when it is true (contract 1.5.0, PB13: the panel always
+ * publishes totals; B36 copies it). `prices` lists, per period, the price in force on
  * `issuedAt` (Lima) and any scheduled one: a reader picks the row whose range contains its date.
  * Readers must refuse a `catalogVersion` lower than the last one they accepted (no rollback).
  */
@@ -43,15 +45,59 @@ export const CatalogPlanSchema = z
   })
   .strict();
 
+/**
+ * Contract 1.5.0 · a public offer of Gafda published WITH the catalog (today only "Academias
+ * Fundadoras", user 08-dic-2026): `slots` places, `taken` of them already given (counted by the
+ * panel from the real promotions, never typed by hand), the price of every plan and period WITH IGV
+ * and how many months it lasts for each academy. Readers show it only while `taken < slots`;
+ * without a signed catalog there is no offer (the counter is never invented).
+ */
+export const CATALOG_OFFER_CODES = ['FOUNDERS'] as const;
+export const CATALOG_OFFER_SLOTS_MAX = 1000;
+
+export const CatalogOfferPriceSchema = z
+  .object({
+    plan: z.enum(SUBSCRIPTION_PLANS),
+    period: z.enum(LICENSE_PERIODS),
+    amountCents: z.int().min(1).max(100_000_000),
+  })
+  .strict();
+
+export const CatalogOfferSchema = z
+  .object({
+    code: z.enum(CATALOG_OFFER_CODES),
+    label: z.string().trim().min(3).max(60),
+    slots: z.int().min(1).max(CATALOG_OFFER_SLOTS_MAX),
+    taken: z.int().min(0).max(CATALOG_OFFER_SLOTS_MAX),
+    months: z.int().min(1).max(36),
+    prices: z
+      .array(CatalogOfferPriceSchema)
+      .length(SUBSCRIPTION_PLANS.length * LICENSE_PERIODS.length),
+  })
+  .strict()
+  .refine((o) => o.taken <= o.slots, { path: ['taken'], message: 'must not exceed slots' })
+  .refine(
+    (o) =>
+      SUBSCRIPTION_PLANS.every((plan) =>
+        LICENSE_PERIODS.every(
+          (period) => o.prices.filter((p) => p.plan === plan && p.period === period).length === 1,
+        ),
+      ),
+    { path: ['prices'], message: 'must have one price per plan and period' },
+  );
+export type CatalogOffer = z.output<typeof CatalogOfferSchema>;
+
 export const CatalogPayloadSchema = z
   .object({
     v: z.literal(1),
     catalogVersion: z.int().min(1).max(1_000_000_000),
     issuedAt: z.iso.datetime({ offset: true }),
     currency: z.literal('PEN'),
-    pricesIncludeIgv: z.literal(false),
+    pricesIncludeIgv: z.boolean(),
     igvPercent: z.literal(IGV_PERCENT),
     plans: z.array(CatalogPlanSchema).length(SUBSCRIPTION_PLANS.length),
+    /** 1.5.0: the public offer in force (absent = none). */
+    offer: CatalogOfferSchema.optional(),
   })
   .strict()
   .refine(
@@ -161,14 +207,29 @@ export interface CatalogRefreshResult {
 export interface ScheduledPriceDto {
   plan: (typeof SUBSCRIPTION_PLANS)[number];
   period: CatalogPrice['period'];
-  /** `numeric(10,2)` string before IGV, like PLAN_CATALOG. */
+  /** `numeric(10,2)` string WITH IGV, like PLAN_CATALOG (B36). */
   price: string;
   validFrom: string;
 }
 
 /**
- * Catalog in force on the Lima date `day`, in the PLAN_CATALOG shape (money strings). A plan or
- * period without a price that day keeps the built-in value, so a reader always has every plan.
+ * B36 · a catalog price as the total WITH IGV: a catalog of the panel before PB13 (`pricesIncludeIgv`
+ * false) carries the value before IGV, which the panel's receipt raised with IGV 18 % half up on
+ * the cent (`amount + (amount × 18 + 50) div 100`), so the reader shows what the academy paid.
+ */
+export function catalogTotalCents(
+  payload: Pick<CatalogPayload, 'pricesIncludeIgv'>,
+  amountCents: number,
+): number {
+  return payload.pricesIncludeIgv
+    ? amountCents
+    : amountCents + Math.floor((amountCents * IGV_PERCENT + 50) / 100);
+}
+
+/**
+ * Catalog in force on the Lima date `day`, in the PLAN_CATALOG shape (money strings WITH IGV). A
+ * plan or period without a price that day keeps the built-in value, so a reader always has every
+ * plan.
  */
 export function catalogEntriesOn(payload: CatalogPayload, day: string): PlanCatalogEntry[] {
   return PLAN_CATALOG.map((builtIn) => {
@@ -180,8 +241,12 @@ export function catalogEntriesOn(payload: CatalogPayload, day: string): PlanCata
       plan: builtIn.plan,
       name: p.name,
       studentLimit: p.studentLimit,
-      monthlyPrice: monthly ? centsToMoney(monthly.amountCents) : builtIn.monthlyPrice,
-      annualPrice: annual ? centsToMoney(annual.amountCents) : builtIn.annualPrice,
+      monthlyPrice: monthly
+        ? centsToMoney(catalogTotalCents(payload, monthly.amountCents))
+        : builtIn.monthlyPrice,
+      annualPrice: annual
+        ? centsToMoney(catalogTotalCents(payload, annual.amountCents))
+        : builtIn.annualPrice,
     };
   });
 }
@@ -195,7 +260,7 @@ export function scheduledPricesAfter(payload: CatalogPayload, day: string): Sche
         .map((x) => ({
           plan: p.plan,
           period: x.period,
-          price: centsToMoney(x.amountCents),
+          price: centsToMoney(catalogTotalCents(payload, x.amountCents)),
           validFrom: x.validFrom,
         })),
     )
@@ -205,4 +270,46 @@ export function scheduledPricesAfter(payload: CatalogPayload, day: string): Sche
 /** Student limit of the free trial: the Básico limit of the catalog (decisions 52 + 64). */
 export function catalogTrialLimit(payload: CatalogPayload): number | null {
   return payload.plans.find((p) => p.plan === TRIAL_PLAN)?.studentLimit ?? null;
+}
+
+/** B36 · the offer as the site shows it (money strings WITH IGV), only while slots are left. */
+export interface CatalogOfferDto {
+  code: CatalogOffer['code'];
+  label: string;
+  slots: number;
+  taken: number;
+  remaining: number;
+  months: number;
+  /** In catalog order: the offer price of every plan, monthly and annual. */
+  prices: {
+    plan: (typeof SUBSCRIPTION_PLANS)[number];
+    monthlyPrice: string;
+    annualPrice: string;
+  }[];
+}
+
+/** The signed offer, or null when there is none or every slot is taken (never invented). */
+export function catalogOfferOf(payload: CatalogPayload): CatalogOfferDto | null {
+  const o = payload.offer;
+  if (!o || o.taken >= o.slots) return null;
+  const price = (plan: (typeof SUBSCRIPTION_PLANS)[number], period: CatalogPrice['period']) =>
+    centsToMoney(
+      catalogTotalCents(
+        payload,
+        o.prices.find((p) => p.plan === plan && p.period === period)?.amountCents ?? 0,
+      ),
+    );
+  return {
+    code: o.code,
+    label: o.label,
+    slots: o.slots,
+    taken: o.taken,
+    remaining: o.slots - o.taken,
+    months: o.months,
+    prices: SUBSCRIPTION_PLANS.map((plan) => ({
+      plan,
+      monthlyPrice: price(plan, 'MONTHLY'),
+      annualPrice: price(plan, 'ANNUAL'),
+    })),
+  };
 }

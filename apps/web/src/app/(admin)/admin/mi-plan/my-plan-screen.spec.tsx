@@ -81,9 +81,10 @@ describe('MyPlanScreen (F22)', () => {
       screen.getByRole('meter', { name: 'Alumnos usados del plan' }).getAttribute('aria-valuenow'),
     ).toBe('40');
     const basic = screen.getByRole('listitem', { name: 'Plan Básico' });
-    expect(within(basic).getByText('S/ 93.22')).toBeTruthy();
-    expect(within(basic).getByText('S/ 79.00 + IGV (18 %)')).toBeTruthy();
-    expect(within(basic).getByText(/Anual: S\/ 932.20 con IGV/)).toBeTruthy();
+    // B36: prices with IGV included (no "+ IGV" line).
+    expect(within(basic).getByText('S/ 89.00')).toBeTruthy();
+    expect(within(basic).queryByText(/\+ IGV/)).toBeNull();
+    expect(within(basic).getByText(/Anual: S\/ 890.00 con IGV/)).toBeTruthy();
     expect(within(basic).getByText('Tu plan')).toBeTruthy();
     expect(screen.getByText('academia-demo')).toBeTruthy();
     expect(screen.getByText(/Gafda E\.I\.R\.L\. · RUC 20612538086/)).toBeTruthy();
@@ -123,9 +124,7 @@ describe('MyPlanScreen (F22)', () => {
     renderAdmin(OWNER, <MyPlanScreen />, api());
     const basic = await screen.findByRole('listitem', { name: 'Plan Básico' });
     expect(within(basic).getByText('Hasta 100 alumnos')).toBeTruthy();
-    expect(
-      within(basic).getByText(/Desde el 01\/01\/2027: S\/ 105.02 al mes con IGV/),
-    ).toBeTruthy();
+    expect(within(basic).getByText(/Desde el 01\/01\/2027: S\/ 89.00 al mes con IGV/)).toBeTruthy();
     const standard = screen.getByRole('listitem', { name: 'Plan Estándar' });
     expect(within(standard).getByText('Hasta 300 alumnos')).toBeTruthy();
     expect(within(standard).queryByText(/Desde el/)).toBeNull();
@@ -144,7 +143,7 @@ describe('MyPlanScreen (F22)', () => {
     // Intl prints "S/" with a no-break space
     expect(decodeURIComponent(href.split('text=')[1] ?? '').replaceAll('\u00a0', ' ')).toBe(
       // B26: the academy brand (BRAND.name), so an academy branch keeps this spec green.
-      `Hola, soy de ${BRAND.name} (instalación academia-demo). Quiero cambiar del plan Estándar al plan Ilimitado (alumnos sin límite, S/ 234.82 al mes con IGV).`,
+      `Hola, soy de ${BRAND.name} (instalación academia-demo). Quiero cambiar del plan Estándar al plan Ilimitado (alumnos sin límite, S/ 229.00 al mes con IGV).`,
     );
     expect(wa.getAttribute('rel')).toBe('noopener noreferrer');
     const mail = within(multi).getByRole('link', { name: 'Mejorar a Ilimitado por correo' });

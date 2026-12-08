@@ -109,7 +109,7 @@ describe('legal templates (decision 37)', () => {
     }
     const terms = renderLegal(LEGAL_TEMPLATES.terms, legalVariables(null, LEGAL_PARAMS, 'A'));
     expect(terms.content).toContain('Calle Santo Toribio N.º 175, Huancayo, Junín, Perú');
-    expect(terms.content).toContain('Los precios no incluyen el IGV (18 %)');
+    expect(terms.content).toContain('Los precios incluyen el IGV (18 %)');
     expect(terms.content).toContain('se someten a los jueces de Huancayo.');
   });
 

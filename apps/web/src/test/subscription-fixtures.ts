@@ -37,7 +37,8 @@ export function subscriptionDetail(
     catalog: PLAN_CATALOG,
     scheduledPrices: [],
     catalogVersion: null,
-    pricesIncludeIgv: false,
+    // B36: the API always answers prices WITH IGV (PRICES_INCLUDE_IGV, contract 1.5.0).
+    pricesIncludeIgv: true,
     salesContact: {
       whatsapp: '51916501927',
       email: 'gafdatec@example.com',

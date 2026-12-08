@@ -54,6 +54,7 @@ describe('live catalog of the site (B30)', () => {
       scheduled: ANSWER.scheduled,
       trialStudentLimit: 100,
       catalogVersion: 3,
+      offer: null,
     });
     const bad = (over: object) => readCatalogAnswer({ ...ANSWER, ...over });
     expect(bad({ ok: false })).toBeNull();
@@ -68,6 +69,36 @@ describe('live catalog of the site (B30)', () => {
     expect(bad({ trialStudentLimit: 0 })).toBeNull();
     expect(bad({ scheduled: [{ ...ANSWER.scheduled[0], validFrom: 'mañana' }] })).toBeNull();
     expect(readCatalogAnswer(null)).toBeNull();
+  });
+
+  it('B36: reads the signed founders offer; anything odd means no offer (plans still load)', () => {
+    const offer = {
+      code: 'FOUNDERS',
+      label: 'Academias Fundadoras',
+      slots: 10,
+      taken: 3,
+      remaining: 7,
+      months: 12,
+      prices: [
+        { plan: 'BASIC', monthlyPrice: '69.00', annualPrice: '690.00' },
+        { plan: 'STANDARD', monthlyPrice: '119.00', annualPrice: '1190.00' },
+        { plan: 'MULTISITE', monthlyPrice: '179.00', annualPrice: '1790.00' },
+      ],
+    };
+    expect(readCatalogAnswer({ ...ANSWER, offer })?.offer).toEqual(offer);
+    const odd = [
+      { ...offer, remaining: 6 },
+      { ...offer, taken: 10, remaining: 0 },
+      { ...offer, code: 'OTRA' },
+      { ...offer, prices: offer.prices.slice(1) },
+      { ...offer, label: 'x' },
+    ];
+    for (const o of odd) {
+      const read = readCatalogAnswer({ ...ANSWER, offer: o });
+      expect(read?.offer).toBeNull();
+      expect(read?.catalogVersion).toBe(3);
+    }
+    expect(BUILT_IN.offer).toBeNull();
   });
 
   it('one request per page; 404, errors and bad JSON keep the built-in catalog', async () => {

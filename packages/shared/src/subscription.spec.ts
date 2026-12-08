@@ -87,9 +87,9 @@ describe('student limit', () => {
 
   it('catalog: decision 34 (annual = 10 months)', () => {
     expect(PLAN_CATALOG.map((p) => [p.plan, p.studentLimit, p.monthlyPrice])).toEqual([
-      ['BASIC', 80, '79.00'],
-      ['STANDARD', 250, '129.00'],
-      ['MULTISITE', null, '199.00'],
+      ['BASIC', 80, '89.00'],
+      ['STANDARD', 250, '149.00'],
+      ['MULTISITE', null, '229.00'],
     ]);
     for (const p of PLAN_CATALOG) {
       expect(Number(p.annualPrice)).toBe(Number(p.monthlyPrice) * 10);

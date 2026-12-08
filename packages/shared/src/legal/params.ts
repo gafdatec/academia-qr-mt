@@ -53,7 +53,8 @@ export const LEGAL_PARAMS: LegalParams = {
     courtCity: 'Huancayo',
   },
   terms: {
-    pricesIgv: 'no incluyen el IGV (18 %), que se agrega en el comprobante de pago',
+    // B36 (user, 08-dic-2026): the prices include IGV; the receipt shows the value and the IGV.
+    pricesIgv: 'incluyen el IGV (18 %), que el comprobante de pago muestra por separado',
     // Proposed in the draft (in brackets, "to confirm"): kept until the lawyer says otherwise.
     refundOutageDays: '7',
     suspensionTerminationDays: '60',

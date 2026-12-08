@@ -24,10 +24,11 @@ test('administrador del sistema: ve la prueba gratis, los planes y la activació
   const timeline = page.getByTestId('trial-timeline');
   await expect(timeline).toContainText('el sistema se apaga');
   await expect(timeline).toContainText('se borran todos los datos');
-  // Prices with IGV; in the trial every plan can be hired by WhatsApp or email.
+  // B36: prices with IGV included; in the trial every plan can be hired by WhatsApp or email.
   const basic = page.getByRole('listitem', { name: 'Plan Básico' });
-  await expect(basic).toContainText('S/ 93.22');
-  await expect(basic).toContainText('S/ 79.00 + IGV (18 %)');
+  await expect(basic).toContainText('S/ 89.00');
+  await expect(basic).toContainText('Anual: S/ 890.00 con IGV');
+  await expect(basic).not.toContainText('+ IGV');
   await expect(basic.getByRole('link', { name: 'Contratar Básico por WhatsApp' })).toBeVisible();
   // F36: the activated licenses come right after the status, before the plans.
   const licenses = page.getByRole('heading', { name: 'Licencias activadas' });

@@ -75,11 +75,11 @@ describe('B30 · plan catalog from the Panel Acadexy (e2e)', () => {
       plan: 'BASIC',
       name: 'Básico',
       studentLimit: 100,
-      monthlyPrice: '79.00',
-      annualPrice: '790.00',
+      monthlyPrice: '69.00',
+      annualPrice: '690.00',
     });
     expect(d.scheduledPrices).toEqual([
-      { plan: 'BASIC', period: 'MONTHLY', price: '89.00', validFrom: '2099-01-01' },
+      { plan: 'BASIC', period: 'MONTHLY', price: '79.00', validFrom: '2099-01-01' },
     ]);
     expect(app.get(PlanCatalogService).trialLimit()).toBe(100);
     const row = await app

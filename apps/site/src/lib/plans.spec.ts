@@ -10,15 +10,17 @@ describe('site plans', () => {
       'Hasta 250 alumnos',
       'Alumnos sin límite',
     ]);
-    expect(SITE_PLANS.map((p) => p.monthly)).toEqual(['79', '129', '199']);
-    expect(SITE_PLANS.map((p) => p.annual)).toEqual(['790', '1 290', '1 990']);
+    // B36: regular prices WITH IGV (S/ 89 · 149 · 229 al mes); founders come from the catalog offer.
+    expect(SITE_PLANS.map((p) => p.monthly)).toEqual(['89', '149', '229']);
+    expect(SITE_PLANS.map((p) => p.annual)).toEqual(['890', '1 490', '2 290']);
     expect(SITE_PLANS.filter((p) => p.recommended)).toHaveLength(1);
   });
 
   it('shows the trial, the annual months and the IGV note from shared', () => {
     expect(PRICING.trialDays).toBe(TRIAL_DAYS);
     expect(PRICING.freeMonths).toBe(2);
-    expect(PRICING.taxNote).toBe('+ IGV (18 %)');
+    expect(PRICING.taxNote).toBe('IGV incluido');
+    expect(PRICING.includesTax).toBe(true);
   });
 
   it('formats soles with a thin group separator and keeps cents', () => {

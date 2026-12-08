@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   CatalogPayloadSchema,
   catalogEntriesOn,
+  catalogOfferOf,
   catalogPriceOn,
   catalogSigningMessage,
+  catalogTotalCents,
   catalogTrialLimit,
   formatCatalog,
   parseCatalog,
@@ -55,23 +57,84 @@ describe('ACAT1 catalog (B30, contract 1.1.0 of the panel)', () => {
   it('gives the PLAN_CATALOG shape for a Lima date (validTo exclusive) and the scheduled changes', () => {
     const payload = parseCatalog(SAMPLE.token)?.payload;
     if (!payload) throw new Error('sample must parse');
+    // B36: the sample is a catalog before IGV (pricesIncludeIgv false): shown WITH IGV.
+    expect(payload.pricesIncludeIgv).toBe(false);
     const before = catalogEntriesOn(payload, '2026-12-31');
     expect(before[0]).toEqual({
       plan: 'BASIC',
       name: 'Básico',
       studentLimit: 100,
-      monthlyPrice: '79.00',
-      annualPrice: '790.00',
+      monthlyPrice: '93.22',
+      annualPrice: '932.20',
     });
-    expect(catalogEntriesOn(payload, '2027-01-01')[0]?.monthlyPrice).toBe('89.00');
+    expect(catalogEntriesOn(payload, '2027-01-01')[0]?.monthlyPrice).toBe('105.02');
     expect(before.map((e) => e.plan)).toEqual(PLAN_CATALOG.map((e) => e.plan));
     expect(scheduledPricesAfter(payload, '2026-12-31')).toEqual([
-      { plan: 'BASIC', period: 'MONTHLY', price: '89.00', validFrom: '2027-01-01' },
-      { plan: 'BASIC', period: 'ANNUAL', price: '890.00', validFrom: '2027-01-01' },
+      { plan: 'BASIC', period: 'MONTHLY', price: '105.02', validFrom: '2027-01-01' },
+      { plan: 'BASIC', period: 'ANNUAL', price: '1050.20', validFrom: '2027-01-01' },
     ]);
     expect(scheduledPricesAfter(payload, '2027-01-01')).toEqual([]);
     expect(catalogTrialLimit(payload)).toBe(100);
     expect(catalogPriceOn(payload.plans[0]?.prices ?? [], 'ANNUAL', '2026-10-31')).toBeNull();
+  });
+
+  it('B36: a catalog of totals (pricesIncludeIgv true, panel PB13) is shown as it comes', () => {
+    const payload = parseCatalog(SAMPLE.token)?.payload;
+    if (!payload) throw new Error('sample must parse');
+    const totals = {
+      ...payload,
+      pricesIncludeIgv: true,
+      plans: payload.plans.map((p) => ({
+        ...p,
+        prices: p.prices.map((x) => ({
+          ...x,
+          amountCents: x.period === 'MONTHLY' ? 6_900 : 69_000,
+        })),
+      })),
+    };
+    expect(CatalogPayloadSchema.safeParse(totals).success).toBe(true);
+    expect(catalogEntriesOn(totals, '2026-12-31')[0]).toMatchObject({
+      monthlyPrice: '69.00',
+      annualPrice: '690.00',
+    });
+    expect(catalogTotalCents({ pricesIncludeIgv: false }, 5_847)).toBe(6_899);
+    expect(catalogTotalCents({ pricesIncludeIgv: true }, 6_900)).toBe(6_900);
+    // Contract 1.5.0: the "Academias Fundadoras" offer with its real counter.
+    const offerPrices = (['BASIC', 'STANDARD', 'MULTISITE'] as const).flatMap((plan, i) => [
+      { plan, period: 'MONTHLY' as const, amountCents: [6_900, 11_900, 17_900][i] as number },
+      { plan, period: 'ANNUAL' as const, amountCents: [69_000, 119_000, 179_000][i] as number },
+    ]);
+    const offer = {
+      code: 'FOUNDERS' as const,
+      label: 'Academias Fundadoras',
+      slots: 10,
+      taken: 3,
+      months: 12,
+      prices: offerPrices,
+    };
+    expect(CatalogPayloadSchema.safeParse({ ...totals, offer }).success).toBe(true);
+    expect(
+      CatalogPayloadSchema.safeParse({ ...totals, offer: { ...offer, taken: 11 } }).success,
+    ).toBe(false);
+    expect(catalogOfferOf({ ...totals, offer })).toEqual({
+      code: 'FOUNDERS',
+      label: 'Academias Fundadoras',
+      slots: 10,
+      taken: 3,
+      remaining: 7,
+      months: 12,
+      prices: [
+        { plan: 'BASIC', monthlyPrice: '69.00', annualPrice: '690.00' },
+        { plan: 'STANDARD', monthlyPrice: '119.00', annualPrice: '1190.00' },
+        { plan: 'MULTISITE', monthlyPrice: '179.00', annualPrice: '1790.00' },
+      ],
+    });
+    // Sold out or absent: nothing to show (the counter is never invented).
+    expect(catalogOfferOf({ ...totals, offer: { ...offer, taken: 10 } })).toBeNull();
+    expect(catalogOfferOf(totals)).toBeNull();
+    expect(CatalogPayloadSchema.safeParse({ ...payload, pricesIncludeIgv: 'si' }).success).toBe(
+      false,
+    );
   });
 
   it('needs every plan in order and every period', () => {

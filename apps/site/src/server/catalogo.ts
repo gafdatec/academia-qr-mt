@@ -1,6 +1,8 @@
 import {
+  type CatalogOfferDto,
   type CatalogPayload,
   catalogEntriesOn,
+  catalogOfferOf,
   catalogTrialLimit,
   limaToday,
   type PlanCatalogEntry,
@@ -36,6 +38,8 @@ export interface CatalogAnswer {
   plans: PlanCatalogEntry[];
   scheduled: ScheduledPriceDto[];
   trialStudentLimit: number;
+  /** B36: the signed offer while slots are left (real counter), else null. */
+  offer: CatalogOfferDto | null;
   /** The signed text as published (installations verify it again). */
   token: string;
 }
@@ -69,6 +73,7 @@ export function catalogAnswer(
     plans: catalogEntriesOn(payload, today),
     scheduled: scheduledPricesAfter(payload, today),
     trialStudentLimit: catalogTrialLimit(payload) ?? TRIAL_STUDENT_LIMIT,
+    offer: catalogOfferOf(payload),
     token,
   };
 }

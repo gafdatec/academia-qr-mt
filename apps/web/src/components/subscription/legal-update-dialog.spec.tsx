@@ -2,7 +2,7 @@
 import type { LegalDocumentDto, MeResponse, SubscriptionStatusDto } from '@alq/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ApiCall, fakeApi, json, problem } from '@/test/fake-api';
 import { me } from '@/test/fixtures';
 import { legalPreview, subscriptionStatus } from '@/test/subscription-fixtures';
@@ -65,7 +65,14 @@ const dialog = () =>
 const acceptButton = (d: HTMLElement) =>
   within(d).getByRole('button', { name: 'Aceptar documentos' }) as HTMLButtonElement;
 
+// B36: the fixtures use fixed dates of early December 2026 (deadline 06/12, billing anchor 05/12);
+// only Date is faked so the test does not depend on the day it runs (timers stay real).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-01T17:00:00.000Z'));
+});
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
   pathname = '/admin';

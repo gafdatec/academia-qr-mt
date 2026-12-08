@@ -146,7 +146,8 @@ export function testCatalog(
     catalogVersion: v,
     issuedAt: '2026-11-28T15:00:00.000Z',
     currency: 'PEN',
-    pricesIncludeIgv: false,
+    // B36: the panel publishes totals WITH IGV since PB13 (contract 1.5.0).
+    pricesIncludeIgv: true,
     igvPercent: 18,
     plans: [
       {
@@ -154,22 +155,22 @@ export function testCatalog(
         name: 'Básico',
         studentLimit: basicLimit,
         prices: [
-          p('MONTHLY', 7_900, '2026-11-01', basicFrom),
-          p('MONTHLY', 8_900, basicFrom),
-          p('ANNUAL', 79_000),
+          p('MONTHLY', 6_900, '2026-11-01', basicFrom),
+          p('MONTHLY', 7_900, basicFrom),
+          p('ANNUAL', 69_000),
         ],
       },
       {
         plan: 'STANDARD',
         name: 'Estándar',
         studentLimit: 250,
-        prices: [p('MONTHLY', 12_900), p('ANNUAL', 129_000)],
+        prices: [p('MONTHLY', 11_900), p('ANNUAL', 119_000)],
       },
       {
         plan: 'MULTISITE',
         name: 'Ilimitado',
         studentLimit: null,
-        prices: [p('MONTHLY', 19_900), p('ANNUAL', 199_000)],
+        prices: [p('MONTHLY', 17_900), p('ANNUAL', 179_000)],
       },
     ],
   };

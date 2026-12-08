@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { EnrollmentCreateSchema, limaToday } from '@alq/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ENROLLMENT_ID,
   enrollment,
@@ -75,7 +75,14 @@ function renderSection(role = SITE_ADMIN, handler = base, s = student()) {
   return { calls, done };
 }
 
+// B36: the fixtures use fixed dates of early December 2026 (deadline 06/12, billing anchor 05/12);
+// only Date is faked so the test does not depend on the day it runs (timers stay real).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-01T17:00:00.000Z'));
+});
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });

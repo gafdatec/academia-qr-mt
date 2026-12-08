@@ -48,7 +48,7 @@ describe('B17 · subscription state and student limit (e2e)', () => {
     expect(det.status).toBe(200);
     expect(det.body.instanceId).toBe('e2e-instance');
     expect(det.body.catalog).toHaveLength(3);
-    expect(det.body.pricesIncludeIgv).toBe(false);
+    expect(det.body.pricesIncludeIgv).toBe(true);
     expect(det.body.provider).toEqual({ legalName: 'Gafda E.I.R.L.', ruc: '20612538086' });
     expect(det.body.salesContact.whatsappUrl).toMatch(/^https:\/\/wa\.me\/51916501927\?text=/);
     expect(JSON.stringify(det.body)).not.toContain('ALQL1.');

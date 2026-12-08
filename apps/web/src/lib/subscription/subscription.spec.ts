@@ -235,13 +235,17 @@ describe('B17 error messages', () => {
 });
 
 describe('prices with IGV and plan moves (user review)', () => {
-  it('adds 18 % in integer cents to every catalog price', () => {
-    expect(PLAN_CATALOG.map((p) => [withIgv(p.monthlyPrice), withIgv(p.annualPrice)])).toEqual([
-      ['93.22', '932.20'],
-      ['152.22', '1522.20'],
-      ['234.82', '2348.20'],
+  it('adds 18 % in integer cents to a price before IGV; a price with IGV stays as it is', () => {
+    // A catalog before IGV (before B36): 79.00 + 18 % = 93.22.
+    expect(withIgv('79.00')).toBe('93.22');
+    expect(withIgv('1990.00')).toBe('2348.20');
+    // B36: the catalog prices already include IGV (regular S/ 89 · 149 · 229).
+    expect(PLAN_CATALOG.map((p) => planPrice(p.monthlyPrice, true).total)).toEqual([
+      '89.00',
+      '149.00',
+      '229.00',
     ]);
-    expect(planPrice('79.00', true)).toEqual({ total: '79.00', base: '79.00', includesIgv: true });
+    expect(planPrice('69.00', true)).toEqual({ total: '69.00', base: '69.00', includesIgv: true });
   });
 
   it('only offers higher plans; the trial can hire any', () => {
@@ -251,9 +255,9 @@ describe('prices with IGV and plan moves (user review)', () => {
     expect(planMove('BASIC', null)).toBe('hire');
     const basic = PLAN_CATALOG[0];
     if (!basic) throw new Error('catalog');
-    expect(upgradeMessage(basic, null, 'academia-x', false).replaceAll('\u00a0', ' ')).toBe(
+    expect(upgradeMessage(basic, null, 'academia-x', true).replaceAll('\u00a0', ' ')).toBe(
       // B26: the academy brand (BRAND.name), so an academy branch keeps this spec green.
-      `Hola, soy de ${BRAND.name} (instalación academia-x). Quiero contratar el plan Básico (hasta 80 alumnos, S/ 93.22 al mes con IGV).`,
+      `Hola, soy de ${BRAND.name} (instalación academia-x). Quiero contratar el plan Básico (hasta 80 alumnos, S/ 89.00 al mes con IGV).`,
     );
   });
 

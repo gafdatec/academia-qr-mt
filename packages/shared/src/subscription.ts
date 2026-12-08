@@ -12,33 +12,38 @@ export interface PlanCatalogEntry {
   name: string;
   /** Default student limit of the plan (null = no limit). */
   studentLimit: number | null;
-  /** Monthly price in PEN, `numeric(10,2)` string. */
+  /** Monthly price in PEN, `numeric(10,2)` string, IGV INCLUDED since B36 (what the academy pays). */
   monthlyPrice: string;
   /** Annual price = 10 months (decision 34). */
   annualPrice: string;
 }
 
 export const ANNUAL_MONTHS_CHARGED = 10;
-/** Catalog prices are before IGV (Gafda, 22-nov-2026): the receipt adds 18 %. */
-export const PRICES_INCLUDE_IGV = false;
+/**
+ * B36 (decision 73, user 08-dic-2026; Panel Acadexy PB13, contract 1.5.0): the prices of the catalog
+ * are what the academy pays, IGV INCLUDED: the REGULAR S/ 89 · 149 · 229 al mes (the "Academias
+ * Fundadoras" price travels as the signed catalog `offer`). Gafda's receipt splits them
+ * into value before IGV and IGV. Before B36 they were before IGV (the receipt added 18 %).
+ */
+export const PRICES_INCLUDE_IGV = true;
 export const IGV_PERCENT = 18;
 
 export const PLAN_CATALOG: readonly PlanCatalogEntry[] = [
-  { plan: 'BASIC', name: 'Básico', studentLimit: 80, monthlyPrice: '79.00', annualPrice: '790.00' },
+  { plan: 'BASIC', name: 'Básico', studentLimit: 80, monthlyPrice: '89.00', annualPrice: '890.00' },
   {
     plan: 'STANDARD',
     name: 'Estándar',
     studentLimit: 250,
-    monthlyPrice: '129.00',
-    annualPrice: '1290.00',
+    monthlyPrice: '149.00',
+    annualPrice: '1490.00',
   },
   {
     plan: 'MULTISITE',
     // B22 (decision 46): shown as "Ilimitado"; the code stays MULTISITE (licenses, database).
     name: 'Ilimitado',
     studentLimit: null,
-    monthlyPrice: '199.00',
-    annualPrice: '1990.00',
+    monthlyPrice: '229.00',
+    annualPrice: '2290.00',
   },
 ];
 
