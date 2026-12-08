@@ -1,8 +1,9 @@
 'use client';
 
 import { TRIAL_DAYS } from '@alq/shared';
+import { founderPriceOf } from '@/lib/founders';
 import { useLiveCatalog } from '@/lib/live-catalog';
-import { PRICING, sitePlansOf } from '@/lib/plans';
+import { PRICING, planOptionLabel, sitePlansOf } from '@/lib/plans';
 import { type Bind, Section, SelectField } from './fields';
 
 /** F32 · section 1 of `/registro`: free trial or hire now, plan and billing period. */
@@ -13,11 +14,7 @@ export function StartSection({ bind }: { bind: Bind }) {
   const trialLimit = live.trialStudentLimit;
   const planOptions = sitePlansOf(live.plans).map((p, i) => {
     const plan = live.plans[i]?.plan ?? 'BASIC';
-    const tax = PRICING.includesTax ? '' : ' + IGV';
-    return [
-      plan,
-      `${p.name} · ${p.students.toLowerCase()} · S/ ${p.monthly} al mes${tax}`,
-    ] as const;
+    return [plan, planOptionLabel(p, founderPriceOf(live.offer, p))] as const;
   });
   return (
     <Section n={1} title="¿Cómo quieres empezar?">

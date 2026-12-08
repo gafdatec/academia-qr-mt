@@ -1,7 +1,9 @@
 # Arquitectura — Sistema de Asistencia QR · Acadexy
 
-> Versión 2.64 · 08-dic-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
+> Versión 2.65 · 08-dic-2026 · Documento vivo: se actualiza al cerrar cada tarea B/F.
 > Esquema de BD: `packages/database/prisma/schema.prisma` · Reglas para agentes: `AGENTS.md`
+>
+> **Cambios v2.65 (F37):** **landing y "Mi plan" con precios IGV incluido** **y bloque Academias Fundadoras** (decisión 73; solo sitio y web, sin API, base de datos ni dependencias). Línea destacada bajo los precios ("Precios finales con IGV incluido…"), planes de `/registro` con "IGV incluido", FAQ "¿Los precios incluyen IGV?" y nota de "Mi plan" sobre la boleta o factura de Gafda. Detalle: `docs/modules/f37-prices-with-igv.md`. Si el catálogo firmado trae la oferta (B36), banner con condiciones y contador real de cupos ("Quedan X de N cupos", barra), precio regular tachado y precio fundadoras en cada tarjeta y en `/registro` (`lib/founders.ts`), con animación GSAP (`matchMedia`, respeta movimiento reducido).
 >
 > **Cambios v2.64 (B36):** **precios con IGV incluido** (decisión 73; contrato 1.5.0 del Panel Acadexy; sin migraciones, dependencias ni endpoints nuevos). `PLAN_CATALOG` pasa a los precios regulares S/ 89 · 149 · 229 al mes (890 · 1 490 · 2 290 al año) con `PRICES_INCLUDE_IGV = true`; el catálogo firmado puede traer la oferta **Academias Fundadoras** (`offer`, S/ 69 · 119 · 179 por 12 meses, 10 cupos con contador real del panel; `catalogOfferOf`, `/api/catalogo` `offer`, `readOffer`); ACAT1 `pricesIncludeIgv` es un booleano (el panel publica totales con IGV desde PB13) y `catalogEntriesOn`/`scheduledPricesAfter` siempre devuelven precios con IGV (`catalogTotalCents` sube con IGV un catálogo viejo sin IGV). Sitio: "IGV incluido" y JSON-LD con IGV; "Mi plan" sin la línea "+ IGV". Términos 1.1: el parámetro dice que los precios incluyen IGV (las instalaciones vuelven a pedir la aceptación porque cambió el texto renderizado). Detalle: `docs/modules/b36-prices-with-igv.md`.
 >
@@ -732,6 +734,7 @@ npx skills add https://github.com/muratcankoylan/Agent-Skills-for-Context-Engine
 | **F35** | Ficha del alumno: apoderados, portal y QR como mini-tarjetas en la cabecera; cobros, matrículas, uniforme y asistencias al centro; calendario mensual de B35 en un panel fijo con resumen del mes y clases de recuperación · **Implementado en F35** | B35, F34 |
 | **F36** | Mi plan: licencias activadas arriba (3 últimas + "Ver todas"), datos de facturación resumidos y documentos aceptados agrupados por tipo con versión vigente + "Historial (n)" · **Implementado en F36** | F35 |
 | **B36** | Precios con IGV incluido (regulares S/ 89 · 149 · 229; oferta Academias Fundadoras S/ 69 · 119 · 179 con contador real): catálogo de código y ACAT1 con `pricesIncludeIgv` booleano (contrato 1.5.0 del panel), términos con "incluyen el IGV" · **Implementado en B36** | F36 |
+| **F37** | Landing y Mi plan con precios IGV incluido y bloque Academias Fundadoras (contador real, GSAP): línea bajo los precios, planes de `/registro`, FAQ y nota de Mi plan · **Implementado en F37** | B36 |
 
 \* F2 puede maquetar la búsqueda con datos simulados y conectarla al terminar B12.
 

@@ -1,6 +1,6 @@
 import { PLAN_CATALOG, TRIAL_DAYS, TRIAL_STUDENT_LIMIT } from '@alq/shared';
 import { describe, expect, it } from 'vitest';
-import { choosePlanMessage, PRICING, SITE_PLANS, soles } from './plans';
+import { choosePlanMessage, PRICING, planOptionLabel, SITE_PLANS, soles } from './plans';
 
 describe('site plans', () => {
   it('follow the shared catalog (names, limits, prices)', () => {
@@ -21,6 +21,15 @@ describe('site plans', () => {
     expect(PRICING.freeMonths).toBe(2);
     expect(PRICING.taxNote).toBe('IGV incluido');
     expect(PRICING.includesTax).toBe(true);
+    // F37: the line under the plans and the plan select of /registro say IGV is included.
+    expect(PRICING.taxLead).toMatch(/^Precios finales con IGV incluido/);
+    const basic = SITE_PLANS[0];
+    expect(basic && planOptionLabel(basic)).toBe(
+      'Básico · hasta 80 alumnos · S/ 89 al mes, IGV incluido',
+    );
+    expect(basic && planOptionLabel(basic, { monthly: '69' })).toBe(
+      'Básico · hasta 80 alumnos · S/ 69 al mes, IGV incluido (Fundadoras; regular S/ 89)',
+    );
   });
 
   it('formats soles with a thin group separator and keeps cents', () => {

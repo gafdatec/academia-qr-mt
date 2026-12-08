@@ -126,7 +126,7 @@ export function PlanCatalog({
       </ul>
       <p className="text-xs text-muted">
         {pricesIncludeIgv
-          ? 'Precios con IGV incluido.'
+          ? 'Precios finales con IGV incluido; la boleta o factura de Gafda muestra el valor y el IGV.'
           : `Precios con IGV (${IGV_PERCENT} %) incluido; el comprobante muestra el detalle.`}{' '}
         Acadexy te responde con la licencia del nuevo plan para pegarla en «Activar licencia».
       </p>

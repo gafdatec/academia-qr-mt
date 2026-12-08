@@ -3,6 +3,134 @@
   background: var(--paper);
 }
 
+.pricing-tax {
+  display: inline-block;
+  margin-top: var(--s-2);
+  padding: 0.35rem 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--white);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+/* F37 · "Academias Fundadoras": banner with the real slot counter (signed catalog only). */
+.founders {
+  max-width: 46rem;
+  margin: var(--s-4) auto 0;
+  padding: var(--s-3);
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+  background: var(--white);
+  box-shadow: 0.4rem 0.4rem 0 var(--card);
+  text-align: center;
+}
+
+.founders-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  overflow: hidden;
+  padding: 0.35rem 0.95rem;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.founders-dot {
+  position: relative;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--alert);
+}
+
+.founders-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--alert);
+}
+
+.founders-shine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.75), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.founders-terms {
+  margin-top: var(--s-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.founders-count {
+  max-width: 24rem;
+  margin: var(--s-2) auto 0;
+}
+
+.founders-slots {
+  display: inline-block;
+  color: var(--alert);
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+
+.founders-bar {
+  height: 0.6rem;
+  margin-top: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.founders-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--alert);
+}
+
+.plan-regular {
+  margin-top: var(--s-2);
+  font-size: 0.92rem;
+  opacity: 0.9;
+}
+
+.plan-was {
+  position: relative;
+  display: inline-block;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.plan-strike {
+  position: absolute;
+  left: -0.1rem;
+  right: -0.1rem;
+  top: 50%;
+  height: 2px;
+  background: var(--alert);
+  transform-origin: left center;
+  rotate: -8deg;
+}
+
+.plan-hl .plan-strike {
+  background: var(--card);
+}
+
+.plan-founder {
+  margin-top: 0.3rem;
+}
+
 .plans {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

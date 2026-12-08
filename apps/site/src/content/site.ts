@@ -153,6 +153,10 @@ export const FAQS: readonly { q: string; a: string }[] = [
     a: 'Cada academia tiene su propia instalación y base de datos, con accesos por rol y documentos de tratamiento de datos según la Ley 29733 de Protección de Datos Personales del Perú.',
   },
   {
+    q: '¿Los precios incluyen IGV?',
+    a: 'Sí. Los precios que ves ya incluyen el IGV: es lo que pagas al mes o al año. Gafda E.I.R.L. te emite boleta o factura electrónica, que muestra el valor y el IGV por separado.',
+  },
+  {
     q: '¿Puedo cambiar de plan?',
     a: 'Puedes pasar a un plan superior cuando lo necesites. Si quieres bajar de plan, se aplica al renovar y no se borra ningún dato.',
   },

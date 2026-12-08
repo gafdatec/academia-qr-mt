@@ -72,7 +72,23 @@ export const PRICING = {
   freeMonths: 12 - ANNUAL_MONTHS_CHARGED,
   taxNote: PRICES_INCLUDE_IGV ? 'IGV incluido' : `+ IGV (${IGV_PERCENT} %)`,
   includesTax: PRICES_INCLUDE_IGV,
+  /** F37: one line under the plans (what the price includes and what the receipt shows). */
+  taxLead: PRICES_INCLUDE_IGV
+    ? 'Precios finales con IGV incluido: lo que ves es lo que pagas. Te emitimos boleta o factura electrónica.'
+    : `Precios sin IGV: se suma el ${IGV_PERCENT} % en la boleta o factura electrónica.`,
 } as const;
+
+/**
+ * F37: option of the plan select in `/registro` ("Básico · hasta 80 alumnos · S/ 89 al mes, IGV
+ * incluido"); with the signed founders offer, its price first and the regular one in brackets.
+ */
+export function planOptionLabel(p: SitePlan, founder?: { monthly: string } | null): string {
+  const tax = PRICING.includesTax ? ', IGV incluido' : ' + IGV';
+  const price = founder
+    ? `S/ ${founder.monthly} al mes${tax} (Fundadoras; regular S/ ${p.monthly})`
+    : `S/ ${p.monthly} al mes${tax}`;
+  return `${p.name} · ${p.students.toLowerCase()} · ${price}`;
+}
 
 /** F29: WhatsApp text of "Elegir el plan X" (the trial comes first, always with 80 students). */
 export function choosePlanMessage(plan: SitePlan): string {

@@ -85,6 +85,10 @@ describe('MyPlanScreen (F22)', () => {
     expect(within(basic).getByText('S/ 89.00')).toBeTruthy();
     expect(within(basic).queryByText(/\+ IGV/)).toBeNull();
     expect(within(basic).getByText(/Anual: S\/ 890.00 con IGV/)).toBeTruthy();
+    // F37: the note under the plans says the prices are final and what the receipt shows.
+    expect(
+      screen.getByText(/Precios finales con IGV incluido; la boleta o factura de Gafda/),
+    ).toBeTruthy();
     expect(within(basic).getByText('Tu plan')).toBeTruthy();
     expect(screen.getByText('academia-demo')).toBeTruthy();
     expect(screen.getByText(/Gafda E\.I\.R\.L\. · RUC 20612538086/)).toBeTruthy();
