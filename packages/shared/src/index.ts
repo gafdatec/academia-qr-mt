@@ -45,3 +45,4 @@ export * from './subscription.js';
 export * from './text.js';
 export * from './uniforms.js';
 export * from './users.js';
+export * from './whatsapp-reminders.js';

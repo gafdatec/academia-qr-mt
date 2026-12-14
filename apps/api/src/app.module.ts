@@ -36,6 +36,7 @@ import { SubscriptionModule } from './modules/subscription/subscription.module.j
 import { SubscriptionCoreModule } from './modules/subscription/subscription-core.module.js';
 import { UniformsModule } from './modules/uniforms/uniforms.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { WhatsappRemindersModule } from './modules/whatsapp-reminders/whatsapp-reminders.module.js';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { UsersModule } from './modules/users/users.module.js';
     StudentsModule,
     SubscriptionModule,
     UniformsModule,
+    WhatsappRemindersModule,
     ImportsModule,
     UsersModule,
   ],

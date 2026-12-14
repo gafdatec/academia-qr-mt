@@ -43,6 +43,8 @@ export const CHARGE_SELECT = {
     take: 1,
     select: { id: true, deliveredOn: true },
   },
+  // B37: WhatsApp reminders opened for the charge (counter shown to staff only)
+  _count: { select: { reminders: true } },
 } satisfies Prisma.ChargeSelect;
 
 export type ChargeRow = Prisma.ChargeGetPayload<{ select: typeof CHARGE_SELECT }>;
@@ -55,8 +57,11 @@ export function planParts(row: Pick<ChargeRow, 'installments'>): PlanPart[] {
   }));
 }
 
-/** `today` = business date (Lima) used for the `overdue` flag. */
-export function toChargeDto(row: ChargeRow, today: string): ChargeDto {
+/**
+ * `today` = business date (Lima) used for the `overdue` flag. `staff` = false hides the
+ * WhatsApp reminder counter from families (B37).
+ */
+export function toChargeDto(row: ChargeRow, today: string, staff = true): ChargeDto {
   const net = cents(row.amount) - cents(row.discount);
   const paid = cents(row.amountPaid);
   const open = row.status === 'PENDING' || row.status === 'PARTIALLY_PAID';
@@ -91,6 +96,7 @@ export function toChargeDto(row: ChargeRow, today: string): ChargeDto {
       : null,
     waivedAt: iso(row.waivedAt),
     waivedReason: row.waivedReason,
+    reminderCount: staff ? row._count.reminders : 0,
     createdAt: row.createdAt.toISOString(),
   };
 }

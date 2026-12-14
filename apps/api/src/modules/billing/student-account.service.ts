@@ -80,7 +80,7 @@ export class StudentAccountService {
       creditCents(db, studentId),
     ]);
 
-    const charges = open.map((c) => toChargeDto(c, today));
+    const charges = open.map((c) => toChargeDto(c, today, staff));
     const overdue = charges.filter((c) => c.overdue);
     const soon = addDaysIso(today, student.site.dueSoonReminderDays);
     const sum = (list: typeof charges) => list.reduce((acc, c) => acc + cents(c.balance), 0);
@@ -142,7 +142,7 @@ export class StudentAccountService {
       nextDueDate: next?.date ?? nextPeriod?.nextPeriodStart ?? null,
       nextDueAmount: (next ? centsToMoney(next.cents) : null) ?? nextPeriod?.netMonthlyFee ?? null,
       enrollments: billing,
-      charges: [...charges, ...closed.map((c) => toChargeDto(c, today))],
+      charges: [...charges, ...closed.map((c) => toChargeDto(c, today, staff))],
       payments: payments.map((p) => toPaymentDto(p, staff)),
     };
   }

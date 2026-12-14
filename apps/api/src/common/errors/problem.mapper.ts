@@ -127,6 +127,7 @@ const TITLES: Record<ErrorCode, string> = {
   LEGAL_ACCEPTANCE_REQUIRED: 'Legal documents must be accepted',
   LEGAL_TEMPLATE_INCOMPLETE: 'Legal templates are incomplete',
   PERSON_ANONYMIZED: 'Personal data anonymized',
+  GUARDIAN_WITHOUT_WHATSAPP: 'Guardian without WhatsApp number',
 };
 
 const CODE_BY_STATUS: Record<number, ErrorCode> = {

@@ -199,6 +199,13 @@ enum AuditAction {
   DEBT_REMINDER_SENT
   IMPORT
   ANONYMIZE // B19: personal data replaced at the end of the retention period
+  WHATSAPP_REMINDER // B37: a debt reminder by WhatsApp (wa.me link) was opened
+}
+
+/// B37: how a debt reminder reached the family. WHATSAPP = wa.me link opened by an admin
+/// (WhatsApp itself sends it); phase 2 (WhatsApp Cloud API) will add its own value.
+enum ReminderChannel {
+  WHATSAPP
 }
 
 // B17 · plans and subscription (decisions 33–38)
@@ -279,6 +286,8 @@ model User {
   activatedLicenses    SubscriptionLicense[] @relation("LicenseActivator")
   academyProfileEdits  AcademyProfile[]      @relation("AcademyProfileEditor")
   legalAcceptances     LegalAcceptance[]     @relation("LegalAcceptor")
+  whatsappSettingEdits WhatsappSettings[]    @relation("WhatsappSettingsEditor")
+  chargeReminders      ChargeReminder[]      @relation("ChargeReminderSender")
   onboarding           UserOnboarding[]
   auditLogs            AuditLog[]
 
@@ -405,6 +414,7 @@ model Site {
   makeupCredits      MakeupCredit[]
   uniformDeliveries  UniformDelivery[]
   enrollmentLeaves   EnrollmentLeave[]
+  chargeReminders    ChargeReminder[]
 
   @@index([status])
   @@map("sites")
@@ -465,6 +475,7 @@ model Student {
   makeupCredits     MakeupCredit[]
   uniformDeliveries UniformDelivery[]
   enrollmentLeaves  EnrollmentLeave[]
+  chargeReminders   ChargeReminder[]
 
   @@unique([documentType, documentNumber])
   @@index([siteId, status])
@@ -497,8 +508,9 @@ model Guardian {
   /// B19: personal data replaced once all their children were anonymized; never restored
   anonymizedAt   DateTime?    @map("anonymized_at") @db.Timestamptz(3)
 
-  user     User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
-  students StudentGuardian[]
+  user            User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  students        StudentGuardian[]
+  chargeReminders ChargeReminder[]
 
   @@unique([documentType, documentNumber])
   @@index([email])
@@ -733,6 +745,7 @@ model Charge {
   attendances       Attendance[]
   installments      ChargeInstallment[]
   uniformDeliveries UniformDelivery[]
+  reminders         ChargeReminder[]
 
   /// Prevents generating the same fee charge twice (generation job is idempotent)
   @@unique([enrollmentId, concept, periodStart])
@@ -1077,6 +1090,48 @@ model AcademyProfile {
   updatedBy User? @relation("AcademyProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("academy_profile")
+}
+
+/// B37 (decision 75): singleton (id = 1, CHECK) with the academy's WhatsApp debt reminder
+/// template and payment methods. `template` null = the default of `@alq/shared`.
+/// Raw SQL: CHECKs, RLS, the row.
+model WhatsappSettings {
+  id             Int       @id @default(1) @db.SmallInt
+  template       String?   @db.VarChar(1000)
+  paymentMethods String    @default("") @map("payment_methods") @db.VarChar(300)
+  updatedAt      DateTime? @map("updated_at") @db.Timestamptz(3)
+  updatedById    String?   @map("updated_by") @db.Uuid
+
+  updatedBy User? @relation("WhatsappSettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("whatsapp_settings")
+}
+
+/// B37 (decision 75): one row per overdue charge each time an admin opened a debt reminder
+/// (counter per charge). Append-only (trigger); ids only, no phone or text.
+/// Raw SQL: trigger, RLS.
+model ChargeReminder {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  chargeId   String          @map("charge_id") @db.Uuid
+  studentId  String          @map("student_id") @db.Uuid
+  siteId     String          @map("site_id") @db.Uuid
+  guardianId String?         @map("guardian_id") @db.Uuid
+  channel    ReminderChannel @default(WHATSAPP)
+  /// UUID v7 of the web dialog: a retry never counts twice.
+  clientRef  String          @map("client_ref") @db.Uuid
+  sentById   String?         @map("sent_by_id") @db.Uuid
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  charge   Charge    @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  student  Student   @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  site     Site      @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  guardian Guardian? @relation(fields: [guardianId], references: [id], onDelete: SetNull)
+  sentBy   User?     @relation("ChargeReminderSender", fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@unique([chargeId, clientRef])
+  @@index([studentId, createdAt])
+  @@index([siteId, createdAt])
+  @@map("charge_reminders")
 }
 
 /// B17 (decision 37): exact copy of every accepted legal document. Append-only (trigger, like

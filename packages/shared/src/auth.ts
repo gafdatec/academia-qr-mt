@@ -144,6 +144,8 @@ export const AUDIT_ACTIONS = [
   'IMPORT',
   // B19: personal data replaced at the end of the retention period (system actor)
   'ANONYMIZE',
+  // B37: a debt reminder by WhatsApp was opened (wa.me link; WhatsApp itself sends it)
+  'WHATSAPP_REMINDER',
 ] as const;
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
 

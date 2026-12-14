@@ -41,6 +41,8 @@ export interface ChargeDto {
   uniformDelivery: { id: string; deliveredOn: string } | null;
   waivedAt: string | null;
   waivedReason: string | null;
+  /** B37: times a WhatsApp reminder was opened for this charge (always 0 for families). */
+  reminderCount: number;
   createdAt: string;
 }
 

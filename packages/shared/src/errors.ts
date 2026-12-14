@@ -125,6 +125,8 @@ export const ERROR_CODES = [
   'LEGAL_TEMPLATE_INCOMPLETE',
   // B19 · retention: anonymized people are never restored
   'PERSON_ANONYMIZED',
+  // B37 · debt reminders by WhatsApp (wa.me)
+  'GUARDIAN_WITHOUT_WHATSAPP',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
