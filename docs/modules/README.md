@@ -21,3 +21,5 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `b36-prices-with-igv.md` — prices WITH IGV (S/ 69 · 119 · 179): `PRICES_INCLUDE_IGV = true`, ACAT1 `pricesIncludeIgv` boolean (old catalogs before IGV are shown with IGV), terms say the prices include IGV, B36.
 - `f37-prices-with-igv.md` — site and "Mi plan" say the prices are final with IGV (line under the plans, plan select of `/registro`, FAQ), F37.
 - `f38-loading-install.md` — loading skeletons (`components/loading`), the CSS sports loading animation (`BRAND.sport`) and the "Instalar app" button (`lib/pwa/install.ts`), F38.
+- `b37-whatsapp-reminders.md` — debt reminders by WhatsApp with `wa.me` (template per academy, `charge_reminders` counter per charge, `GET /debtors`, preview and record endpoints), B37.
+- `f39-whatsapp-reminders.md` — "Recordar por WhatsApp" (record and "Deudores"), the template editor and the counter badge, F39.
