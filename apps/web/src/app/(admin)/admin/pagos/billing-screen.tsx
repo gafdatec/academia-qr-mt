@@ -11,17 +11,20 @@ import { useSession } from '@/lib/auth/session-context';
 import { enumParam, replaceListParams, useListParams } from '@/lib/layout/list-params';
 import { useActiveSite } from '@/lib/site/site-context';
 import { ChargesPanel } from './charges-panel';
+import { DebtorsPanel } from './debtors-panel';
 import { PaymentsPanel } from './payments-panel';
 
-type View = 'charges' | 'payments';
+type View = 'charges' | 'payments' | 'debtors';
 
 const VIEWS: readonly { value: View; label: string }[] = [
   { value: 'charges', label: 'Cuotas y cargos' },
   { value: 'payments', label: 'Pagos recibidos' },
+  // F39: debtors with "Recordar por WhatsApp" (`billing.remind`, the three admin roles)
+  { value: 'debtors', label: 'Deudores' },
 ];
 
 /** F19 · the view is in the URL too; switching it drops the other panel's filters. */
-const VIEW_PARAM = enumParam<View>('ver', ['charges', 'payments'], 'charges');
+const VIEW_PARAM = enumParam<View>('ver', ['charges', 'payments', 'debtors'], 'charges');
 const LIST = { view: VIEW_PARAM };
 
 /** `/admin/pagos` (B10): charges of the active site, payments and their receipts. */
@@ -31,7 +34,9 @@ export function BillingScreen() {
   // F16: the only billing action of the GENERAL_ADMIN (B13 `billing.remind`).
   const canRemind = can(me.role, 'billing', 'remind');
   const { site } = useActiveSite();
-  const view = useListParams(LIST).values.view;
+  const asked = useListParams(LIST).values.view;
+  const view: View = asked === 'debtors' && !canRemind ? 'charges' : asked;
+  const views = canRemind ? VIEWS : VIEWS.filter((v) => v.value !== 'debtors');
   const setView = (next: View) => replaceListParams({ ver: VIEW_PARAM.format(next) });
   const [notice, setNotice] = useState<ReactNode>(null);
   const actions = useBillingActions(setNotice);
@@ -66,7 +71,7 @@ export function BillingScreen() {
       </header>
       {notice ? <Alert tone="success">{notice}</Alert> : null}
       <div data-tour="billing-views" className="w-fit max-w-full">
-        <FilterChips legend="Qué ver" options={VIEWS} value={view} onChange={setView} />
+        <FilterChips legend="Qué ver" options={views} value={view} onChange={setView} />
       </div>
       {view === 'charges' ? (
         <ChargesPanel
@@ -83,6 +88,8 @@ export function BillingScreen() {
           onWaive={canWrite ? actions.waive : undefined}
           onReminded={canRemind ? setNotice : undefined}
         />
+      ) : view === 'debtors' ? (
+        <DebtorsPanel onReminded={setNotice} />
       ) : (
         <PaymentsPanel onVoid={canWrite ? actions.void : undefined} />
       )}

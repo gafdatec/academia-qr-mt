@@ -1,12 +1,14 @@
 import type {
   ChargeDto,
   ClassCancellationDto,
+  DebtorDto,
   MakeupCreditDto,
   PaymentDto,
   StudentAccountDto,
+  WhatsappReminderPreviewDto,
 } from '@alq/shared';
 import { ENROLLMENT_ID, GROUP_ID, PLAN_ID } from './catalog-fixtures';
-import { SITE_A_ID, STUDENT_ID } from './fixtures';
+import { GUARDIAN_ID, SITE_A_ID, STUDENT_ID } from './fixtures';
 
 export const CHARGE_ID = '0190a000-0000-7000-8000-000000000c11';
 export const CHARGE_2_ID = '0190a000-0000-7000-8000-000000000c12';
@@ -40,6 +42,7 @@ export function charge(over: Partial<ChargeDto> = {}): ChargeDto {
     uniformDelivery: null,
     waivedAt: null,
     waivedReason: null,
+    reminderCount: 0,
     createdAt: '2026-10-08T10:05:00.000Z',
     ...over,
   };
@@ -144,6 +147,57 @@ export function credit(over: Partial<MakeupCreditDto> = {}): MakeupCreditDto {
     usedAttendanceId: null,
     usedAt: null,
     createdAt: '2026-11-09T20:00:00.000Z',
+    ...over,
+  };
+}
+
+/** F39 · a student with overdue money (B37 `GET /debtors`). */
+export function debtor(over: Partial<DebtorDto> = {}): DebtorDto {
+  return {
+    studentId: STUDENT_ID,
+    firstName: STUDENT.firstName,
+    lastName: STUDENT.lastName,
+    siteId: SITE_A_ID,
+    overdueAmount: '150.00',
+    overdueCharges: 1,
+    oldestDueDate: '2026-10-15',
+    guardianName: 'Rosa Huamán',
+    hasWhatsapp: true,
+    reminderCount: 0,
+    lastReminderAt: null,
+    ...over,
+  };
+}
+
+/** F39 · the message the API wrote for one guardian (B37 preview). */
+export function whatsappPreview(
+  over: Partial<WhatsappReminderPreviewDto> = {},
+): WhatsappReminderPreviewDto {
+  const message = 'Hola Rosa, Mateo Quispe Huamán tiene un pago pendiente de S/ 150.00.';
+  return {
+    studentId: STUDENT_ID,
+    studentName: `${STUDENT.firstName} ${STUDENT.lastName}`,
+    overdueAmount: '150.00',
+    charges: [
+      {
+        chargeId: CHARGE_ID,
+        description: 'Mensualidad Sub-12 tarde',
+        dueDate: '2026-10-15',
+        overdueAmount: '150.00',
+        reminderCount: 1,
+      },
+    ],
+    guardians: [
+      {
+        guardianId: GUARDIAN_ID,
+        fullName: 'Rosa Huamán',
+        isPrimary: true,
+        phoneMasked: '+51 ••• ••• 321',
+      },
+    ],
+    guardianId: GUARDIAN_ID,
+    message,
+    url: `https://wa.me/51987654321?text=${encodeURIComponent(message)}`,
     ...over,
   };
 }

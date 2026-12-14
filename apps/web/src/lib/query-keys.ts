@@ -132,7 +132,15 @@ export const queryKeys = {
     payment: (id: string) => ['billing', 'payment', id] as const,
     charge: (id: string) => ['billing', 'charge', id] as const,
     account: (studentId: string) => ['billing', 'account', studentId] as const,
+    /** F39: debtors with their WhatsApp reminder counters (any money write refreshes them). */
+    debtors: (siteId: SiteSelection, page: number, pageSize: number) =>
+      ['billing', 'debtors', siteId, page, pageSize] as const,
+    /** F39: WhatsApp message of a student for one guardian (never kept: amounts change). */
+    whatsapp: (studentId: string, guardianId: string | null) =>
+      ['billing', 'whatsapp', studentId, guardianId] as const,
   },
+  /** F39: the academy's WhatsApp reminder template (B37, singleton). */
+  whatsappSettings: ['whatsapp-settings'] as const,
   /** F16: debt reminders by email (B13); the preview is per site and never cached. */
   debtReminders: {
     all: ['debt-reminders'] as const,

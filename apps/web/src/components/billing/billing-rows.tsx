@@ -12,6 +12,7 @@ import {
   METHOD_LABELS,
   receiptHref,
 } from '@/lib/billing/labels';
+import { reminderBadge, reminderCountLabel } from '@/lib/billing/whatsapp';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { formatCalendarDate, fullName } from '@/lib/people/labels';
 import { studentRecordHref } from '@/lib/people/record-links';
@@ -59,6 +60,12 @@ export function ChargeRow({
           {siteCode ? <Badge tone="neutral">{siteCode}</Badge> : null}
           {planned && open ? <Badge tone="neutral">Pago a cuenta</Badge> : null}
           <UniformBadge charge={charge} />
+          {reminderBadge(charge.reminderCount) ? (
+            <Badge tone="neutral">
+              <span aria-hidden="true">{reminderBadge(charge.reminderCount)}</span>
+              <span className="sr-only">{reminderCountLabel(charge.reminderCount)}</span>
+            </Badge>
+          ) : null}
         </p>
         <p className="text-sm text-muted">
           {planned && open && charge.nextDueDate

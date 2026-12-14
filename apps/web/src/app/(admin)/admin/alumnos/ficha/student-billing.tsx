@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { useBillingActions } from '@/components/billing/billing-actions';
 import { ChargeRow, PaymentRow } from '@/components/billing/billing-rows';
 import { DebtReminderButton } from '@/components/billing/debt-reminder-button';
+import { WhatsappReminderButton } from '@/components/billing/whatsapp-reminder-button';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -52,28 +53,16 @@ export function StudentBilling({ student }: { student: StudentDto }) {
           <Wallet aria-hidden="true" className="size-5" />
           Cuotas y pagos
         </h2>
-        {canWrite || canRemind ? (
+        {canWrite ? (
           <div className="flex flex-wrap gap-2">
-            {canRemind && account.data ? (
-              <DebtReminderButton
-                studentId={student.id}
-                studentName={fullName(student)}
-                overdueAmount={account.data.overdueAmount}
-                onDone={setNotice}
-              />
-            ) : null}
-            {canWrite ? (
-              <>
-                <Button size="sm" variant="secondary" onClick={() => actions.charge(picked)}>
-                  <FilePlus2 aria-hidden="true" />
-                  Nuevo cargo
-                </Button>
-                <Button size="sm" onClick={() => actions.pay({ student: picked })}>
-                  <HandCoins aria-hidden="true" />
-                  Registrar pago
-                </Button>
-              </>
-            ) : null}
+            <Button size="sm" variant="secondary" onClick={() => actions.charge(picked)}>
+              <FilePlus2 aria-hidden="true" />
+              Nuevo cargo
+            </Button>
+            <Button size="sm" onClick={() => actions.pay({ student: picked })}>
+              <HandCoins aria-hidden="true" />
+              Registrar pago
+            </Button>
           </div>
         ) : null}
       </div>
@@ -92,6 +81,25 @@ export function StudentBilling({ student }: { student: StudentDto }) {
           account={account.data}
           onPay={canWrite ? (chargeId) => actions.pay({ student: picked, chargeId }) : undefined}
           actions={canWrite ? actions : null}
+          reminders={
+            canRemind ? (
+              // F39: next to what is overdue, so the header keeps "Registrar pago" in view (F18).
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted">Recordar lo vencido:</span>
+                <WhatsappReminderButton
+                  studentId={student.id}
+                  studentName={fullName(student)}
+                  onDone={setNotice}
+                />
+                <DebtReminderButton
+                  studentId={student.id}
+                  studentName={fullName(student)}
+                  overdueAmount={account.data.overdueAmount}
+                  onDone={setNotice}
+                />
+              </div>
+            ) : null
+          }
         />
       )}
       {canWrite ? actions.dialogs : null}
@@ -103,10 +111,13 @@ function AccountBody({
   account,
   onPay,
   actions,
+  reminders,
 }: {
   account: StudentAccountDto;
   onPay?: (chargeId: string) => void;
   actions: ReturnType<typeof useBillingActions> | null;
+  /** F39: "Recordar por WhatsApp" and the debt email, only with overdue money. */
+  reminders?: ReactNode;
 }) {
   const fees = account.enrollments.filter((e) => e.status !== 'ENDED' && e.feePlan);
   return (
@@ -131,6 +142,7 @@ function AccountBody({
               : '—'}
         </Tile>
       </dl>
+      {reminders}
 
       {fees.length > 0 ? (
         <ul className="space-y-1 text-sm">

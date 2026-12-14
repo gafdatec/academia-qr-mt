@@ -26,6 +26,7 @@ export const ACTION_LABELS: Record<AuditActionName, string> = {
   DEBT_REMINDER_SENT: 'Correo de deuda enviado',
   IMPORT: 'Carga masiva',
   ANONYMIZE: 'Anonimización',
+  WHATSAPP_REMINDER: 'Recordatorio por WhatsApp',
 };
 
 export const ACTION_TONES: Record<AuditActionName, Tone> = {
@@ -51,6 +52,7 @@ export const ACTION_TONES: Record<AuditActionName, Tone> = {
   DEBT_REMINDER_SENT: 'neutral',
   IMPORT: 'neutral',
   ANONYMIZE: 'neutral',
+  WHATSAPP_REMINDER: 'neutral',
 };
 
 /** Entities the API audits today (snake_case, `AuditEntry.entity`), in filter order. */
@@ -72,6 +74,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   email_outbox: 'Correo',
   report: 'Reporte',
   import_batch: 'Carga masiva',
+  whatsapp_settings: 'Plantilla de WhatsApp',
 };
 
 /** Spanish name of an entity; unknown ones are shown as written, with spaces. */

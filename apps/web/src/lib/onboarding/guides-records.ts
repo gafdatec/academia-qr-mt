@@ -42,7 +42,7 @@ export const RECORD_GUIDES = {
       {
         target: 'student-billing',
         title: 'Cuotas y pagos',
-        body: 'Lo que debe, sus cuotas y los últimos pagos. Desde aquí registras un pago, creas un cargo o le envías un aviso de deuda.',
+        body: 'Lo que debe, sus cuotas y los últimos pagos. Desde aquí registras un pago, creas un cargo o le recuerdas lo vencido por WhatsApp o por correo.',
       },
       {
         target: 'student-enrollments',

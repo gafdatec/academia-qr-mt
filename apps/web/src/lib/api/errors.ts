@@ -144,6 +144,8 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   LEAVE_NOT_OPEN: 'Este descanso ya terminó o fue anulado y no se puede cambiar.',
   NO_OVERDUE_DEBT: 'El alumno no tiene pagos vencidos.',
   GUARDIAN_WITHOUT_EMAIL: 'El alumno no tiene un apoderado que reciba avisos.',
+  GUARDIAN_WITHOUT_WHATSAPP:
+    'El apoderado no tiene un celular que pueda recibir WhatsApp. Corrige su número en su ficha.',
   EMAIL_TEMPLATE_DISABLED: 'El envío de correos de deuda está desactivado en el servidor.',
   NOT_ENROLLED:
     'El alumno no tiene una matrícula vigente en ese grupo para esa fecha (o la tiene pausada).',

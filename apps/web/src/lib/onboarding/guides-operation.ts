@@ -90,7 +90,7 @@ export const OPERATION_GUIDES = {
       {
         target: 'billing-views',
         title: 'Qué ver',
-        body: '«Cuotas y cargos» muestra lo que falta cobrar (con «Enviar avisos a todos los morosos»); «Pagos recibidos», lo cobrado y sus recibos.',
+        body: '«Cuotas y cargos» muestra lo que falta cobrar (con «Enviar avisos a todos los morosos»); «Pagos recibidos», lo cobrado y sus recibos; «Deudores», a quién recordar el pago por WhatsApp.',
       },
     ],
   },
