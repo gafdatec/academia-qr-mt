@@ -20,3 +20,4 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `f36-my-plan.md` — "Mi plan": licenses at the top (last 3 + "Ver todas"), billing data summary, accepted documents grouped by type with the version in force and "Historial (n)".
 - `b36-prices-with-igv.md` — prices WITH IGV (S/ 69 · 119 · 179): `PRICES_INCLUDE_IGV = true`, ACAT1 `pricesIncludeIgv` boolean (old catalogs before IGV are shown with IGV), terms say the prices include IGV, B36.
 - `f37-prices-with-igv.md` — site and "Mi plan" say the prices are final with IGV (line under the plans, plan select of `/registro`, FAQ), F37.
+- `f38-loading-install.md` — loading skeletons (`components/loading`), the CSS sports loading animation (`BRAND.sport`) and the "Instalar app" button (`lib/pwa/install.ts`), F38.

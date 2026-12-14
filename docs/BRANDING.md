@@ -19,6 +19,7 @@ Edita `BRAND_CONFIG` en `packages/shared/src/brand.ts`:
 | `primaryColor` | Color de la academia en hex | `#c8102e` |
 | `logo` | `null` = nombre en texto; o el logo (ver abajo) | `{ src: '/brand/logo.svg', alt: 'Los Andes' }` |
 | `defaultProvince` | Provincia que se propone al crear un local | `Arequipa` |
+| `sport` (opcional, F38) | Deporte principal: su balón abre la animación de carga (`football`, `volleyball`, `basketball`, `tennis`; si falta, `football`) | `'volleyball'` |
 
 Después: `pnpm build` (o reinicia `pnpm dev`).
 
