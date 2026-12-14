@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { MeResponse } from '@alq/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, json } from '@/test/fake-api';
 import { me } from '@/test/fixtures';
@@ -14,6 +14,7 @@ const { UserMenu } = await import('./user-menu');
 const { OfflineProvider } = await import('@/lib/offline/offline-context');
 const { SessionProvider } = await import('@/lib/auth/session-context');
 const { THEME_STORAGE_KEY } = await import('@/lib/theme/theme');
+const { resetInstallCapture, startInstallCapture } = await import('@/lib/pwa/install');
 
 function renderMenu(user: MeResponse) {
   fakeApi(() => json({}));
@@ -70,5 +71,30 @@ describe('UserMenu (F12)', () => {
 
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Según el dispositivo' }));
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+  });
+
+  it('F38: "Instalar app" only when the browser can install it', async () => {
+    const stop = startInstallCapture(window);
+    try {
+      renderMenu(me());
+      await openMenu();
+      expect(screen.queryByRole('menuitem', { name: 'Instalar app' })).toBeNull();
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+      const event = new Event('beforeinstallprompt', { cancelable: true });
+      const prompt = vi.fn(async () => undefined);
+      Object.assign(event, { prompt, userChoice: Promise.resolve({ outcome: 'dismissed' }) });
+      act(() => {
+        window.dispatchEvent(event);
+      });
+      await openMenu();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Instalar app' }));
+      });
+      expect(prompt).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      resetInstallCapture();
+    }
   });
 });

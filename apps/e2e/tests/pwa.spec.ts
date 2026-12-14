@@ -111,3 +111,37 @@ test.describe('inicio de la app de la familia', () => {
     ).toBeVisible();
   });
 });
+
+test.describe('botón "Instalar app" (F38)', () => {
+  test('aparece con el aviso del navegador y abre su diálogo de instalación', async ({ page }) => {
+    await page.goto('/ingresar');
+    await expect(page.getByRole('button', { name: 'Ingresar' })).toBeVisible();
+    // Without the browser's event (headless Chromium never fires it) there is no button.
+    const card = page.getByRole('region', { name: /funciona incluso sin internet/ });
+    await expect(card).toHaveCount(0);
+
+    // The app keeps the event once React is running: fire a stand-in until the card shows.
+    await expect(async () => {
+      await page.evaluate(() => {
+        const w = window as Window & { __installPrompts?: number };
+        const event = new Event('beforeinstallprompt', { cancelable: true });
+        Object.assign(event, {
+          prompt: async () => {
+            w.__installPrompts = (w.__installPrompts ?? 0) + 1;
+          },
+          userChoice: Promise.resolve({ outcome: 'accepted' }),
+        });
+        window.dispatchEvent(event);
+      });
+      await expect(card).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+
+    await card.getByRole('button', { name: 'Instalar app' }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as Window & { __installPrompts?: number }).__installPrompts),
+      )
+      .toBe(1);
+    await expect(card).toHaveCount(0);
+  });
+});
