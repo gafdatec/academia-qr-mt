@@ -2,10 +2,10 @@
 
 import type { DashboardPeriod } from '@alq/shared';
 import { useState } from 'react';
+import { DashboardSkeleton } from '@/components/loading/skeletons';
 import { GettingStarted } from '@/components/onboarding/getting-started';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { ROLE_LABELS } from '@/lib/auth/routes';
 import { useSession } from '@/lib/auth/session-context';
@@ -86,9 +86,7 @@ export function Dashboard() {
           <CoachNotice />
           <ConsentNotice />
           {dashboard.isPending ? (
-            <div className="flex justify-center py-10 text-heading">
-              <Spinner className="size-8" label="Cargando el resumen" />
-            </div>
+            <DashboardSkeleton label="Cargando el resumen" />
           ) : dashboard.isError && !data ? (
             <Alert tone="error">
               <p>{errorMessage(dashboard.error)}</p>

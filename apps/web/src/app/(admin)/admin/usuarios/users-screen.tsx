@@ -10,13 +10,13 @@ import {
 } from '@alq/shared';
 import { Plus, Search, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { ROLE_LABELS } from '@/lib/auth/routes';
 import { useSession } from '@/lib/auth/session-context';
@@ -196,9 +196,7 @@ function UsersManager({ meId }: { meId: string }) {
       />
 
       {list.isPending ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando usuarios" />
-        </div>
+        <ListSkeleton label="Cargando usuarios" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>{errorMessage(list.error)}</p>

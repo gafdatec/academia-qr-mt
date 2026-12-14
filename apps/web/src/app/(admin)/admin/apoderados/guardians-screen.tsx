@@ -3,6 +3,7 @@
 import type { GuardianDto } from '@alq/shared';
 import { ChevronRight, Search } from 'lucide-react';
 import Link from 'next/link';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { PersonAvatar } from '@/components/people/person-avatar';
 import { Alert } from '@/components/ui/alert';
@@ -10,7 +11,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { useSession } from '@/lib/auth/session-context';
 import {
@@ -133,9 +133,7 @@ export function GuardiansScreen() {
       </div>
 
       {list.isPending ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando apoderados" />
-        </div>
+        <ListSkeleton label="Cargando apoderados" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>{errorMessage(list.error)}</p>

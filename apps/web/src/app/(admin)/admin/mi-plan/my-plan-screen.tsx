@@ -2,9 +2,9 @@
 
 import { can } from '@alq/shared';
 import { useState } from 'react';
+import { RecordSkeleton } from '@/components/loading/skeletons';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { useSession } from '@/lib/auth/session-context';
 import {
@@ -65,9 +65,7 @@ export function MyPlanScreen() {
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 
       {loading ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando el plan" />
-        </div>
+        <RecordSkeleton label="Cargando el plan" />
       ) : failed || !current ? (
         <Alert tone="error">
           <p>{errorMessage(failed)}</p>

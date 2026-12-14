@@ -1,0 +1,162 @@
+/*
+ * F38 · loading states (M1 skeletons, M2 sports animation). Plain CSS so the animation runs from
+ * the server-rendered HTML, before React hydrates. Colors only through the semantic tokens of
+ * globals.css (light and dark). Kept out of globals.css on purpose: academy branches edit that
+ * file (branch guard), so new rules here never conflict when `main` is merged into them.
+ */
+
+/* Shown only when loading takes longer than 150 ms: quick answers never flash a placeholder.
+ * The space is reserved from the first frame (opacity only), so nothing jumps (CLS ~ 0). */
+.alq-loading-in {
+  animation: alq-loading-in 200ms ease-out 150ms both;
+}
+
+@keyframes alq-loading-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- M1 · skeleton blocks ---------- */
+.alq-skeleton {
+  position: relative;
+  overflow: hidden;
+  /* Corner radius comes from the Tailwind class (rounded-md by default) so it can be changed. */
+  background-color: color-mix(in oklab, var(--color-line) 60%, transparent);
+}
+
+.alq-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--color-surface) 55%, transparent),
+    transparent
+  );
+  animation: alq-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes alq-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ---------- M2 · sports loading animation ---------- */
+/* One ball bounces; every 2 bounces (1.4 s) it becomes the next sport's ball. The swap timing
+ * assumes exactly 4 sports (BRAND_SPORTS, checked by sport-loader.spec.tsx). */
+.alq-sport {
+  --alq-bounce: 700ms;
+  --alq-slot: 1400ms;
+  position: relative;
+  width: 4.5rem;
+  height: 6.5rem;
+}
+
+.alq-sport__ball {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-left: -1.75rem;
+  transform-origin: 50% 100%;
+  animation: alq-bounce var(--alq-bounce) cubic-bezier(0.5, 0, 0.5, 1) infinite alternate;
+}
+
+.alq-sport__spin {
+  position: absolute;
+  inset: 0;
+  animation: alq-spin calc(var(--alq-bounce) * 4) linear infinite;
+}
+
+.alq-sport__icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  animation: alq-swap calc(var(--alq-slot) * 4) step-end infinite;
+  /* --alq-shift: how many slots this icon is ahead (set by SportLoader). */
+  animation-delay: calc(var(--alq-slot) * var(--alq-shift, 0) * -1);
+}
+
+.alq-sport__shadow {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 3rem;
+  height: 0.5rem;
+  margin-left: -1.5rem;
+  border-radius: 9999px;
+  background-color: color-mix(in oklab, var(--color-heading) 22%, transparent);
+  animation: alq-shadow var(--alq-bounce) cubic-bezier(0.5, 0, 0.5, 1) infinite alternate;
+}
+
+@keyframes alq-bounce {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  85% {
+    transform: translateY(2.6rem) scale(1, 1);
+  }
+  100% {
+    transform: translateY(2.75rem) scale(1.12, 0.88);
+  }
+}
+
+@keyframes alq-shadow {
+  0% {
+    transform: scaleX(0.55);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes alq-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Visible during the first quarter of the cycle; each icon is shifted by a negative delay. */
+@keyframes alq-swap {
+  0% {
+    opacity: 1;
+  }
+  25% {
+    opacity: 0;
+  }
+}
+
+/*
+ * WCAG 2.3.3: no movement for people who ask for less. The global rule of globals.css would end
+ * every animation on its last frame (all balls hidden), so here they stop instead: the academy's
+ * main ball stays still and the skeletons keep a flat color.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .alq-skeleton::after {
+    display: none;
+  }
+  .alq-sport__ball,
+  .alq-sport__spin,
+  .alq-sport__shadow,
+  .alq-sport__icon {
+    animation: none;
+  }
+  .alq-sport__ball {
+    transform: translateY(2.6rem);
+  }
+  .alq-sport__icon:first-child {
+    opacity: 1;
+  }
+}

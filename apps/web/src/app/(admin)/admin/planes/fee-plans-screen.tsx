@@ -6,12 +6,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FilterChips } from '@/components/filter-chips';
+import { CardGridSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { useSession } from '@/lib/auth/session-context';
 import {
@@ -127,9 +127,7 @@ export function FeePlansScreen() {
       </div>
 
       {list.isPending ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando planes" />
-        </div>
+        <CardGridSkeleton label="Cargando planes" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>{errorMessage(list.error)}</p>

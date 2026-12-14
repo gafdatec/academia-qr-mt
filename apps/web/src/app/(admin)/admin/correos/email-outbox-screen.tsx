@@ -12,13 +12,13 @@ import {
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { useSession } from '@/lib/auth/session-context';
 import {
@@ -187,9 +187,7 @@ function EmailOutbox() {
         </div>
 
         {list.isPending ? (
-          <div className="flex justify-center py-10 text-heading">
-            <Spinner className="size-8" label="Cargando correos" />
-          </div>
+          <ListSkeleton label="Cargando correos" />
         ) : list.isError ? (
           <Alert tone="error">
             <p>{errorMessage(list.error)}</p>

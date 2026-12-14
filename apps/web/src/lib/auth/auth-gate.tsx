@@ -3,9 +3,9 @@
 import type { MeResponse } from '@alq/shared';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
+import { SportLoader } from '@/components/loading/sport-loader';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '../api/errors';
 import { type Area, areaForRole, homeForRole, loginPathFor, ROUTES } from './routes';
 import { useMe } from './session';
@@ -60,11 +60,7 @@ export function AuthGate({
     );
   }
   if (!me.isSuccess || redirect || !me.data) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center text-heading">
-        <Spinner className="size-8" label="Cargando tu sesión" />
-      </div>
-    );
+    return <SportLoader label="Cargando tu sesión" />;
   }
   return <>{children(me.data)}</>;
 }

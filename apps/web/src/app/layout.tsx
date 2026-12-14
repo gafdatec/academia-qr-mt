@@ -1,6 +1,8 @@
 // F25: base styles of the guides (driver.js); globals.css themes them (`.alq-tour`).
 import 'driver.js/dist/driver.css';
 import './globals.css';
+// F38: skeletons and the sports loading animation (plain CSS, runs before hydration).
+import '@/components/loading/loading.css';
 import { APP_NAME, APP_SHORT_NAME, BRAND, brandCss, brandPalette } from '@alq/shared';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';

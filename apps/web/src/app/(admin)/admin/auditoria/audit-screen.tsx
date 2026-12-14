@@ -3,10 +3,10 @@
 import { AUDIT_ACTIONS, type AuditActionName, can } from '@alq/shared';
 import { ShieldAlert, X } from 'lucide-react';
 import { useState } from 'react';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { type AuditLogItem, useAuditLogs } from '@/lib/audit/audit-api';
 import { actorLabel, ENTITY_LABELS, entityLabel } from '@/lib/audit/labels';
@@ -135,9 +135,7 @@ function AuditLog() {
         ) : null}
 
         {list.isPending ? (
-          <div className="flex justify-center py-10 text-heading">
-            <Spinner className="size-8" label="Cargando auditoría" />
-          </div>
+          <ListSkeleton label="Cargando auditoría" />
         ) : list.isError ? (
           <Alert tone="error">
             <p>{errorMessage(list.error)}</p>

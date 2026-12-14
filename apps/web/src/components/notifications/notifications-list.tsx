@@ -3,6 +3,7 @@
 import { ArrowRight, CheckCheck } from 'lucide-react';
 import Link from 'next/link';
 import { FilterChips } from '@/components/filter-chips';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { NotificationRow } from '@/components/notifications/notification-row';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
@@ -90,9 +91,7 @@ export function NotificationsList({
       ) : null}
 
       {list.isPending ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando notificaciones" />
-        </div>
+        <ListSkeleton label="Cargando notificaciones" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>

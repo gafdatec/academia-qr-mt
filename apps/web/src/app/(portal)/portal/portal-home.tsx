@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { NextClassLine } from '@/components/catalog/next-class-line';
 import { GettingStarted } from '@/components/onboarding/getting-started';
 import { PersonAvatar } from '@/components/people/person-avatar';
+import { InstallAppCard } from '@/components/pwa/install-app-card';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,6 +52,8 @@ export function PortalHome() {
       </div>
       {/* F25: the family's first steps (QR, portal, profile); hidden once the user closes it. */}
       <GettingStarted />
+      {/* F38: families keep the QR on the phone: invite them to install ("Ahora no" for 30 days). */}
+      <InstallAppCard dismissible />
       {students.isPending ? (
         <Spinner label="Cargando" />
       ) : students.isError ? (

@@ -16,11 +16,11 @@ import {
   ManualAttendanceDialog,
   type ManualAttendanceTarget,
 } from '@/components/attendance/manual-attendance-dialog';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { RecordNotFound } from '@/components/people/record-not-found';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { useAttendanceSession } from '@/lib/attendance/attendance-api';
 import { oldestManualDate } from '@/lib/attendance/attendance-form';
@@ -57,11 +57,7 @@ export function RollCallPage() {
     );
   }
   if (session.isPending) {
-    return (
-      <div className="flex justify-center py-16 text-heading">
-        <Spinner className="size-8" label="Cargando lista" />
-      </div>
-    );
+    return <ListSkeleton label="Cargando lista" />;
   }
   if (session.isError) {
     return (

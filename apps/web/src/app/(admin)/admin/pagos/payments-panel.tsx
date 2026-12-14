@@ -10,13 +10,13 @@ import {
 } from '@alq/shared';
 import { PaymentRow } from '@/components/billing/billing-rows';
 import { FilterChips } from '@/components/filter-chips';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { usePaymentsList } from '@/lib/billing/billing-api';
 import { METHOD_LABELS } from '@/lib/billing/labels';
@@ -115,9 +115,7 @@ export function PaymentsPanel({ onVoid }: { onVoid?: (payment: PaymentDto) => vo
         </div>
       </div>
       {list.isPending ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando pagos" />
-        </div>
+        <ListSkeleton label="Cargando pagos" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>{errorMessage(list.error)}</p>

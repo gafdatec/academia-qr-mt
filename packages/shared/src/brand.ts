@@ -25,6 +25,14 @@ export const BRAND_CONFIG = {
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'hex color like #1a2b3c');
 
+/**
+ * F38: sports drawn by the loading animation. `sport` (optional in `BRAND_CONFIG`, default
+ * `football`) is the academy's main sport: its ball comes first and is the still picture for
+ * people who ask for less movement. An academy branch may add e.g. `sport: 'volleyball'`.
+ */
+export const BRAND_SPORTS = ['football', 'volleyball', 'basketball', 'tennis'] as const;
+export type BrandSport = (typeof BRAND_SPORTS)[number];
+
 export const brandSchema = z.object({
   name: z.string().trim().min(2).max(80),
   shortName: z.string().trim().min(2).max(40),
@@ -35,6 +43,7 @@ export const brandSchema = z.object({
     .object({ src: z.string().startsWith('/brand/'), alt: z.string().trim().min(2) })
     .nullable(),
   defaultProvince: z.string().trim().min(2).max(80),
+  sport: z.enum(BRAND_SPORTS).default('football'),
 });
 
 export type Brand = z.infer<typeof brandSchema>;

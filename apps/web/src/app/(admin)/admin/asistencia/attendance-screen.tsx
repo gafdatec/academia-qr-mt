@@ -12,13 +12,13 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { CorrectionDialog, type CorrectionTarget } from '@/components/attendance/correction-dialog';
 import { FilterChips } from '@/components/filter-chips';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { useActiveGroups, useAttendanceList } from '@/lib/attendance/attendance-api';
 import { ATTENDANCE_STATUS_LABELS, SCANNER_HREF, STATUS_CHOICES } from '@/lib/attendance/labels';
@@ -181,9 +181,7 @@ export function AttendanceScreen() {
         {formatLongDate(validDate)}
       </h2>
       {list.isPending ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando asistencias" />
-        </div>
+        <ListSkeleton label="Cargando asistencias" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>{errorMessage(list.error)}</p>

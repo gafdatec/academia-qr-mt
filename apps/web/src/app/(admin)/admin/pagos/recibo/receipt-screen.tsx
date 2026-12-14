@@ -5,10 +5,10 @@ import { ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Receipt, receiptFromPayment } from '@/components/billing/receipt';
+import { RecordSkeleton } from '@/components/loading/skeletons';
 import { RecordNotFound } from '@/components/people/record-not-found';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { useSession } from '@/lib/auth/session-context';
 import { useCharges, usePayment } from '@/lib/billing/billing-api';
@@ -31,11 +31,7 @@ export function ReceiptScreen() {
     );
   }
   if (payment.isPending) {
-    return (
-      <div className="flex justify-center py-16 text-heading">
-        <Spinner className="size-8" label="Cargando recibo" />
-      </div>
-    );
+    return <RecordSkeleton label="Cargando recibo" />;
   }
   if (payment.isError) {
     return (

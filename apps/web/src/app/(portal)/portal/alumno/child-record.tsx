@@ -5,11 +5,11 @@ import { ArrowLeft, QrCode } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { NextClassLine } from '@/components/catalog/next-class-line';
+import { RecordSkeleton } from '@/components/loading/skeletons';
 import { PersonAvatar } from '@/components/people/person-avatar';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { useSession } from '@/lib/auth/session-context';
 import { useScreenWidth } from '@/lib/layout/media-query';
@@ -65,11 +65,7 @@ export function ChildRecord({
     return <ChildNotFound />;
   }
   if (record.isPending) {
-    return (
-      <div className="flex justify-center py-16 text-heading">
-        <Spinner className="size-8" label="Cargando" />
-      </div>
-    );
+    return <RecordSkeleton label="Cargando" />;
   }
   if (record.isError) {
     return (

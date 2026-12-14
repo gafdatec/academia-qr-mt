@@ -3,9 +3,9 @@
 import { CloudOff, QrCode } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { NextClassLine } from '@/components/catalog/next-class-line';
+import { QrSkeleton } from '@/components/loading/skeletons';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { qrImageSrc } from '@/lib/attendance/qr-api';
 import { useSession } from '@/lib/auth/session-context';
@@ -67,11 +67,7 @@ export function QrScreen() {
         </Alert>
       );
     }
-    return (
-      <div className="flex justify-center py-16 text-heading">
-        <Spinner className="size-8" label="Cargando código QR" />
-      </div>
-    );
+    return <QrSkeleton label="Cargando código QR" />;
   }
   if (owner === null) {
     return (
@@ -112,9 +108,7 @@ export function QrScreen() {
         </fieldset>
       ) : null}
       {qr.isPending ? (
-        <div className="flex justify-center py-16 text-heading">
-          <Spinner className="size-8" label="Cargando código QR" />
-        </div>
+        <QrSkeleton label="Cargando código QR" />
       ) : qr.isError ? (
         <Alert tone="error" className="text-left">
           <p>{errorMessage(qr.error)}</p>

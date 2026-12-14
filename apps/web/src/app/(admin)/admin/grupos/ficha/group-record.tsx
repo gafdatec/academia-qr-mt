@@ -7,11 +7,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { CancelClassDialog } from '@/components/catalog/cancel-class-dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { RecordSkeleton } from '@/components/loading/skeletons';
 import { RecordNotFound } from '@/components/people/record-not-found';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { rollCallHref } from '@/lib/attendance/labels';
 import { useSession } from '@/lib/auth/session-context';
@@ -41,11 +41,7 @@ export function GroupRecordPage() {
     );
   }
   if (record.isPending) {
-    return (
-      <div className="flex justify-center py-16 text-heading">
-        <Spinner className="size-8" label="Cargando ficha" />
-      </div>
-    );
+    return <RecordSkeleton label="Cargando ficha" />;
   }
   if (record.isError) {
     return (

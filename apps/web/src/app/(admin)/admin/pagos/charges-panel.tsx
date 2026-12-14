@@ -3,11 +3,11 @@
 import { CHARGE_CONCEPTS, type ChargeConceptName, type ChargeDto } from '@alq/shared';
 import { ChargeRow } from '@/components/billing/billing-rows';
 import { FilterChips } from '@/components/filter-chips';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { type ChargeStatusFilter, useChargesList } from '@/lib/billing/billing-api';
 import { CONCEPT_LABELS } from '@/lib/billing/labels';
@@ -87,9 +87,7 @@ export function ChargesPanel({
       </div>
       {onReminded && status === 'OVERDUE' ? <DebtRemindersAction onDone={onReminded} /> : null}
       {list.isPending ? (
-        <div className="flex justify-center py-10 text-heading">
-          <Spinner className="size-8" label="Cargando cuotas" />
-        </div>
+        <ListSkeleton label="Cargando cuotas" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>{errorMessage(list.error)}</p>

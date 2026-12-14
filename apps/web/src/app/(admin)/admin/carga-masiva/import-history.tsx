@@ -3,11 +3,11 @@
 import type { ImportBatchSummaryDto } from '@alq/shared';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+import { ListSkeleton } from '@/components/loading/skeletons';
 import { Pagination } from '@/components/pagination';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/lib/api/errors';
 import { formatCount, formatDateTime } from '@/lib/format';
 import { useImportBatch, useImportsList } from '@/lib/imports/imports-api';
@@ -61,9 +61,7 @@ function BatchDetail({ id, onClose }: { id: string | null; onClose: () => void }
       size="xl"
     >
       {batch.isPending ? (
-        <div className="flex justify-center py-8 text-heading">
-          <Spinner className="size-8" label="Cargando el detalle" />
-        </div>
+        <ListSkeleton label="Cargando el detalle" />
       ) : batch.isError ? (
         <Alert tone="error">
           <p>{errorMessage(batch.error)}</p>
@@ -103,9 +101,7 @@ export function ImportHistory() {
         Cargas anteriores
       </h2>
       {list.isPending ? (
-        <div className="flex justify-center py-8 text-heading">
-          <Spinner className="size-8" label="Cargando el historial" />
-        </div>
+        <ListSkeleton label="Cargando el historial" />
       ) : list.isError ? (
         <Alert tone="error">
           <p>{errorMessage(list.error)}</p>

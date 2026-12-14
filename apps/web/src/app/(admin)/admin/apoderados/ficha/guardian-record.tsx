@@ -6,12 +6,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { RecordSkeleton } from '@/components/loading/skeletons';
 import { AccountPanel } from '@/components/people/account-panel';
 import { RecordNotFound } from '@/components/people/record-not-found';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { useSession } from '@/lib/auth/session-context';
 import { formatDateTime } from '@/lib/format';
@@ -41,11 +41,7 @@ export function GuardianRecordPage() {
     );
   }
   if (record.isPending) {
-    return (
-      <div className="flex justify-center py-16 text-heading">
-        <Spinner className="size-8" label="Cargando ficha" />
-      </div>
-    );
+    return <RecordSkeleton label="Cargando ficha" />;
   }
   if (record.isError) {
     return (

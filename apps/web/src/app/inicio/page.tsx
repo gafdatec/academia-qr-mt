@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { Spinner } from '@/components/ui/spinner';
+import { SportLoader } from '@/components/loading/sport-loader';
 import { useMe } from '@/lib/auth/session';
 import { appStartPath } from '@/lib/pwa/start';
 
@@ -24,8 +24,8 @@ export default function AppStartPage() {
   }, [me.isPending, me.isError, me.data, router]);
 
   return (
-    <main className="flex min-h-dvh items-center justify-center text-heading">
-      <Spinner className="size-8" label="Abriendo la aplicación" />
+    <main>
+      <SportLoader label="Abriendo la aplicación" />
     </main>
   );
 }

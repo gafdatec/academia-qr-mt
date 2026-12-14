@@ -1,15 +1,17 @@
 'use client';
 
 import type { MeResponse } from '@alq/shared';
-import { Check, ChevronDown, KeyRound, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { Check, ChevronDown, Download, KeyRound, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { InstallHelpDialog } from '@/components/pwa/install-help-dialog';
 import { menuItemClass } from '@/components/ui/menu';
 import { ROLE_LABELS, ROUTES } from '@/lib/auth/routes';
 import { useLogout } from '@/lib/auth/session';
 import { useOffline } from '@/lib/offline/offline-context';
+import { canOfferInstall, useInstallApp } from '@/lib/pwa/install';
 import { parseThemePreference, THEME_OPTIONS, type ThemePreference } from '@/lib/theme/theme';
 import { useThemePreference } from '@/lib/theme/use-theme';
 
@@ -30,6 +32,9 @@ export function UserMenu({ me }: { me: MeResponse }) {
   const pending = useOffline().counts.pending;
   const [confirm, setConfirm] = useState(false);
   const [theme, setTheme] = useThemePreference();
+  // F38: "Instalar app" only when this browser can install it and it is not installed yet.
+  const installApp = useInstallApp();
+  const [installHelp, setInstallHelp] = useState(false);
   return (
     <>
       <DropdownMenu.Root>
@@ -73,6 +78,17 @@ export function UserMenu({ me }: { me: MeResponse }) {
                 Cambiar contraseña
               </Link>
             </DropdownMenu.Item>
+            {canOfferInstall(installApp.mode) ? (
+              <DropdownMenu.Item
+                className={itemClass}
+                onSelect={() =>
+                  installApp.mode === 'prompt' ? void installApp.install() : setInstallHelp(true)
+                }
+              >
+                <Download aria-hidden="true" />
+                Instalar app
+              </DropdownMenu.Item>
+            ) : null}
             <DropdownMenu.Separator className="my-1 h-px bg-line" />
             <DropdownMenu.Label className="px-3 pt-1.5 pb-1 text-xs font-semibold text-muted">
               Tema de la pantalla
@@ -111,6 +127,7 @@ export function UserMenu({ me }: { me: MeResponse }) {
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
+      <InstallHelpDialog open={installHelp} mode={installApp.mode} onOpenChange={setInstallHelp} />
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
