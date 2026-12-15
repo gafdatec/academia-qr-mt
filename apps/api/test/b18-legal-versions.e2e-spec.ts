@@ -82,7 +82,7 @@ describe('B18 · legal document versions (e2e)', () => {
     // catalog so this file's version is a NEW one (the files share the database).
     await (await createTestApp()).close();
     c = await b13Setup({ realSubscription: true, legalCatalog: CATALOG }, { CRON_SECRET: SECRET });
-    if (!(await c.fx.db.academyProfile.findUnique({ where: { id: 1 } }))) {
+    if (!(await c.fx.db.academyProfile.findFirst())) {
       const res = await c.api.call('system', 'put', '/academy-profile').send(PROFILE);
       expect(res.status, JSON.stringify(res.body)).toBe(200);
     }
@@ -171,7 +171,7 @@ describe('B18 · legal document versions (e2e)', () => {
 
   it('a version dated before the deploy gets its full 14 days; accepted → nothing pending', async () => {
     if ((await c.fx.db.subscriptionLicense.count()) === 0) {
-      const profile = await c.fx.db.academyProfile.findUniqueOrThrow({ where: { id: 1 } });
+      const profile = await c.fx.db.academyProfile.findFirstOrThrow();
       const docs = await preview();
       const token = issueLicense({
         paidUntil: addDaysIso(today, 800),
@@ -272,8 +272,8 @@ describe('B18 · legal document versions (e2e)', () => {
         privacyUrl: 'http://localhost:3000/legal/privacidad',
       },
     });
-    const pub = await c.fx.db.legalPublication.findUniqueOrThrow({
-      where: { documentId_version: { documentId: 'privacy', version: CURRENT } },
+    const pub = await c.fx.db.legalPublication.findFirstOrThrow({
+      where: { documentId: 'privacy', version: CURRENT },
     });
     expect(pub.familiesNotifiedAt).not.toBeNull();
     expect(pub.familiesNotified).toBe(run.body.privacyNotices);

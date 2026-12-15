@@ -60,21 +60,29 @@ const profile = (cols: Record<string, string | null>) => {
   };
   const keys = Object.keys(base);
   const vals = keys.map((k) => (base[k] === null ? 'NULL' : `'${base[k]}'`));
-  return `INSERT INTO academy_profile (id, ${keys.join(', ')}, updated_at) VALUES (1, ${vals.join(', ')}, now())`;
+  // B38: academy_id defaults to the only academy of the test database.
+  return `INSERT INTO academy_profile (${keys.join(', ')}, updated_at) VALUES (${vals.join(', ')}, now())`;
 };
 
 describe('B17 · subscription tables (raw SQL)', () => {
-  it('RLS on the four tables; trial row created by the migration (singleton)', async () => {
+  it('RLS on the four tables; trial row created by the migration (one per academy, B38)', async () => {
     const rls = await db.query<{ tablename: string; rowsecurity: boolean }>(
       `SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY($1) ORDER BY 1`,
       [TABLES],
     );
     expect(rls.rows).toEqual(TABLES.sort().map((t) => ({ tablename: t, rowsecurity: true })));
-    const state = await db.query(`SELECT id FROM subscription_state`);
-    expect(state.rows).toEqual([{ id: 1 }]);
+    const state = await db.query(
+      `SELECT s.academy_id = a.id AS mine FROM subscription_state s, academies a`,
+    );
+    expect(state.rows).toEqual([{ mine: true }]);
     await inRollback(db, async () => {
-      await expectSqlError(db, `INSERT INTO subscription_state (id) VALUES (2)`, [], '23514');
-      await expectSqlError(db, `INSERT INTO subscription_state (id) VALUES (1)`, [], '23505');
+      await expectSqlError(db, `INSERT INTO subscription_state DEFAULT VALUES`, [], '23505');
+      await expectSqlError(
+        db,
+        `INSERT INTO subscription_state (academy_id) VALUES (gen_random_uuid())`,
+        [],
+        '23503',
+      );
     });
   });
 
@@ -90,10 +98,10 @@ describe('B17 · subscription tables (raw SQL)', () => {
     });
   });
 
-  it('academy profile: singleton and document/representative rules by customer type', async () => {
+  it('academy profile: one per academy and document/representative rules by customer type', async () => {
     await inRollback(db, async () => {
       await db.query(profile({}));
-      await expectSqlError(db, profile({}).replace('VALUES (1', 'VALUES (2'), [], '23514');
+      await expectSqlError(db, profile({}), [], '23505');
     });
     const person = {
       customer_type: 'PERSON',

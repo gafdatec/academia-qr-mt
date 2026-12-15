@@ -49,12 +49,13 @@ const INSERT = `INSERT INTO charge_reminders (id, charge_id, student_id, site_id
   VALUES (gen_random_uuid(), $1, $2, $3, $4) RETURNING id`;
 const REF = '019b2c1e-0000-7000-8000-000000000001';
 
-describe('B37 · whatsapp_settings (singleton, CHECKs, RLS)', () => {
+describe('B37 · whatsapp_settings (one per academy since B38, CHECKs, RLS)', () => {
   it('exists once with the default template (null) and row level security', async () => {
     const { rows } = await db.query(
-      'SELECT id, template, payment_methods, updated_at FROM whatsapp_settings',
+      `SELECT w.academy_id = a.id AS mine, w.template, w.payment_methods, w.updated_at
+       FROM whatsapp_settings w, academies a`,
     );
-    expect(rows).toEqual([{ id: 1, template: null, payment_methods: '', updated_at: null }]);
+    expect(rows).toEqual([{ mine: true, template: null, payment_methods: '', updated_at: null }]);
     const rls = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `SELECT relname, relrowsecurity FROM pg_class
        WHERE relname IN ('whatsapp_settings', 'charge_reminders') ORDER BY relname`,
@@ -66,13 +67,7 @@ describe('B37 · whatsapp_settings (singleton, CHECKs, RLS)', () => {
     await inRollback(db, async () => {
       await expectSqlError(
         db,
-        'INSERT INTO whatsapp_settings (id) VALUES (2)',
-        [],
-        CHECK_VIOLATION,
-      );
-      await expectSqlError(
-        db,
-        'INSERT INTO whatsapp_settings (id) VALUES (1)',
+        'INSERT INTO whatsapp_settings DEFAULT VALUES',
         [],
         UNIQUE_VIOLATION,
       );
@@ -81,10 +76,9 @@ describe('B37 · whatsapp_settings (singleton, CHECKs, RLS)', () => {
 
   it('a saved template has its date and a sane length', async () => {
     await inRollback(db, async () => {
-      await db.query(
-        `UPDATE whatsapp_settings SET template = $1, updated_at = now() WHERE id = 1`,
-        ['Hola {apoderado}, debe {monto}.'],
-      );
+      await db.query(`UPDATE whatsapp_settings SET template = $1, updated_at = now()`, [
+        'Hola {apoderado}, debe {monto}.',
+      ]);
       await expectSqlError(
         db,
         'UPDATE whatsapp_settings SET updated_at = NULL',

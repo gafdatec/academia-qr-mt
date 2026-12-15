@@ -49,16 +49,16 @@ beforeAll(async () => {
     'TRUNCATE TABLE users, sites, academy_profile, subscription_licenses, legal_acceptances, legal_publications, audit_logs RESTART IDENTITY CASCADE',
   );
   await runSeed(prisma, TEST_SEED);
-  await prisma.user.update({
+  await prisma.user.updateMany({
     where: { username: 'root.admin@example.com' },
     data: { phone: '+51987654321' },
   });
-  const admin = await prisma.user.findUniqueOrThrow({
+  const admin = await prisma.user.findFirstOrThrow({
     where: { username: 'root.admin@example.com' },
   });
   adminId = admin.id;
   adminHash = admin.passwordHash;
-  const tester = await prisma.user.findUniqueOrThrow({
+  const tester = await prisma.user.findFirstOrThrow({
     where: { username: 'general@example.com' },
   });
   await prisma.academyProfile.create({
@@ -148,7 +148,7 @@ describe('B34 demo:reset', () => {
     const license = await prisma.subscriptionLicense.findMany();
     expect(license).toHaveLength(1);
     expect(license[0]?.activatedById).toBe(adminId);
-    const profile = await prisma.academyProfile.findUniqueOrThrow({ where: { id: 1 } });
+    const profile = await prisma.academyProfile.findFirstOrThrow();
     expect(profile).toMatchObject({
       legalName: 'Academia Deportiva Demo S.A.C.',
       documentNumber: '20612538086',
@@ -218,7 +218,7 @@ describe('B34 demo:reset', () => {
       now: FIXED_NOW,
     });
     expect(again).toEqual(summary);
-    const profile = await prisma.academyProfile.findUniqueOrThrow({ where: { id: 1 } });
+    const profile = await prisma.academyProfile.findFirstOrThrow();
     expect(profile.legalName).toBe('Academia Deportiva Demo S.A.C.');
   }, 300_000);
 });

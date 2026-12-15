@@ -80,7 +80,7 @@ describe('seed result', () => {
       today: limaToday(FIXED_NOW),
     });
     expect(await counts()).toEqual(before);
-    const admin = await prisma.user.findUniqueOrThrow({
+    const admin = await prisma.user.findFirstOrThrow({
       where: { username: 'root.admin@example.com' },
     });
     expect(await verify(admin.passwordHash, TEST_SEED.adminPassword)).toBe(true);

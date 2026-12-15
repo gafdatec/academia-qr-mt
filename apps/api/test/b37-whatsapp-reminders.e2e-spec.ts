@@ -15,8 +15,8 @@ describe('B37 · debt reminders by WhatsApp (wa.me) (e2e)', () => {
     c = await b13Setup();
   });
   afterAll(async () => {
-    await c.fx.db.whatsappSettings.update({
-      where: { id: 1 },
+    // B38: one row per academy (the test database has one academy).
+    await c.fx.db.whatsappSettings.updateMany({
       data: { template: null, paymentMethods: '', updatedAt: null, updatedById: null },
     });
     await b13Teardown(c);
