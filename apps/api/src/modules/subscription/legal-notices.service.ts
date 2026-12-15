@@ -5,6 +5,7 @@ import { Clock } from '../../infra/clock/clock.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { DeploymentAcademy } from '../../infra/prisma/deployment-academy.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { LegalDocumentsService } from './legal-documents.service.js';
 import { syncLegalPublications } from './legal-publications.js';
@@ -35,12 +36,14 @@ export class LegalNotices implements OnApplicationBootstrap {
     private readonly mail: MailService,
     private readonly documents: LegalDocumentsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly deployment: DeploymentAcademy,
   ) {}
 
   /** Never stops the boot: the cron records the versions on its next run. */
   async onApplicationBootstrap(): Promise<void> {
     try {
-      await this.sync(this.documents.today());
+      // B39: outside a request → the deployment academy (B41: every academy).
+      await this.deployment.run(() => this.sync(this.documents.today()));
     } catch {
       this.logger.warn('could not record the legal document versions at boot');
     }

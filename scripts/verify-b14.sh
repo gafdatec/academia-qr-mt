@@ -208,7 +208,7 @@ pass_if "pre-deploy #2: idempotent (no pending migrations, admin already present
 pass_if "pre-deploy logs contain no secrets" '! grep -qF "$B14_APP_DB_PASSWORD" "$TMP/pre1.log" "$TMP/pre2.log" && ! grep -qF "$B14_ADMIN_PASSWORD" "$TMP/pre1.log" "$TMP/pre2.log" && ! grep -qF "$B14_PG_PASSWORD" "$TMP/pre1.log" "$TMP/pre2.log"'
 row="$(pgp -c "SELECT concat_ws('|', rolsuper, rolbypassrls, rolcreatedb, rolcreaterole) FROM pg_roles WHERE rolname='alq_app'")"
 admin="$(pgp -c "SELECT concat_ws('|', role, must_change_password) FROM users WHERE username='admin@academia.example.com'")"
-pass_if "alq_app = no superuser, BYPASSRLS, no createdb/createrole; admin SYSTEM_ADMIN must change password" '[ "$row" = "f|t|f|f" ] && [ "$admin" = "SYSTEM_ADMIN|t" ]' "role=$row admin=$admin"
+pass_if "alq_app = no superuser, no BYPASSRLS (B39), no createdb/createrole; admin SYSTEM_ADMIN must change password" '[ "$row" = "f|f|f|f" ] && [ "$admin" = "SYSTEM_ADMIN|t" ]' "role=$row admin=$admin"
 asapp() { "${SC[@]}" exec -T -e PGPASSWORD="$B14_APP_DB_PASSWORD" postgres psql -q -At -h 127.0.0.1 -U alq_app -d railway -c "$1" 2>&1; }
 r1="$(asapp 'SELECT count(*) FROM users')"; r2="$(asapp 'CREATE TABLE b14_x(a int)')"; r3="$(asapp 'TRUNCATE audit_logs')"
 r4="$(asapp 'SELECT count(*) FROM _prisma_migrations')"; r5="$(asapp 'SELECT rolpassword FROM pg_authid LIMIT 1')"
@@ -308,7 +308,7 @@ fi
 if want 9; then
 section "9. STATIC SAFETY CHECKS + LANDING EXPORT + AUDIT"
 pass_if "no railway.json / railway.toml (Config as Code is deprecated for new services)" '[ -z "$(git ls-files -co --exclude-standard | grep -E "(^|/)railway\.(json|toml)$")" ]'
-pass_if "roles.sql: no superuser, BYPASSRLS, DML only, migrations table revoked, password from a session setting" 'R=$DBP/prisma/deploy/roles.sql; grep -q "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS" $R && grep -q "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES" $R && grep -q "REVOKE ALL ON TABLE public._prisma_migrations FROM alq_app" $R && grep -q "current_setting(.alq.app_password." $R && ! grep -qiE "GRANT (ALL|TRUNCATE|CREATE)" $R'
+pass_if "roles.sql: no superuser, NOBYPASSRLS for alq_app (B39), DML only, migrations table revoked, password from a session setting" 'R=$DBP/prisma/deploy/roles.sql; grep -q "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS" $R && grep -q "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES" $R && grep -q "REVOKE ALL ON TABLE public._prisma_migrations FROM alq_app" $R && grep -q "current_setting(.alq.app_password." $R && ! grep -qiE "GRANT (ALL|TRUNCATE|CREATE)" $R'
 pass_if "deploy-db: password as a bound parameter, demo never seeded, failure = exit 1" 'D=$DBP/scripts/deploy-db.mjs; grep -qF "set_config('"'"'alq.app_password'"'"', \$1, true)" $D && grep -q "SEED_DEMO: .false." $D && grep -q "process.exit(1)" $D'
 pass_if "ops.sh: the cron secret goes through stdin (-H @-), never on the command line" 'grep -qF "printf '"'"'Authorization: Bearer %s\\n'"'"' \"\$CRON_SECRET\" | curl" docker/ops/ops.sh && ! grep -qE "curl[^|]*Bearer" docker/ops/ops.sh'
 pass_if "env schema: production requires s3 and https endpoint; redis:// only on *.railway.internal; CLIENT_IP_HEADER enum" 'S=$API/src/infra/config; grep -q "must be s3 in production" $S/env.storage.ts && grep -q "must use https in production" $S/env.storage.ts && grep -q "endsWith(.\.railway\.internal.)" $S/env.storage.ts && grep -q "isRailwayPrivateHost(env.REDIS_URL)" $S/env.schema.ts && grep -q "CLIENT_IP_HEADER: z.enum(\[.x-real-ip.\])" $S/env.schema.ts'

@@ -237,6 +237,11 @@ export function toProblem(exception: unknown, ctx: ProblemContext): MappedProble
   if (name === 'PrismaClientInitializationError') {
     return build(HttpStatus.SERVICE_UNAVAILABLE, 'DATABASE_UNAVAILABLE', ctx, {}, true);
   }
+  // B39: work without an academy (deployment academy not resolved, or a bug that runs outside
+  // a scope). Fails closed and is logged; never says which academy was involved.
+  if (name === 'AcademyContextError') {
+    return build(HttpStatus.SERVICE_UNAVAILABLE, 'SERVICE_UNAVAILABLE', ctx, {}, true);
+  }
 
   return build(HttpStatus.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR', ctx, {}, true);
 }

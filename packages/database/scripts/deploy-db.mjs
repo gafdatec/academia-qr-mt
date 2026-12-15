@@ -59,15 +59,23 @@ if (appPassword) {
   if (appPassword.length < 24 || !/^[A-Za-z0-9_-]+$/.test(appPassword)) {
     fail('APP_DB_PASSWORD must have >= 24 characters from [A-Za-z0-9_-] (it goes into a URL)');
   }
+  const opsPassword = env.OPS_DB_PASSWORD ?? '';
+  if (opsPassword && (opsPassword.length < 24 || !/^[A-Za-z0-9_-]+$/.test(opsPassword))) {
+    fail('OPS_DB_PASSWORD must have >= 24 characters from [A-Za-z0-9_-] (it goes into a URL)');
+  }
   const sql = await readFile(join(root, 'prisma/deploy/roles.sql'), 'utf8');
   const client = new pg.Client({ connectionString: env.DIRECT_URL });
   try {
     await client.connect();
     await client.query('BEGIN');
     await client.query(`SELECT set_config('alq.app_password', $1, true)`, [appPassword]);
+    // B39: alq_ops (BYPASSRLS) gets LOGIN only when OPS_DB_PASSWORD is set.
+    await client.query(`SELECT set_config('alq.ops_password', $1, true)`, [opsPassword]);
     await client.query(sql);
     await client.query('COMMIT');
-    console.log('deploy-db: role alq_app ready (grants refreshed)');
+    console.log(
+      `deploy-db: role alq_app ready (grants refreshed); alq_ops ${opsPassword ? 'with' : 'without'} login`,
+    );
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     // pg errors never contain the bound parameter; print the message only.

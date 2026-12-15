@@ -146,7 +146,42 @@ describe('B38 · schema guard (every academy table)', () => {
     expect(bad).toEqual([]);
   });
 
-  it.todo('B39: every academy table has a RLS policy on academy_id (USING + WITH CHECK)');
+  it('B39: every academy table has the alq_tenant policy for alq_app (USING + WITH CHECK)', async () => {
+    const { rows } = await db.query<{
+      tablename: string;
+      policyname: string;
+      roles: string[];
+      cmd: string;
+      permissive: string;
+      qual: string | null;
+      with_check: string | null;
+    }>(
+      `SELECT tablename, policyname, roles::text[] AS roles, cmd, permissive, qual, with_check
+       FROM pg_policies WHERE schemaname = 'public'`,
+    );
+    const expected = '(academy_id = ( SELECT alq_current_academy() AS alq_current_academy))';
+    const ok = new Set(
+      rows
+        .filter(
+          (r) =>
+            r.policyname === 'alq_tenant' &&
+            r.cmd === 'ALL' &&
+            r.permissive === 'PERMISSIVE' &&
+            r.roles.length === 1 &&
+            r.roles[0] === 'alq_app' &&
+            r.qual === expected &&
+            r.with_check === expected,
+        )
+        .map((r) => r.tablename),
+    );
+    const missing = academyTables.filter((t) => !ok.has(t));
+    expect(missing, 'academy tables without a proper alq_tenant policy').toEqual([]);
+    // Nothing else may open an academy table: one policy per academy table, all for alq_app.
+    const extra = rows
+      .filter((r) => academyTables.includes(r.tablename) && r.policyname !== 'alq_tenant')
+      .map((r) => `${r.tablename}.${r.policyname}`);
+    expect(extra).toEqual([]);
+  });
 });
 
 // -----------------------------------------------------------------------------

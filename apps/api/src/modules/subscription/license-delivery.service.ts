@@ -10,6 +10,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs
 import { AppException } from '../../common/errors/app.exception.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
+import { DeploymentAcademy } from '../../infra/prisma/deployment-academy.service.js';
 import { LicenseActivationService } from './license-activation.service.js';
 
 /** One call to the site; replaced in the tests (no network). Throws on network errors. */
@@ -79,12 +80,14 @@ export class LicenseDeliveryService implements OnApplicationBootstrap {
     private readonly activation: LicenseActivationService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(LICENSE_DELIVERY_FETCHER) private readonly fetcher: LicenseDeliveryFetcher,
+    private readonly deployment: DeploymentAcademy,
   ) {}
 
   /** Production: a new license reaches a new installation without waiting for the daily job. */
   onApplicationBootstrap(): void {
     if (this.config.NODE_ENV !== 'production') return;
-    void this.check().catch(() => undefined);
+    // B39: outside a request → the deployment academy.
+    void this.deployment.run(() => this.check()).catch(() => undefined);
   }
 
   async check(): Promise<LicensePullResult> {

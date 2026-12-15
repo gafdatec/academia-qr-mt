@@ -103,3 +103,7 @@ comprobación de políticas (`it.todo`).
 | F40 + F41 | Web por subdominio con marca desde la API, suspensión, "Mi plan", escáner QR v2; registro con prueba inmediata |
 | PB14 + PF13 | API de aprovisionamiento en el Panel |
 | B42 | Comodín DNS, entorno pool en Railway, migración dedicada → pool, legales 1.2, auditoría final, unión con `academia-qr` |
+
+## 7. Estado
+
+- **B39 (17-dic-2026):** capas 1 y 2 hechas — `docs/modules/b39-tenant-isolation.md`. Diferencias con la sección 4: `app.academy_id` se fija por conexión en cada préstamo del pool (no `set_config(..., true)` por transacción: mismo efecto, una ida y vuelta solo al cambiar de academia; exige conexión directa) y las políticas usan `alq_current_academy()` (con el respaldo de la academia única en dedicada). La extensión no reescribe `data` con relaciones (usa el DEFAULT + WITH CHECK).

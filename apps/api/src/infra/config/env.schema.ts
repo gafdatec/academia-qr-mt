@@ -87,6 +87,15 @@ export const envSchema = z
     LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
     DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'PostgreSQL'),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
+    /**
+     * B39: slug of the academy this deployment serves when a request carries no session
+     * (login, password reset, cron, public pages). B38 created it as `academia`; B40 replaces
+     * it with the subdomain of each request.
+     */
+    DEPLOYMENT_ACADEMY_SLUG: z
+      .string()
+      .regex(/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/, { message: 'must be an academy slug' })
+      .default('academia'),
     REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'Redis'),
     REDIS_KEY_PREFIX: z
       .string()
@@ -203,6 +212,16 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     checkStorage(env, ctx);
+    // B39: the tenant pool keeps the academy setting on each connection; a transaction pooler
+    // (PgBouncer in transaction mode) would hand that setting to another client.
+    if (/[?&]pgbouncer=true\b/i.test(env.DATABASE_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL'],
+        message:
+          'must be a direct connection (no transaction pooler: the academy is per connection)',
+      });
+    }
     if (env.MAIL_PROVIDER !== 'log') {
       for (const key of ['RESEND_API_KEY', 'MAIL_FROM'] as const) {
         if (!env[key]) {

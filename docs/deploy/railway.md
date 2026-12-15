@@ -110,7 +110,7 @@ node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-licen
 
 ## 4. Base de datos
 
-- El pre-deploy de `api` (`deploy-db.mjs`) corre en cada despliegue: `prisma migrate deploy` (con `DIRECT_URL`), luego `prisma/deploy/roles.sql` (rol `alq_app`: `LOGIN BYPASSRLS`, sin superusuario, sin DDL ni `TRUNCATE`, sin acceso a `_prisma_migrations`) y, si existen `SEED_ADMIN_*`, el admin del sistema (`mustChangePassword`; nunca datos demo; nunca pisa uno existente). Si algo falla, el despliegue se detiene y sigue la versión anterior.
+- El pre-deploy de `api` (`deploy-db.mjs`) corre en cada despliegue: `prisma migrate deploy` (con `DIRECT_URL`), luego `prisma/deploy/roles.sql` (rol `alq_app`: `LOGIN`, **sin `BYPASSRLS` desde B39** —políticas `alq_tenant` por academia—, sin superusuario, sin DDL ni `TRUNCATE`, sin acceso a `_prisma_migrations`; rol `alq_ops` con `BYPASSRLS` y LOGIN solo si existe `OPS_DB_PASSWORD`) y, si existen `SEED_ADMIN_*`, el admin del sistema (`mustChangePassword`; nunca datos demo; nunca pisa uno existente). Si algo falla, el despliegue se detiene y sigue la versión anterior.
 - La API trabaja con `alq_app`. El usuario `postgres` solo lo usan el pre-deploy y el backup.
 
 ## 5. Dominios y DNS (F28: dominio `acadexy.app` de GafdaTec)

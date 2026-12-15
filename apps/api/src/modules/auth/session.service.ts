@@ -174,9 +174,15 @@ export class SessionService {
         ip: meta.ip,
         userAgent: meta.userAgent,
       },
-      select: { id: true },
+      select: { id: true, academyId: true },
     });
-    const accessToken = await this.accessTokens.sign({ userId, sessionId: session.id, role });
+    // B39: the token carries the academy of the session (AuthGuard binds the request to it).
+    const accessToken = await this.accessTokens.sign({
+      userId,
+      sessionId: session.id,
+      role,
+      academyId: session.academyId,
+    });
     return { sessionId: session.id, accessToken, refreshToken: refresh.token };
   }
 }

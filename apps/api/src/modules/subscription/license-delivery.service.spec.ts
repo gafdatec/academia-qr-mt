@@ -2,6 +2,7 @@ import { sealLicense } from '@alq/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { AppException } from '../../common/errors/app.exception.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
+import type { DeploymentAcademy } from '../../infra/prisma/deployment-academy.service.js';
 import type { LicenseActivationService } from './license-activation.service.js';
 import { type LicenseDeliveryFetcher, LicenseDeliveryService } from './license-delivery.service.js';
 
@@ -43,7 +44,8 @@ function setup(
     return request.method === 'GET' ? get() : { status: 200, body: '{"ok":true}' };
   };
   const activation = { activateFromSystem: vi.fn(activate) } as unknown as LicenseActivationService;
-  const service = new LicenseDeliveryService(activation, config(over), fetcher);
+  const deployment = { run: <T>(fn: () => Promise<T>) => fn() } as unknown as DeploymentAcademy;
+  const service = new LicenseDeliveryService(activation, config(over), fetcher, deployment);
   const acks = () =>
     calls.filter((c) => c.method === 'POST').map((c) => JSON.parse(c.body ?? '{}'));
   return { service, calls, activation, acks };

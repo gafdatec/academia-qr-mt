@@ -13,6 +13,8 @@ export interface AccessTokenClaims {
   userId: string;
   sessionId: string;
   role: UserRole;
+  /** B39: academy of the session (claim `aid`). */
+  academyId: string;
 }
 
 /**
@@ -32,7 +34,7 @@ export class AccessTokenService {
 
   sign(claims: AccessTokenClaims, now = new Date()): Promise<string> {
     const iat = Math.floor(now.getTime() / 1000);
-    return new SignJWT({ sid: claims.sessionId, role: claims.role })
+    return new SignJWT({ sid: claims.sessionId, role: claims.role, aid: claims.academyId })
       .setProtectedHeader({ alg: ALG, typ: 'JWT' })
       .setSubject(claims.userId)
       .setIssuer(JWT_ISSUER)
@@ -53,12 +55,14 @@ export class AccessTokenService {
         clockTolerance: 5,
         requiredClaims: ['sub', 'exp', 'iat'],
       });
-      const { sub, sid, role } = payload;
+      const { sub, sid, role, aid } = payload;
       if (typeof sub !== 'string' || !UUID.test(sub)) return null;
       if (typeof sid !== 'string' || !UUID.test(sid)) return null;
+      // B39: tokens issued before B39 have no academy → 401 → the web refreshes once.
+      if (typeof aid !== 'string' || !UUID.test(aid)) return null;
       if (typeof role !== 'string' || !(USER_ROLES as readonly string[]).includes(role))
         return null;
-      return { userId: sub, sessionId: sid, role: role as UserRole };
+      return { userId: sub, sessionId: sid, role: role as UserRole, academyId: aid.toLowerCase() };
     } catch (error) {
       if (error instanceof errors.JOSEError) return null;
       throw error;

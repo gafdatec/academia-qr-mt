@@ -19,11 +19,24 @@ describe('database security baseline', () => {
     expect(rows.map((r) => r.tablename)).toEqual([]);
   });
 
-  it('defines no RLS policies (Supabase Data API sees nothing, only our API reads data)', async () => {
-    const { rows } = await db.query(
-      `SELECT policyname FROM pg_policies WHERE schemaname = 'public'`,
+  it('B39: RLS policies exist only for alq_app (other roles without BYPASSRLS see nothing)', async () => {
+    const { rows } = await db.query<{ tablename: string; policyname: string; roles: string[] }>(
+      `SELECT tablename, policyname, roles::text[] AS roles FROM pg_policies
+       WHERE schemaname = 'public' ORDER BY 1, 2`,
     );
-    expect(rows).toEqual([]);
+    expect(rows.length).toBeGreaterThan(35);
+    const foreign = rows.filter((r) => r.roles.length !== 1 || r.roles[0] !== 'alq_app');
+    expect(foreign).toEqual([]);
+    const globals = rows
+      .filter((r) => r.policyname !== 'alq_tenant')
+      .map((r) => `${r.tablename}.${r.policyname}`);
+    expect(globals).toEqual(['plan_catalog_state.alq_global']);
+    const academies = await db.query<{ cmd: string; qual: string }>(
+      `SELECT cmd, qual FROM pg_policies WHERE tablename = 'academies'`,
+    );
+    expect(academies.rows).toEqual([
+      { cmd: 'SELECT', qual: '(id = ( SELECT alq_current_academy() AS alq_current_academy))' },
+    ]);
   });
 
   it('installs pg_trgm and unaccent in schema "extensions", not in public', async () => {

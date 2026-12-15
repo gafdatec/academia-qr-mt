@@ -1,3 +1,4 @@
+import { bindAcademy } from '@alq/database';
 import { ACCESS_COOKIE } from '@alq/shared';
 import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -27,6 +28,9 @@ export class AuthGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = readCookie(req, ACCESS_COOKIE);
     const claims = token ? await this.tokens.verify(token) : null;
+    // B39: the rest of the request runs for the academy of the session. The session row is
+    // read under that academy (RLS), so a token whose `aid` does not match its session fails.
+    if (claims) bindAcademy(claims.academyId);
     const ctx = claims ? await this.loader.load(claims) : null;
     if (!ctx) {
       throw new AppException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', {

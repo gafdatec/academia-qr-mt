@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
+import { DeploymentAcademy } from '../prisma/deployment-academy.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MAIL_PROVIDER, type MailProvider, MailSendError } from './mail-provider.js';
 import {
@@ -50,6 +51,7 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly prisma: PrismaService,
     @Inject(MAIL_PROVIDER) private readonly provider: MailProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly deployment: DeploymentAcademy,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -76,7 +78,9 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
       try {
         do {
           this.again = false;
-          await this.drain(5);
+          // B39: background work → the deployment academy, never the scope of the request
+          // that happened to kick it (B41: one pass per academy).
+          await this.deployment.run(() => this.drain(5));
         } while (this.again && !this.stopped);
       } catch (error) {
         this.logger.error(`background email dispatch failed (${describe(error)})`);

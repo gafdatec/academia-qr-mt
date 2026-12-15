@@ -7,6 +7,7 @@ import { AppException } from '../../common/errors/app.exception.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { DeploymentAcademy } from '../../infra/prisma/deployment-academy.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { LegalAcceptancesWriter } from './legal-acceptances.writer.js';
@@ -52,6 +53,7 @@ export class LicenseActivationService implements OnApplicationBootstrap {
     private readonly legal: LegalDocumentsService,
     private readonly acceptances: LegalAcceptancesWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly deployment: DeploymentAcademy,
   ) {}
 
   private keys() {
@@ -164,7 +166,10 @@ export class LicenseActivationService implements OnApplicationBootstrap {
     const token = this.config.LICENSE_TOKEN;
     if (!token) return;
     try {
-      const { result } = await this.activateFromSystem(token, 'LICENSE_TOKEN');
+      // B39: outside a request → the deployment academy.
+      const { result } = await this.deployment.run(() =>
+        this.activateFromSystem(token, 'LICENSE_TOKEN'),
+      );
       if (result === 'ACTIVATED') this.logger.log('LICENSE_TOKEN activated');
     } catch (error) {
       const code = error instanceof AppException ? error.code : 'INTERNAL_ERROR';

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { setTestFallbackAcademy } from '@alq/database';
 import type { LegalCatalog } from '@alq/shared';
 import type { Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -8,6 +9,7 @@ import { APP_CONFIG } from '../../src/infra/config/config.module.js';
 import { loadConfig, type RawEnv } from '../../src/infra/config/env.schema.js';
 import { loadEnvFile } from '../../src/infra/config/load-env-file.js';
 import { configureApp } from '../../src/infra/http/configure-app.js';
+import { DeploymentAcademy } from '../../src/infra/prisma/deployment-academy.service.js';
 import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
 import {
   LEGAL_CATALOG_TOKEN,
@@ -22,6 +24,7 @@ import {
   type CatalogFetcher,
 } from '../../src/modules/subscription/plan-catalog.service.js';
 import { SubscriptionService } from '../../src/modules/subscription/subscription.service.js';
+import { appDatabaseUrl } from './app-role.js';
 import {
   AlwaysActiveSubscription,
   NoTrialLimitSubscription,
@@ -67,6 +70,8 @@ export async function createTestApp(
   const config = loadConfig({
     ...process.env,
     APP_URL: process.env.APP_URL ?? 'http://localhost:3000',
+    // B39: the runtime role of production (no BYPASSRLS): every e2e goes through RLS.
+    DATABASE_URL: appDatabaseUrl(),
     JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET || 'e2e-only-access-secret-0123456789abcdef',
     QR_SIGNING_PRIVATE_KEY: process.env.QR_SIGNING_PRIVATE_KEY || TEST_QR_SEED,
     // Isolated rate-limit buckets per test app (keys expire on their own).
@@ -118,6 +123,13 @@ export async function createTestApp(
   });
   await configureApp(app);
   await app.init();
+  // B39: test code uses the API's client directly (fixtures): outside a request it runs for
+  // the deployment academy. Only possible with NODE_ENV=test; never in the API itself.
+  // A test app with the database down (health) has no academy to fall back to.
+  await app
+    .get(DeploymentAcademy)
+    .id()
+    .then(setTestFallbackAcademy, () => undefined);
   if (options.realSubscription) {
     // B17: never depend on how old the test database is (7-day trial). The subscription e2e
     // move their own clock to see a suspension.

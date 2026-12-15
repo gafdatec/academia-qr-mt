@@ -5,11 +5,14 @@
 -- The password comes from the session setting alq.app_password (set by the script with a
 -- bound parameter, never interpolated by the shell nor logged).
 --
--- alq_app: LOGIN, no superuser, no DDL, no TRUNCATE. BYPASSRLS because every table has RLS
--- enabled WITHOUT policies (defense in depth against Supabase's anon/authenticated roles):
--- a non-owner role would otherwise see no rows. The owner already bypasses RLS today, so the
--- behaviour of the API does not change; what changes is that it cannot alter the schema,
--- read other roles or touch the migration history.
+-- alq_app: LOGIN, no superuser, no DDL, no TRUNCATE, and (B39) NO BYPASSRLS: the policies
+-- `alq_tenant` of migration b39_tenant_rls only show the academy of the connection
+-- (`app.academy_id`, set by the API's pool) or the only academy of a dedicated deployment.
+-- It cannot alter the schema, read other roles, touch the migration history or write academies.
+--
+-- B39 · alq_ops: BYPASSRLS without superuser or DDL, for work that spans academies (the Panel's
+-- provisioning, the global cron of B41, backups). LOGIN only when alq.ops_password is set
+-- (OPS_DB_PASSWORD in deploy-db.mjs); otherwise it exists WITHOUT LOGIN so the grants are ready.
 -- =============================================================================
 DO $$
 DECLARE
@@ -27,7 +30,7 @@ BEGIN
 END
 $$;
 
-ALTER ROLE alq_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS INHERIT
+ALTER ROLE alq_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT
   CONNECTION LIMIT 30;
 -- pg_trgm operators are used unqualified: the migration sets this on the DATABASE, but a
 -- database restored from a dump (pg_dump does not carry ALTER DATABASE settings) would lose it.
@@ -42,11 +45,64 @@ GRANT USAGE ON SCHEMA public, extensions TO alq_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO alq_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO alq_app;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public, extensions TO alq_app;
--- The migration history belongs to the deploy step only.
-REVOKE ALL ON TABLE public._prisma_migrations FROM alq_app;
+-- The migration history belongs to the deploy step only (B39: guarded, so the script also runs
+-- on databases built from the migration files without Prisma, i.e. the integration tests).
+DO $$
+BEGIN
+  IF to_regclass('public._prisma_migrations') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON TABLE public._prisma_migrations FROM alq_app';
+  END IF;
+END
+$$;
+-- B39: academies are created, changed and deleted by the Panel (alq_ops), never by the API.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.academies FROM alq_app;
 
 -- Objects created by later migrations (same owner) get the same grants on creation.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO alq_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO alq_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO alq_app;
+
+-- -----------------------------------------------------------------------------
+-- B39 · alq_ops (BYPASSRLS): cross-academy work. No DDL, no TRUNCATE, no migration history.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  pw text := current_setting('alq.ops_password', true);
+BEGIN
+  IF pw IS NOT NULL AND pw <> '' AND length(pw) < 24 THEN
+    RAISE EXCEPTION 'alq.ops_password must have at least 24 characters';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'alq_ops') THEN
+    EXECUTE 'CREATE ROLE alq_ops NOLOGIN';
+  END IF;
+  IF pw IS NOT NULL AND pw <> '' THEN
+    EXECUTE format('ALTER ROLE alq_ops WITH LOGIN PASSWORD %L', pw);
+  ELSE
+    EXECUTE 'ALTER ROLE alq_ops WITH NOLOGIN';
+  END IF;
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO alq_ops', current_database());
+END
+$$;
+
+ALTER ROLE alq_ops NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS INHERIT
+  CONNECTION LIMIT 10;
+ALTER ROLE alq_ops SET search_path = "$user", public, extensions;
+ALTER ROLE alq_ops SET idle_in_transaction_session_timeout = '120s';
+
+GRANT USAGE ON SCHEMA public, extensions TO alq_ops;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO alq_ops;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO alq_ops;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public, extensions TO alq_ops;
+DO $$
+BEGIN
+  IF to_regclass('public._prisma_migrations') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON TABLE public._prisma_migrations FROM alq_ops';
+  END IF;
+END
+$$;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO alq_ops;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO alq_ops;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO alq_ops;

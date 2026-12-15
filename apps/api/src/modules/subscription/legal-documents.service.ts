@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { currentAcademyId, type PrismaClient } from '@alq/database';
+import { type PrismaClient, requireAcademyId } from '@alq/database';
 import {
   addDaysIso,
   BRAND,
@@ -66,7 +66,7 @@ export class LegalDocumentsService {
 
   async profile(db: Db): Promise<(LegalProfileData & { updatedAt: Date }) | null> {
     return db.academyProfile.findUnique({
-      where: { academyId: await currentAcademyId(db) },
+      where: { academyId: requireAcademyId() },
       select: {
         customerType: true,
         legalName: true,

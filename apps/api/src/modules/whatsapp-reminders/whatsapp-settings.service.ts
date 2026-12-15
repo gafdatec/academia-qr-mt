@@ -1,4 +1,4 @@
-import { currentAcademyId } from '@alq/database';
+import { requireAcademyId } from '@alq/database';
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
   type WhatsappSettingsDto,
@@ -43,7 +43,7 @@ export class WhatsappSettingsService {
   ) {}
 
   async get(db: Tx | PrismaService['client'] = this.prisma.client): Promise<WhatsappSettingsDto> {
-    const academyId = await currentAcademyId(db);
+    const academyId = requireAcademyId();
     return toDto(await db.whatsappSettings.findUnique({ where: { academyId }, select: SELECT }));
   }
 
@@ -53,7 +53,7 @@ export class WhatsappSettingsService {
     meta: RequestMeta,
   ): Promise<WhatsappSettingsDto> {
     return this.prisma.client.$transaction(async (tx) => {
-      const academyId = await currentAcademyId(tx);
+      const academyId = requireAcademyId();
       const before = await tx.whatsappSettings.findUnique({ where: { academyId }, select: SELECT });
       const data = {
         template: input.template,

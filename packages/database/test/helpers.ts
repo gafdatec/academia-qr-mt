@@ -55,3 +55,33 @@ export async function expectSqlError(
   if (actual !== code)
     throw new Error(`expected SQLSTATE ${code}, got ${actual}: ${(caught as Error).message}`);
 }
+
+/** B39: password of alq_app in local/CI test clusters only (roles.sql needs >= 24 chars). */
+export const TEST_APP_DB_PASSWORD = 'test-only-alq-app-password-0123456789';
+
+/**
+ * B39: runs prisma/deploy/roles.sql on the test database (as the owner), like deploy-db.mjs,
+ * and returns the connection string of alq_app (LOGIN, no BYPASSRLS).
+ */
+export async function ensureAppRole(): Promise<string> {
+  const { readFile } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const sql = await readFile(join(import.meta.dirname, '..', 'prisma/deploy/roles.sql'), 'utf8');
+  const owner = new pg.Client({ connectionString: testDatabaseUrl() });
+  await owner.connect();
+  try {
+    await owner.query('BEGIN');
+    await owner.query(`SELECT set_config('alq.app_password', $1, true)`, [TEST_APP_DB_PASSWORD]);
+    await owner.query(sql);
+    await owner.query('COMMIT');
+  } catch (error) {
+    await owner.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await owner.end();
+  }
+  const url = new URL(testDatabaseUrl());
+  url.username = 'alq_app';
+  url.password = TEST_APP_DB_PASSWORD;
+  return url.toString();
+}
