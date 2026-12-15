@@ -87,6 +87,32 @@ describe('qr: payload', () => {
   });
 });
 
+describe('qr: ALQR2 (B41, code of an academy of a pool)', () => {
+  const ACADEMY = '0190f3a2-7c41-7d2e-9a0b-aaaaaaaaaaaa';
+  const code = formatQrPayload(ID, 999_999_999, 'A'.repeat(86), ACADEMY);
+
+  it('carries the academy and fits the longest body', () => {
+    expect(code).toHaveLength(QR_MAX_LENGTH);
+    const parsed = parseQrPayload(` ${code} `);
+    expect(parsed).toMatchObject({ academyId: ACADEMY, studentId: ID, qrVersion: 999_999_999 });
+    expect(parsed?.message).toBe(qrSigningMessage(ID, 999_999_999, ACADEMY));
+    expect(parseQrPayload(formatQrPayload(ID, 1, 'A'.repeat(86)))?.academyId).toBeNull();
+  });
+
+  it('the two formats never mix', () => {
+    const [, academy, student, version, sig] = code.split('.');
+    for (const bad of [
+      `ALQR1.${academy}.${student}.${version}.${sig}`,
+      `ALQR2.${student}.${version}.${sig}`,
+      `ALQR3.${academy}.${student}.${version}.${sig}`,
+      `ALQR2.${academy?.slice(1)}.${student}.${version}.${sig}`,
+      `ALQR2.${'_'.repeat(22)}.${student}.${version}.${sig}`,
+    ]) {
+      expect(parseQrPayload(bad), bad).toBeNull();
+    }
+  });
+});
+
 describe('qr: verifyQrSignature (WebCrypto)', () => {
   it('accepts the right key, rejects another key, tampering and bad keys', async () => {
     const { privateKey, publicRaw } = keyPair();

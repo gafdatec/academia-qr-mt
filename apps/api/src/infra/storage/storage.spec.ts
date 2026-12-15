@@ -1,11 +1,12 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInAcademy } from '@alq/database';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { detectImageType } from './image.js';
 import { LocalSigner } from './local-signer.js';
 import { LocalObjectStorage } from './local-storage.js';
-import { assertObjectKey } from './object-storage.js';
+import { academyObjectKey, assertObjectKey } from './object-storage.js';
 import {
   amzDate,
   authorizationHeader,
@@ -83,7 +84,12 @@ describe('LocalSigner', () => {
 describe('LocalObjectStorage', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'alq-storage-'));
   const signer = new LocalSigner('unit-test-secret-0123456789abcdef0123');
-  const storage = new LocalObjectStorage(dir, 'student-photos', 'http://localhost:3000/', signer);
+  const storage = new LocalObjectStorage(
+    dir,
+    'student-photos',
+    () => 'http://localhost:3000/',
+    signer,
+  );
   afterAll(() => rm(dir, { recursive: true, force: true }));
 
   it('writes, reads, signs and removes', async () => {
@@ -100,6 +106,21 @@ describe('LocalObjectStorage', async () => {
     await storage.put(KEY, WEBP);
     await expect(storage.put(KEY, JPEG)).rejects.toThrow();
     await expect(storage.put('../escape.jpg', JPEG)).rejects.toThrow('invalid object key');
+  });
+});
+
+describe('B41 · object keys of an academy', () => {
+  const A = '0190f3a2-7c41-7d2e-9a0b-00000000000a';
+  const B = '0190f3a2-7c41-7d2e-9a0b-00000000000b';
+
+  it('builds keys under the academy and refuses those of another one or without a scope', () => {
+    const key = runInAcademy(A, () => academyObjectKey(KEY));
+    expect(key).toBe(`academies/${A}/${KEY}`);
+    expect(() => runInAcademy(A, () => assertObjectKey(key))).not.toThrow();
+    expect(() => runInAcademy(B, () => assertObjectKey(key))).toThrow('invalid object key');
+    expect(() => assertObjectKey(key)).toThrow('invalid object key');
+    expect(() => runInAcademy(A, () => assertObjectKey(KEY))).not.toThrow(); // before B41
+    expect(() => academyObjectKey(KEY)).toThrow(/academy/);
   });
 });
 

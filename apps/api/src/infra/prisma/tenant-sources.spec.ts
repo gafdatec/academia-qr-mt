@@ -47,13 +47,27 @@ describe('B39 · tenant rules of the API sources', () => {
   it('B40: links and origins use academyUrl(), the header is read once, caches are per academy', () => {
     expect(using(/config\.APP_URL/).sort()).toEqual([
       'infra/prisma/academy-url.ts',
-      'infra/storage/storage.module.ts', // local disk driver (development only), B41
       'modules/auth/auth-cookies.ts', // only http/https
     ]);
     expect(using(/ACADEMY_HEADER/)).toEqual(['infra/prisma/academy-context.middleware.ts']);
-    expect(using(/academyKey\(/).sort()).toEqual([
-      'modules/dashboard/dashboard.service.ts',
-      'modules/subscription/subscription.service.ts',
+  });
+
+  it('B41: every Redis key is per academy, names come from academyName(), QR keys from QrSigner', () => {
+    // A file that talks to Redis builds its keys with academyKey()/scopedKey(); only the
+    // subdomain cache is shared by the pool.
+    const redis = using(/redis\.client\b/);
+    expect(redis.length).toBeGreaterThanOrEqual(5);
+    const scoped = new Set(using(/\b(academyKey|scopedKey)\(/));
+    expect(redis.filter((path) => !scoped.has(path))).toEqual([
+      'infra/prisma/academy-directory.service.ts',
+    ]);
+    expect(using(/BRAND\.name/).sort()).toEqual([
+      'infra/config/env.schema.ts', // default of MAIL_FROM_NAME (dedicated)
+      'infra/prisma/academy-name.ts',
+    ]);
+    expect(using(/config\.QR_SIGNING_PRIVATE_KEY/)).toEqual(['modules/qr/qr-signer.ts']);
+    expect(using(/alq_academies_(for_job|with_due_email)/)).toEqual([
+      'infra/prisma/academy-directory.service.ts',
     ]);
   });
 });

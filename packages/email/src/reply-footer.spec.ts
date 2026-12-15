@@ -1,3 +1,4 @@
+import { BRAND } from '@alq/shared';
 import { describe, expect, it } from 'vitest';
 import { renderEmail } from './index.js';
 
@@ -36,6 +37,14 @@ describe('B21 reply footer', () => {
     expect(out.text).toContain(REPLY);
     expect(out.html).not.toContain(NO_REPLY);
     expect(out.text).not.toContain(NO_REPLY);
+  });
+
+  it('B41: in a pool the header and the footer name the academy, never the product', async () => {
+    const academyName = 'Los Cracks <Ñ>';
+    const out = await renderEmail('ATTENDANCE_CONFIRMATION', attendance, { appUrl, academyName });
+    expect(out.text).toContain(`correo automático de ${academyName}.`);
+    expect(out.text).not.toContain(BRAND.name);
+    expect(out.html).toContain('Los Cracks &lt;Ñ&gt;');
   });
 
   it('applies to templates that build their own links too (password reset)', async () => {

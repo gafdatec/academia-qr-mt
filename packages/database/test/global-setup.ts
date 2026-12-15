@@ -22,7 +22,12 @@ export function testDatabaseUrl(): string {
 }
 
 export default async function setup(): Promise<void> {
-  const client = new pg.Client({ connectionString: testDatabaseUrl() });
+  await rebuildDatabase(testDatabaseUrl());
+}
+
+/** Drops everything in the database of `url` and runs the migration files (B41: also its own). */
+export async function rebuildDatabase(url: string): Promise<void> {
+  const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
     await client.query('DROP SCHEMA IF EXISTS public CASCADE');

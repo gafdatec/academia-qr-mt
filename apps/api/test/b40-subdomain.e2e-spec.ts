@@ -269,14 +269,20 @@ describe('B40 · academy by subdomain (pool mode, e2e)', () => {
       request(app.getHttpServer())
         .post('/api/v1/cron/purge?dryRun=1')
         .set('Authorization', `Bearer ${CRON}`);
-    expect((await cron()).body.code).toBe('ACADEMY_NOT_FOUND');
+    // B41: without a subdomain the job is for the whole pool (a dry run names its academy)
+    expect((await cron()).status).toBe(400);
+    expect((await cron().set(ACADEMY_HEADER, 'no-existe-b40')).body.code).toBe('ACADEMY_NOT_FOUND');
     expect((await cron().set(ACADEMY_HEADER, B.slug)).status).toBe(200);
   });
 
   it('subdomains are cached: the second request does not ask Postgres', async () => {
     const directory = app.get(AcademyDirectory);
     const lookup = vi.spyOn(directory as unknown as { lookup: () => unknown }, 'lookup');
-    expect(await directory.resolve(B.slug)).toEqual({ id: B.id, slug: B.slug });
+    expect(await directory.resolve(B.slug)).toEqual({
+      id: B.id,
+      slug: B.slug,
+      name: `Academia ${B.slug}`,
+    });
     expect(await directory.resolve('no-existe-b40')).toBeNull();
     const calls = lookup.mock.calls.length;
     await directory.resolve(B.slug);

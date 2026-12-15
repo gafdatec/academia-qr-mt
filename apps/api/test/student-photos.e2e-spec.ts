@@ -80,7 +80,9 @@ describe('Student photos (e2e, local storage driver)', () => {
     const st = await withConsent();
     expect((await upload('site', st.id, JPEG, 'image/jpeg')).status).toBe(204);
     const key = await photoPath(st.id);
-    expect(key).toMatch(new RegExp(`^students/${st.id}/[0-9a-f-]{36}\\.jpg$`));
+    expect(key).toMatch(
+      new RegExp(`^academies/[0-9a-f-]{36}/students/${st.id}/[0-9a-f-]{36}\\.jpg$`),
+    );
     const dto = await api.call('site', 'get', `/students/${st.id}`);
     expect(dto.body.hasPhoto).toBe(true);
     expect(JSON.stringify(dto.body)).not.toContain(String(key));

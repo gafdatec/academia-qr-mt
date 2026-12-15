@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { type MessageInput, messageValues, peruDate } from './whatsapp-message.js';
 
 const INPUT: MessageInput = {
+  academyName: BRAND.name,
   guardianFirstName: 'Rosa',
   studentFirstName: 'Luis',
   studentLastName: 'Pérez',

@@ -1,4 +1,11 @@
-import { parseQrPayload, verifyQrSignature } from '@alq/shared';
+import { runInAcademy } from '@alq/database';
+import {
+  checkQrForAcademy,
+  parseQrPayload,
+  QR_MAX_LENGTH,
+  uuidToBase64Url,
+  verifyQrSignature,
+} from '@alq/shared';
 import { describe, expect, it } from 'vitest';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { QrSigner } from './qr-signer.js';
@@ -41,6 +48,46 @@ describe('QrSigner', () => {
     if (!foreign || !tampered) throw new Error('parse failed');
     expect(signer().verify(foreign)).toBe(false);
     expect(signer().verify(tampered)).toBe(false);
+  });
+
+  it('B41: in a pool each academy has its own key and its codes name it', async () => {
+    const A = '0190f3a2-7c41-7d2e-9a0b-00000000000a';
+    const B = '0190f3a2-7c41-7d2e-9a0b-00000000000b';
+    const pool = new QrSigner({
+      QR_SIGNING_PRIVATE_KEY: RFC_SECRET,
+      TENANCY_MODE: 'pool',
+    } as unknown as AppConfig);
+    const inA = runInAcademy(A, () => ({ text: pool.payload(ID, 3), key: pool.publicKeyInfo }));
+    const inB = runInAcademy(B, () => ({ text: pool.payload(ID, 3), key: pool.publicKeyInfo }));
+    expect(inA.text).toMatch(/^ALQR2\./);
+    expect(inA.text.length).toBeLessThanOrEqual(QR_MAX_LENGTH);
+    expect(new Set([inA.key.publicKey, inB.key.publicKey, RFC_PUBLIC]).size).toBe(3);
+    expect(inA.key).toMatchObject({ academyId: A });
+
+    const ofA = parseQrPayload(inA.text);
+    const v1 = parseQrPayload(signer().payload(ID, 3));
+    if (!ofA || !v1) throw new Error('parse failed');
+    expect(ofA).toMatchObject({ academyId: A, studentId: ID, qrVersion: 3 });
+    expect(runInAcademy(A, () => pool.verify(ofA))).toBe(true);
+    expect(runInAcademy(B, () => pool.verify(ofA))).toBe(false);
+    // the academy id alone cannot be swapped: it is signed
+    const swapped = parseQrPayload(inA.text.replace(uuidToBase64Url(A), uuidToBase64Url(B)));
+    expect(swapped && runInAcademy(B, () => pool.verify(swapped))).toBe(false);
+    // a code signed with the master key is nothing in a pool, unless the academy brought that key
+    expect(runInAcademy(A, () => pool.verify(v1))).toBe(false);
+    expect(runInAcademy(A, () => pool.verify(v1, RFC_PUBLIC))).toBe(true);
+    expect(runInAcademy(A, () => pool.verify(v1, 'garbage'))).toBe(false);
+    // a dedicated installation never takes a pool code
+    expect(signer().verify(ofA)).toBe(false);
+
+    // the scanner of F40 decides the same
+    expect(await checkQrForAcademy(ofA, inA.key)).toBe('ok');
+    expect(await checkQrForAcademy(ofA, inB.key)).toBe('other-academy');
+    expect(await checkQrForAcademy(v1, inA.key)).toBe('invalid');
+    expect(await checkQrForAcademy(v1, { ...inA.key, legacyPublicKey: RFC_PUBLIC })).toBe('ok');
+    expect(await checkQrForAcademy(v1, signer().publicKeyInfo)).toBe('ok');
+    expect(await checkQrForAcademy(ofA, signer().publicKeyInfo)).toBe('other-academy');
+    expect(() => pool.payload(ID, 1)).toThrow(/academy/);
   });
 
   it('refuses seeds that are not 32 bytes', () => {

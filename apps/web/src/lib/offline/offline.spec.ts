@@ -54,6 +54,7 @@ describe('evaluateScan (provisional, from the copy)', () => {
   const qr = (version = 1, id = STUDENT_ID) => ({
     studentId: id,
     qrVersion: version,
+    academyId: null,
     message: '',
     signature: new Uint8Array(64),
   });
