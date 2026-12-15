@@ -1,3 +1,4 @@
+import { AcademyContextError } from '@alq/database';
 import {
   BadRequestException,
   ForbiddenException,
@@ -75,6 +76,13 @@ describe('toProblem', () => {
     expect(down).toMatchObject({ status: 503, unexpected: true });
     expect(down.body.code).toBe('DATABASE_UNAVAILABLE');
     expect(toProblem(prismaError('PrismaClientInitializationError', ''), ctx).status).toBe(503);
+  });
+
+  it('B39: work without an academy fails closed as 503 without details', () => {
+    const out = toProblem(new AcademyContextError('Student.findMany: no academy context'), ctx);
+    expect(out).toMatchObject({ status: 503, unexpected: true });
+    expect(out.body.code).toBe('SERVICE_UNAVAILABLE');
+    expect(JSON.stringify(out.body)).not.toContain('Student');
   });
 
   it('hides unexpected errors behind INTERNAL_ERROR', () => {

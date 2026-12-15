@@ -16,11 +16,29 @@ const claims = {
   userId: '0190f1d2-8a6b-7c3d-9e4f-0a1b2c3d4e5f',
   sessionId: '0190f1d2-8a6b-7c3d-9e4f-0a1b2c3d4e60',
   role: 'SITE_ADMIN' as const,
+  academyId: '0190f1d2-8a6b-7c3d-9e4f-0a1b2c3d4e61',
 };
 
 describe('AccessTokenService', () => {
   it('round-trips claims', async () => {
     expect(await service.verify(await service.sign(claims))).toEqual(claims);
+  });
+
+  it('B39: rejects tokens without a valid academy (aid)', async () => {
+    const key = new TextEncoder().encode(SECRET);
+    const now = Math.floor(Date.now() / 1000);
+    const token = (aid: unknown) =>
+      new SignJWT({ sid: claims.sessionId, role: claims.role, ...(aid ? { aid } : {}) })
+        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+        .setSubject(claims.userId)
+        .setIssuer(JWT_ISSUER)
+        .setAudience(JWT_AUDIENCE)
+        .setIssuedAt(now)
+        .setExpirationTime(now + 60)
+        .sign(key);
+    expect(await service.verify(await token(undefined))).toBeNull();
+    expect(await service.verify(await token('academia'))).toBeNull();
+    expect(await service.verify(await token(claims.academyId.toUpperCase()))).toEqual(claims);
   });
 
   it('rejects expired tokens', async () => {

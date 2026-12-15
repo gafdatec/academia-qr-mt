@@ -55,6 +55,19 @@ describe('loadConfig', () => {
     expect(Object.isFrozen(config)).toBe(true);
   });
 
+  it('B39: deployment academy slug (default academia) and no transaction pooler', () => {
+    expect(loadConfig(base).DEPLOYMENT_ACADEMY_SLUG).toBe('academia');
+    expect(
+      loadConfig({ ...base, DEPLOYMENT_ACADEMY_SLUG: 'mi-academia' }).DEPLOYMENT_ACADEMY_SLUG,
+    ).toBe('mi-academia');
+    expect(errorOf({ ...base, DEPLOYMENT_ACADEMY_SLUG: 'Mala_' }).message).toContain(
+      'DEPLOYMENT_ACADEMY_SLUG',
+    );
+    const pooled = errorOf({ ...base, DATABASE_URL: 'postgresql://u:p@db:6543/x?pgbouncer=true' });
+    expect(pooled.message).toContain('DATABASE_URL');
+    expect(pooled.message).not.toContain('u:p@');
+  });
+
   it('uses production defaults: info logs and no Swagger', () => {
     expect(loadConfig(prod)).toMatchObject({ LOG_LEVEL: 'info', SWAGGER_ENABLED: false });
   });
