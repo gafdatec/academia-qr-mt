@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { isolateBatches } from './tenant-batching.js';
 import {
   AcademyContextError,
-  bindAcademy,
   currentAcademyScope,
   requireAcademyId,
   runGlobal,
   runInAcademy,
-  runInRequestScope,
 } from './tenant-context.js';
 import { scopeArgs, tenantModelInfo } from './tenant-extension.js';
 
@@ -55,15 +54,15 @@ describe('tenant context', () => {
     await expect(runInAcademy(A, () => lazy)).resolves.toBe(A);
   });
 
-  it('binds a request scope once', () => {
-    runInRequestScope(A, () => {
-      bindAcademy(B);
-      expect(requireAcademyId()).toBe(B);
-      bindAcademy(B);
-      expect(() => bindAcademy(A)).toThrow(/already bound/);
-    });
-    expect(() => bindAcademy(A)).toThrow(/no academy scope/);
-    runInRequestScope(null, () => expect(() => requireAcademyId()).toThrow(AcademyContextError));
+  it('carries the subdomain of the academy only when it was resolved (B40)', () => {
+    runInAcademy(A, () => expect(currentAcademyScope()?.slug).toBe('academia-x'), 'academia-x');
+    runInAcademy(A, () => expect(currentAcademyScope()?.slug).toBeNull());
+  });
+});
+
+describe('isolateBatches (B40)', () => {
+  it('refuses a client whose data loader it does not know', () => {
+    expect(() => isolateBatches({})).toThrow(/data loader changed/);
   });
 });
 

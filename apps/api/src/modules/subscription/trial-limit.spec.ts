@@ -3,6 +3,7 @@ import { TRIAL_STUDENT_LIMIT } from '@alq/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppException } from '../../common/errors/app.exception.js';
 import type { Clock } from '../../infra/clock/clock.js';
+import type { AppConfig } from '../../infra/config/env.schema.js';
 import type { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { RedisService } from '../../infra/redis/redis.service.js';
 import type { LegalDocumentsService } from './legal-documents.service.js';
@@ -62,11 +63,13 @@ function service(db: object, snap?: Partial<SubscriptionSnapshot>) {
     { now: () => new Date('2026-11-25T15:00:00Z') } as Clock,
     {} as LegalDocumentsService,
     { trialLimit: () => TRIAL_STUDENT_LIMIT } as unknown as PlanCatalogService,
+    { TENANCY_MODE: 'dedicated' } as AppConfig,
   );
   const full: SubscriptionSnapshot = {
     trialStartedOn: '2026-11-24',
     license: null,
     legal: { pending: false, deadline: null },
+    suspendedOn: null,
     ...snap,
   };
   vi.spyOn(s, 'snapshot').mockResolvedValue(full);

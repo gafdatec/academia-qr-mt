@@ -31,9 +31,29 @@ describe('B39 · tenant rules of the API sources', () => {
   });
 
   it('global scopes and the test fallback are not used by business code', () => {
-    expect(using(/\brunGlobal\(/)).toEqual(['infra/prisma/deployment-academy.service.ts']);
+    expect(using(/\brunGlobal\(/).sort()).toEqual([
+      'infra/prisma/academy-context.middleware.ts',
+      'infra/prisma/academy-directory.service.ts',
+      'infra/prisma/deployment-academy.service.ts',
+    ]);
     expect(using(/setTestFallbackAcademy/)).toEqual([]);
-    expect(using(/\brunInRequestScope\(/)).toEqual(['infra/prisma/academy-context.middleware.ts']);
-    expect(using(/\bbindAcademy\(/)).toEqual(['common/auth/auth.guard.ts']);
+    expect(using(/\brunInAcademy\(/).sort()).toEqual([
+      'infra/prisma/academy-context.middleware.ts',
+      'infra/prisma/academy-directory.service.ts',
+      'infra/prisma/deployment-academy.service.ts',
+    ]);
+  });
+
+  it('B40: links and origins use academyUrl(), the header is read once, caches are per academy', () => {
+    expect(using(/config\.APP_URL/).sort()).toEqual([
+      'infra/prisma/academy-url.ts',
+      'infra/storage/storage.module.ts', // local disk driver (development only), B41
+      'modules/auth/auth-cookies.ts', // only http/https
+    ]);
+    expect(using(/ACADEMY_HEADER/)).toEqual(['infra/prisma/academy-context.middleware.ts']);
+    expect(using(/academyKey\(/).sort()).toEqual([
+      'modules/dashboard/dashboard.service.ts',
+      'modules/subscription/subscription.service.ts',
+    ]);
   });
 });

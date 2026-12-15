@@ -1,6 +1,7 @@
 import { addDaysIso, limaInstant, limaToday } from '@alq/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { academyKey } from '../src/infra/redis/academy-key.js';
 import { RedisService } from '../src/infra/redis/redis.service.js';
 import { months12 } from '../src/modules/dashboard/dashboard-period.js';
 import { enrolledStudent } from './support/attendance.js';
@@ -352,7 +353,7 @@ describe('Dashboard insights (B35, e2e)', () => {
 
   it('cache: one key per scope, date and period (dash:v2:...)', async () => {
     const redis = app.get(RedisService).client;
-    const key = (p: string) => `dash:v2:${s1}:${day}:${p}`;
+    const key = (p: string) => academyKey(`dash:v2:${s1}:${day}:${p}`);
     await redis.del(key('today'), key('7d'));
     expect(await redis.ttl(key('today'))).toBe(-2);
     await dash('site', `date=${day}&period=7d`);

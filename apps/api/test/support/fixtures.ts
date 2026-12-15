@@ -1,6 +1,13 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { PrismaClient } from '@alq/database';
-import { ACCESS_COOKIE, REFRESH_COOKIE, type SiteCreateInput, type UserRole } from '@alq/shared';
+import {
+  ACADEMY_HEADER,
+  ACCESS_COOKIE,
+  academyOrigin,
+  REFRESH_COOKIE,
+  type SiteCreateInput,
+  type UserRole,
+} from '@alq/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
@@ -146,10 +153,15 @@ export async function login(
   app: NestExpressApplication,
   username: string,
   password = PASSWORD,
+  academy?: string,
 ): Promise<Session> {
   const res = await request(app.getHttpServer())
     .post('/api/v1/auth/login')
-    .set('Origin', ORIGIN)
+    .set(
+      academy
+        ? { Origin: academyOrigin(ORIGIN, academy), [ACADEMY_HEADER]: academy }
+        : { Origin: ORIGIN },
+    )
     .send({ username, password })
     .expect(200);
   const access = cookieValue(res, ACCESS_COOKIE);

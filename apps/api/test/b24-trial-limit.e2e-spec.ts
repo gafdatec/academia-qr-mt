@@ -61,17 +61,12 @@ describe('B24 · student limit of the free trial (e2e)', () => {
   });
 
   it('a license limit is not the trial: the rejection says trial: false', async () => {
-    const real = await sub.load();
     vi.spyOn(sub, 'licenseIn').mockResolvedValue({
-      id: 'b24',
       licenseId: 'b24-license',
       plan: 'STANDARD',
       studentLimit: 0,
-      period: 'MONTHLY',
-      startsAt: real.trialStartedOn,
       paidUntil: '2100-01-01',
       graceDays: 7,
-      issuedAt: new Date().toISOString(),
     });
     const res = await c.api.call('site', 'post', '/students').send(studentPayload(c.fx.tag));
     expect([res.status, res.body.code, res.body.trial]).toEqual([409, 'PLAN_STUDENT_LIMIT', false]);

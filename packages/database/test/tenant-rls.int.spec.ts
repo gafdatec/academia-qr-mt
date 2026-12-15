@@ -6,14 +6,10 @@
 // extension) logged in as alq_app against committed rows of a second academy, removed at the end.
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// @ts-expect-error plain JavaScript deploy script without types
+import { setDeploymentSlug } from '../scripts/deployment-slug.mjs';
 import { createTenantPrismaClient, type TenantPrismaClient } from '../src/client.js';
-import {
-  AcademyContextError,
-  bindAcademy,
-  runGlobal,
-  runInAcademy,
-  runInRequestScope,
-} from '../src/tenant-context.js';
+import { AcademyContextError, runGlobal, runInAcademy } from '../src/tenant-context.js';
 import { ensureAppRole, expectSqlError, inRollback, pgForTests } from './helpers.js';
 
 const RLS_VIOLATION = '42501';
@@ -204,6 +200,31 @@ describe('B39 · RLS as alq_app (SET ROLE, rolled back)', () => {
   });
 });
 
+describe('B40 · slug of a dedicated installation (deploy-db.mjs)', () => {
+  const slugOf = async () =>
+    (await owner.query<{ slug: string }>(`SELECT slug FROM academies WHERE id = $1`, [academyA]))
+      .rows[0]?.slug;
+
+  it('the provisional slug becomes INSTANCE_ID once, and only while it is the only academy', async () => {
+    await inRollback(owner, async () => {
+      for (const bad of ['demo', 'a--b', 'x'.repeat(41)]) {
+        await owner.query('SAVEPOINT s');
+        expect(await setDeploymentSlug(owner, bad)).toBe('invalid');
+        await owner.query('ROLLBACK TO SAVEPOINT s');
+      }
+      expect(await setDeploymentSlug(owner, 'academia-x')).toBe('set');
+      expect(await slugOf()).toBe('academia-x');
+      expect(await setDeploymentSlug(owner, 'academia-y')).toBe('unchanged');
+      expect(await slugOf()).toBe('academia-x');
+    });
+    await inRollback(owner, async () => {
+      await newAcademy(owner, 'rls-slug');
+      expect(await setDeploymentSlug(owner, 'academia-x')).toBe('unchanged');
+      expect(await slugOf()).toBe('academia');
+    });
+  });
+});
+
 describe('B39 · the API client (AcademyPool + extension) as alq_app', () => {
   let tenant: TenantPrismaClient;
   let academyB: string;
@@ -359,13 +380,36 @@ describe('B39 · the API client (AcademyPool + extension) as alq_app', () => {
     ).rejects.toBeInstanceOf(AcademyContextError);
   });
 
-  it('a request scope binds once to the academy of the session', async () => {
+  it('B40 · queries of two academies in the same tick never share a batch or a connection', async () => {
+    // Prisma's data loader dispatches every queued findUnique / batch transaction of a tick from
+    // the async context of the FIRST one: without tenant-batching.ts the second academy ran with
+    // the first one's app.academy_id and got null (a valid session answered 401).
     const db = tenant.client;
-    const got = await runInRequestScope(academyA, async () => {
-      bindAcademy(academyB);
-      expect(() => bindAcademy(academyA)).toThrow(AcademyContextError);
-      return db.site.findFirst({ where: { code }, select: { academyId: true } });
-    });
-    expect(got?.academyId).toBe(academyB);
+    const work = (id: string, siteId: string) => [
+      // same shape in both academies (Prisma would compact them into one query)
+      runInAcademy(id, () => db.site.findUnique({ where: { id: siteId }, select: { id: true } })),
+      // another shape (a batch of its own, dispatched in the same tick)
+      runInAcademy(id, () => db.site.findUnique({ where: { id: siteId } })),
+      runInAcademy(id, () =>
+        db.$transaction([db.site.findFirst({ where: { id: siteId }, select: { id: true } })]),
+      ).then(([row]) => row),
+    ];
+    for (let round = 0; round < 5; round++) {
+      const pairs = [
+        { id: academyA, siteId: siteA },
+        { id: academyB, siteId: siteB },
+      ];
+      if (round % 2) pairs.reverse();
+      const rows = await Promise.all(pairs.flatMap((p) => work(p.id, p.siteId)));
+      expect(rows.map((r) => r?.id)).toEqual(pairs.flatMap((p) => [p.siteId, p.siteId, p.siteId]));
+    }
+    // the ids of the other academy stay invisible in the same tick, and one academy still batches
+    const [own, foreign] = await runInAcademy(academyA, () =>
+      Promise.all([
+        db.site.findUnique({ where: { id: siteA }, select: { id: true } }),
+        db.site.findUnique({ where: { id: siteB }, select: { id: true } }),
+      ]),
+    );
+    expect([own?.id, foreign]).toEqual([siteA, null]);
   });
 });

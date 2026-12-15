@@ -1,10 +1,12 @@
 // B39 (ADR-0001 §4) · cross-academy harness. Two academies in the same database, the API
-// connected as alq_app (no BYPASSRLS). Academy A is the deployment's; academy B is created here
-// (as the owner) and removed at the end.
+// connected as alq_app (no BYPASSRLS) in pool mode (B40: each academy calls its own subdomain).
+// Academy A is the installation's (`academia`); academy B is created here (as the owner) and
+// removed at the end.
 //   1. EVERY route with an id in its path (read from the OpenAPI document of the running app, so
 //      a new route fails here until it is mapped) is called by the SYSTEM_ADMIN of one academy
 //      with the ids of the other: 404, no data of the other academy in the answer, and the other
 //      academy's rows are byte-for-byte unchanged afterwards. Both directions.
+//      B40: the session of one academy on the subdomain of the other is 401 on every route.
 //   2. Every list/summary GET (no path id) answered to A carries nothing of B, also when B's ids
 //      are passed as filters.
 //   3. Writes that reference B's rows in their body are refused and change nothing in B.
@@ -19,8 +21,9 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AccessTokenService } from '../src/common/auth/access-token.service.js';
-import { DeploymentAcademy } from '../src/infra/prisma/deployment-academy.service.js';
+import { AcademyDirectory } from '../src/infra/prisma/academy-directory.service.js';
 import { newOpaqueToken } from '../src/modules/auth/opaque-token.js';
+import { createAcademy, dropAcademy } from './support/academies.js';
 import { ownerDatabaseUrl } from './support/app-role.js';
 import {
   classDay,
@@ -32,7 +35,14 @@ import {
 } from './support/attendance.js';
 import { cleanupCatalog, createPlan } from './support/catalog.js';
 import { createTestApp } from './support/create-test-app.js';
-import { Fixtures, login, PASSWORD, sessionCookie, uniqueSiteCode } from './support/fixtures.js';
+import {
+  Fixtures,
+  login,
+  PASSWORD,
+  type Session,
+  sessionCookie,
+  uniqueSiteCode,
+} from './support/fixtures.js';
 import { buildXlsx, excelDate, HEADERS, type TestCell } from './support/import-xlsx.js';
 import { device, lima, manualCmd, scanCmd, sync } from './support/offline.js';
 import { Api, cleanupPeople } from './support/people.js';
@@ -42,6 +52,7 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 interface AcademyData {
   key: 'A' | 'B';
   academyId: string;
+  slug: string;
   fx: Fixtures;
   /** session names in `api.sessions` */
   sys: string;
@@ -94,29 +105,6 @@ async function fingerprint(
   return out;
 }
 
-/** Test cleanup as the owner: every row of the academy (append-only included), then the academy. */
-async function dropAcademy(owner: pg.Client, academyId: string): Promise<void> {
-  const { rows } = await owner.query<{ t: string }>(
-    `SELECT c.relname AS t FROM pg_class c
-     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'academy_id' AND NOT a.attisdropped
-     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'`,
-  );
-  await owner.query('BEGIN');
-  try {
-    await owner.query(`SET LOCAL session_replication_role = replica`);
-    for (const { t } of rows) {
-      await owner.query(`DELETE FROM public.${pg.escapeIdentifier(t)} WHERE academy_id = $1`, [
-        academyId,
-      ]);
-    }
-    await owner.query(`DELETE FROM academies WHERE id = $1`, [academyId]);
-    await owner.query('COMMIT');
-  } catch (error) {
-    await owner.query('ROLLBACK');
-    throw error;
-  }
-}
-
 describe('B39 · tenant isolation between two academies (e2e, every endpoint)', () => {
   let app: NestExpressApplication;
   let api: Api;
@@ -127,7 +115,7 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
   const today = limaToday();
   const tag = randomBytes(3).toString('hex');
 
-  /** Session of an existing user of `academyId` without going through login (B40: subdomain). */
+  /** Session of an existing user of `academyId` without going through login. */
   async function mint(
     fx: Fixtures,
     academyId: string,
@@ -153,7 +141,12 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
   }
 
   /** The same rows in both academies (site name shared on purpose: same import file). */
-  async function seed(key: 'A' | 'B', academyId: string, siteName: string): Promise<AcademyData> {
+  async function seed(
+    key: 'A' | 'B',
+    academyId: string,
+    slug: string,
+    siteName: string,
+  ): Promise<AcademyData> {
     const fx = new Fixtures(app);
     return runInAcademy(academyId, async () => {
       const site = await fx.db.site.create({
@@ -171,6 +164,8 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
       });
       const sys = `${key}sys`;
       const siteSession = `${key}site`;
+      api.academies[sys] = slug;
+      api.academies[siteSession] = slug;
       api.sessions[sys] = await mint(fx, academyId, sysUser, 'SYSTEM_ADMIN');
       api.sessions[siteSession] = await mint(fx, academyId, siteUser, 'SITE_ADMIN');
 
@@ -309,6 +304,7 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
       return {
         key,
         academyId,
+        slug,
         fx,
         sys,
         site: siteSession,
@@ -323,7 +319,7 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
   }
 
   beforeAll(async () => {
-    app = await createTestApp();
+    app = await createTestApp({ TENANCY_MODE: 'pool' });
     api = new Api(app);
     owner = new pg.Client({ connectionString: ownerDatabaseUrl() });
     await owner.connect();
@@ -332,15 +328,11 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
       `SELECT id FROM academies WHERE slug LIKE 'e2e-b39-%'`,
     );
     for (const row of left.rows) await dropAcademy(owner, row.id);
-    const deployment = await app.get(DeploymentAcademy).id();
-    const created = await owner.query<{ id: string }>(
-      `INSERT INTO academies (id, slug, name, updated_at)
-       VALUES (gen_random_uuid(), $1, 'Academia B39', now()) RETURNING id`,
-      [`e2e-b39-${tag}`],
-    );
+    const home = (await app.get(AcademyDirectory).resolve('academia'))?.id as string;
+    const slugB = `e2e-b39-${tag}`;
     const siteName = `E2E B39 ${tag}`;
-    A = await seed('A', deployment, siteName);
-    B = await seed('B', created.rows[0]?.id as string, siteName);
+    A = await seed('A', home, 'academia', siteName);
+    B = await seed('B', await createAcademy(owner, slugB), slugB, siteName);
   }, 120_000);
 
   afterEach(() => vi.restoreAllMocks());
@@ -490,6 +482,27 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
 
   it('and B cannot do it to A either', async () => {
     await attackIdRoutes(B, A);
+  }, 120_000);
+
+  it('B40 · a session is refused (401) on the subdomain of the other academy, on every route', async () => {
+    const isPublic =
+      /\/(auth\/(login|refresh|logout|password\/(forgot|reset))|health.*|legal(\/\{doc\}.*)?|cron\/.*|storage\/local\/.*)$/;
+    const before = await fingerprint(owner, B.academyId);
+    const open: string[] = [];
+    let checked = 0;
+    api.sessions.crossed = api.sessions[A.sys] as Session;
+    api.academies.crossed = B.slug;
+    for (const r of routes()) {
+      if (isPublic.test(r.path)) continue;
+      const url = fill(r.path, B) ?? r.path.replace(/^\/api\/v1/, '').replace(/\{[^}]+\}/g, 'x');
+      const method = r.method.toLowerCase() as 'get' | 'post' | 'patch' | 'put' | 'delete';
+      const res = await api.call('crossed', method, url);
+      checked += 1;
+      if (res.status !== 401) open.push(`${r.key} → ${res.status} ${res.body?.code ?? ''}`);
+    }
+    expect(open).toEqual([]);
+    expect(checked).toBeGreaterThan(110);
+    expect(await fingerprint(owner, B.academyId)).toEqual(before);
   }, 120_000);
 
   // ---------------------------------------------------------------------------
@@ -828,7 +841,8 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
       });
     const inA = await create(A, PASSWORD);
     await create(B, `${PASSWORD}-B`);
-    const session = await login(app, username);
+    const session = await login(app, username, PASSWORD, A.slug);
+    api.academies.x = A.slug;
     const me = await api.call('x', 'get', '/me').set('Cookie', session.cookie);
     expect(me.status).toBe(200);
     expect(JSON.stringify(me.body)).toContain(inA.id);

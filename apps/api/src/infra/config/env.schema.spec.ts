@@ -55,8 +55,20 @@ describe('loadConfig', () => {
     expect(Object.isFrozen(config)).toBe(true);
   });
 
-  it('B39: deployment academy slug (default academia) and no transaction pooler', () => {
-    expect(loadConfig(base).DEPLOYMENT_ACADEMY_SLUG).toBe('academia');
+  it('B40: dedicated by default; a pool refuses what only a dedicated installation uses', () => {
+    expect(loadConfig(base).TENANCY_MODE).toBe('dedicated');
+    const pool = { ...base, TENANCY_MODE: 'pool' };
+    expect(loadConfig(pool).TENANCY_MODE).toBe('pool');
+    expect(errorOf({ ...base, TENANCY_MODE: 'shared' }).message).toContain('TENANCY_MODE');
+    expect(errorOf({ ...pool, DEPLOYMENT_ACADEMY_SLUG: 'abc' }).message).toContain(
+      'DEPLOYMENT_ACADEMY_SLUG',
+    );
+    expect(errorOf({ ...pool, LICENSE_TOKEN: 'ALQL1.x' }).message).toContain('LICENSE_TOKEN');
+    expect(errorOf({ ...pool, APP_URL: 'https://acadexy.app/x' }).message).toContain('APP_URL');
+  });
+
+  it('B39: deployment academy slug and no transaction pooler', () => {
+    expect(loadConfig(base).DEPLOYMENT_ACADEMY_SLUG).toBeUndefined();
     expect(
       loadConfig({ ...base, DEPLOYMENT_ACADEMY_SLUG: 'mi-academia' }).DEPLOYMENT_ACADEMY_SLUG,
     ).toBe('mi-academia');

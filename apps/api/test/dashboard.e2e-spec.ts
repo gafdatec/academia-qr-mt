@@ -1,6 +1,7 @@
 import { addDaysIso, limaInstant, limaToday } from '@alq/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { academyKey } from '../src/infra/redis/academy-key.js';
 import { RedisService } from '../src/infra/redis/redis.service.js';
 import { enrolledStudent } from './support/attendance.js';
 import { cleanupCatalog } from './support/catalog.js';
@@ -150,7 +151,7 @@ describe('Dashboard (e2e)', () => {
 
   it('caches the answer for 2 minutes per scope and date (Redis dash:v2:{scope}:{date}:{period})', async () => {
     const redis = app.get(RedisService).client;
-    const key = `dash:v2:${s1}:${day}:30d`;
+    const key = academyKey(`dash:v2:${s1}:${day}:30d`);
     expect(await redis.ttl(key)).toBeGreaterThan(0);
     expect(await redis.ttl(key)).toBeLessThanOrEqual(120);
     await fx.db.student.create({

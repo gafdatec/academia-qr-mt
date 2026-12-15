@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { GuardianCreateInput, StudentCreateInput, StudentGuardianInput } from '@alq/shared';
-import { SITE_HEADER } from '@alq/shared';
+import { ACADEMY_HEADER, academyOrigin, SITE_HEADER } from '@alq/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { expect } from 'vitest';
@@ -61,9 +61,11 @@ export function studentPayload(
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 
-/** Thin HTTP client: one session per role name, optional x-site-id. */
+/** Thin HTTP client: one session per role name, optional x-site-id and (B40) academy subdomain. */
 export class Api {
   readonly sessions: Record<string, Session> = {};
+  /** B40, pool: subdomain each role name uses (its X-Academy and Origin). */
+  readonly academies: Record<string, string> = {};
   private readonly http: ReturnType<typeof request>;
 
   constructor(app: NestExpressApplication) {
@@ -71,9 +73,11 @@ export class Api {
   }
 
   call(who: string, method: Method, path: string, site?: string) {
+    const slug = this.academies[who];
     const req = this.http[method](`/api/v1${path}`)
-      .set('Origin', ORIGIN)
+      .set('Origin', slug ? academyOrigin(ORIGIN, slug) : ORIGIN)
       .set('Cookie', this.sessions[who]?.cookie ?? '');
+    if (slug) req.set(ACADEMY_HEADER, slug);
     return site ? req.set(SITE_HEADER, site) : req;
   }
 

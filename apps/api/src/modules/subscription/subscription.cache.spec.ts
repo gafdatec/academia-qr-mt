@@ -1,7 +1,9 @@
+import { setTestFallbackAcademy } from '@alq/database';
 import { TRIAL_STUDENT_LIMIT } from '@alq/shared';
 import { Logger } from '@nestjs/common';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Clock } from '../../infra/clock/clock.js';
+import type { AppConfig } from '../../infra/config/env.schema.js';
 import type { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { RedisService } from '../../infra/redis/redis.service.js';
 import type { LegalDocumentsService } from './legal-documents.service.js';
@@ -16,6 +18,7 @@ const SNAP: SubscriptionSnapshot = {
   trialStartedOn: '2026-11-01',
   license: null,
   legal: { pending: false, deadline: null },
+  suspendedOn: null,
 };
 const down = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
 
@@ -26,11 +29,15 @@ function service(redis: { get?: unknown; set?: unknown; del?: unknown }) {
     { now: () => new Date('2026-11-23T15:00:00Z') } as Clock,
     {} as LegalDocumentsService,
     { trialLimit: () => TRIAL_STUDENT_LIMIT } as unknown as PlanCatalogService,
+    { TENANCY_MODE: 'dedicated' } as AppConfig,
   );
   const load = vi.spyOn(s, 'load').mockResolvedValue(SNAP);
   return { s, load };
 }
 
+const ACADEMY = '0193b2c4-0000-7000-8000-00000000000a';
+beforeAll(() => setTestFallbackAcademy(ACADEMY));
+afterAll(() => setTestFallbackAcademy(null));
 afterEach(() => vi.restoreAllMocks());
 
 /** B20 · audit B17-A MEDIO-02: `sub:state` cache errors are logged (throttled), never thrown. */
@@ -66,6 +73,11 @@ describe('SubscriptionService · sub:state cache', () => {
     const { s } = service({ get: vi.fn().mockResolvedValue('{not json'), set });
     expect(await s.snapshot()).toEqual(SNAP);
     expect(String(warn.mock.calls[0]?.[0])).toMatch(/read failed \(SyntaxError:n\/a\)/);
-    expect(set).toHaveBeenCalledWith(STATE_CACHE_KEY, JSON.stringify(SNAP), 'EX', 60);
+    expect(set).toHaveBeenCalledWith(
+      `a:${ACADEMY}:${STATE_CACHE_KEY}`,
+      JSON.stringify(SNAP),
+      'EX',
+      60,
+    );
   });
 });

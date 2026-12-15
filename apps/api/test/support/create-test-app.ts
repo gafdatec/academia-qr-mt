@@ -9,6 +9,7 @@ import { APP_CONFIG } from '../../src/infra/config/config.module.js';
 import { loadConfig, type RawEnv } from '../../src/infra/config/env.schema.js';
 import { loadEnvFile } from '../../src/infra/config/load-env-file.js';
 import { configureApp } from '../../src/infra/http/configure-app.js';
+import { AcademyDirectory } from '../../src/infra/prisma/academy-directory.service.js';
 import { DeploymentAcademy } from '../../src/infra/prisma/deployment-academy.service.js';
 import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
 import {
@@ -126,10 +127,15 @@ export async function createTestApp(
   // B39: test code uses the API's client directly (fixtures): outside a request it runs for
   // the deployment academy. Only possible with NODE_ENV=test; never in the API itself.
   // A test app with the database down (health) has no academy to fall back to.
-  await app
-    .get(DeploymentAcademy)
-    .id()
-    .then(setTestFallbackAcademy, () => undefined);
+  // B40: a pool has no deployment academy; its fixtures default to the installation's (`academia`).
+  const home =
+    config.TENANCY_MODE === 'pool'
+      ? app
+          .get(AcademyDirectory)
+          .resolve('academia')
+          .then((academy) => academy?.id ?? null)
+      : app.get(DeploymentAcademy).id();
+  await home.then(setTestFallbackAcademy, () => undefined);
   if (options.realSubscription) {
     // B17: never depend on how old the test database is (7-day trial). The subscription e2e
     // move their own clock to see a suspension.
