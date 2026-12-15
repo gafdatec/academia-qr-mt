@@ -131,14 +131,25 @@ describe('B17 · subscription state and student limit (e2e)', () => {
   });
 
   it('limit: two parallel creates for the last free slot → one 201, one 409', async () => {
-    let fixed: number | null = null;
-    withLimit((used) => {
-      fixed ??= used + 1;
-      return fixed;
-    });
+    // Exactly one free slot for the students of THIS test, whatever the other e2e files (they run
+    // in parallel on the same academy) create or remove meanwhile: limit = every other counted
+    // student + 1, read inside the lock. Without the advisory lock both creates would see 0 of
+    // their own and both pass.
+    const marker = `L${Math.random().toString(36).slice(2, 8)}`;
+    vi.spyOn(c.app.get(SubscriptionService), 'currentLimit').mockImplementation(
+      async (db) =>
+        (await db.student.count({
+          where: {
+            deletedAt: null,
+            status: { in: ['ACTIVE', 'SUSPENDED'] },
+            NOT: { lastName: { contains: marker } },
+          },
+        })) + 1,
+    );
+    const payload = () => studentPayload(c.fx.tag, { lastName: `S ${c.fx.tag} ${marker}` });
     const [r1, r2] = await Promise.all([
-      c.api.call('site', 'post', '/students').send(studentPayload(c.fx.tag)),
-      c.api.call('site', 'post', '/students').send(studentPayload(c.fx.tag)),
+      c.api.call('site', 'post', '/students').send(payload()),
+      c.api.call('site', 'post', '/students').send(payload()),
     ]);
     expect([r1.status, r2.status].sort()).toEqual([201, 409]);
   });
