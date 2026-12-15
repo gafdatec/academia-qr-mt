@@ -81,3 +81,9 @@ From the ROOT and from a clean state (no `.next`, `dist`, `.turbo`): `pnpm lint 
 
 ## Do not read / index (enforced by `.kilocodeignore`)
 `node_modules`, `.next`, `dist`, `.turbo`, `coverage`, `apps/e2e/{.e2e,test-results,playwright-report}`, `packages/database/src/generated`, `pnpm-lock.yaml`, `*.map`, `.env*` (except `.env.example`)
+
+## Multitenant (repo `academia-qr-mt`, ADR-0001)
+- This repo is the multitenant line of Acadexy. `origin` = `https://github.com/gafdatec/academia-qr-mt.git` (branch `main`); `upstream` = `academia-qr` (fetch only, never push). Sync only with `git fetch upstream && git merge upstream/main`; never push anything to `academia-qr`.
+- Every academy table has `academyId String @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid` + `academy Academy @relation(..., onDelete: Restrict, onUpdate: Restrict)` + an index that starts with it; natural unique keys start with `academyId`. In its migration: `CREATE TRIGGER alq_tenant_guard BEFORE INSERT OR UPDATE ... EXECUTE FUNCTION public.alq_tenant_guard('<fk column>', '<parent table>', ...)` with EVERY reference to another academy table, and RLS. Global tables (no academy_id) only by changing ADR-0001. `tenant-schema.int.spec.ts` enforces it.
+- Until B39 adds the request context, read per-academy rows (profile, subscription state, WhatsApp settings) with `currentAcademyId(db)` of `@alq/database`; never `where: { id: 1 }`. Never set `app.academy_id` by hand outside tests.
+- Local: Compose project `academia-qr-mt`, Postgres 5435, Redis 6382 (never the `academia-qr` containers); do not run `pnpm dev` of both repos at the same time.
