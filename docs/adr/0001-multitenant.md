@@ -107,3 +107,4 @@ comprobación de políticas (`it.todo`).
 ## 7. Estado
 
 - **B39 (17-dic-2026):** capas 1 y 2 hechas — `docs/modules/b39-tenant-isolation.md`. Diferencias con la sección 4: `app.academy_id` se fija por conexión en cada préstamo del pool (no `set_config(..., true)` por transacción: mismo efecto, una ida y vuelta solo al cambiar de academia; exige conexión directa) y las políticas usan `alq_current_academy()` (con el respaldo de la academia única en dedicada). La extensión no reescribe `data` con relaciones (usa el DEFAULT + WITH CHECK).
+- **B40 (15-dic-2026):** subdominio, suspensión y sesiones ligadas a la academia — `docs/modules/b40-subdomain.md`. Un solo código con `TENANCY_MODE` (`dedicated` por defecto, `pool`). Diferencias con la sección 4: la API no confía en que la web sea la única barrera (el `aid` y el origen se comparan con el subdominio) y las consultas agrupadas de Prisma se separan por academia.

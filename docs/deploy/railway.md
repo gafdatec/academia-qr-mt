@@ -77,6 +77,7 @@
 | `SEED_ADMIN_EMAIL` | correo real del administrador de la academia (p. ej. `admin@academiax.pe`) |
 | `SEED_ADMIN_PASSWORD` | **temporal**, la pega el usuario; se **borra** después del primer ingreso |
 | `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
+| `TENANCY_MODE` | **B40**: no definir (= `dedicated`). `pool` solo en el entorno compartido de B42. `deploy-db.mjs` pone el `INSTANCE_ID` como slug de la academia |
 | `LICENSE_PUBLIC_KEY` | **B17**, obligatoria: clave pública de licencias de GafdaTec (la imprime `scripts/license/keygen.mjs`; la misma en todas las instalaciones) |
 | `LICENSE_TOKEN` | **B17**, opcional: licencia firmada; se activa al arrancar si es más nueva que la vigente (renovar sin entrar a "Mi plan") |
 | `LICENSE_DELIVERY_TOKEN` | **B32**, recomendada: token de entrega de esta instalación (Panel Acadexy → Cobros → Licencia → "Token de entrega"; **secreto**). Con él la tarea diaria recoge y activa sola cada licencia nueva |
