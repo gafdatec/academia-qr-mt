@@ -29,6 +29,6 @@ Prisma encola los `findUnique` y los `$transaction([...])` de un tick y los desp
 `proxy.ts` debe **borrar** cualquier `X-Academy` del navegador, leer el subdominio del host y escribir la suya (`ACADEMY_HEADER`, `ACADEMY_SLUG_RE` de `@alq/shared`). La API no tiene dominio público. Falsificar la cabecera no da acceso: la sesión, el origen y RLS siguen siendo de una sola academia.
 
 ## Límites (siguientes tareas)
-- **B41:** en un pool los correos salen solo con `POST /cron/email` + `X-Academy` (sin envío inmediato); los cron se llaman una vez por academia; faltan el prefijo del resto de claves de Redis (deuda por alumno: uuid; límites por IP y por correo: compartidos), remitente por academia, archivos y QR v2. `STORAGE_DRIVER=local` arma las URL con `APP_URL`.
+- **B41 (hecho, `b41-academy-services.md`):** en un pool los correos salen solo con `POST /cron/email` + `X-Academy` (sin envío inmediato); los cron se llaman una vez por academia; faltan el prefijo del resto de claves de Redis (deuda por alumno: uuid; límites por IP y por correo: compartidos), remitente por academia, archivos y QR v2. `STORAGE_DRIVER=local` arma las URL con `APP_URL`.
 - **PB14:** al cambiar plan o estado, borrar `a:<id>:sub:state` y `academy:slug:<slug>` para no esperar 60 s.
 - Un pool no se despliega hasta B42.
