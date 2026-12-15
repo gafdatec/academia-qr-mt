@@ -4,12 +4,16 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
 import { PrismaService } from './prisma.service.js';
 
+/** Slug the B38 migration gave to the academy of an existing installation. */
+const PROVISIONAL_SLUG = 'academia';
+
 /**
- * B39 (ADR-0001 §4) · the academy this deployment serves when nothing else says which one:
- * requests without a session (login, password reset, cron, public pages) and work outside a
- * request (boot tasks, the background email dispatcher). Resolved once by slug
- * (`DEPLOYMENT_ACADEMY_SLUG`, B38: `academia`) through `alq_academy_id()`, which does not depend
- * on RLS. A failed lookup (database down) is retried on the next call. B40: the subdomain.
+ * B39 (ADR-0001 §4) · the academy of a DEDICATED installation: of every request and of work
+ * outside a request (boot tasks, the background email dispatcher). Resolved once by slug through
+ * `alq_academy_id()`, which does not depend on RLS: DEPLOYMENT_ACADEMY_SLUG when set, else
+ * INSTANCE_ID (its subdomain, set by deploy-db.mjs), else the provisional slug. A failed lookup
+ * (database down) is retried on the next call. B40: a pool has no deployment academy (`id()`
+ * rejects, `peek()` is null); its background work runs per academy (B41).
  */
 @Injectable()
 export class DeploymentAcademy {
@@ -42,12 +46,15 @@ export class DeploymentAcademy {
   }
 
   private async lookup(): Promise<string> {
-    const slug = this.config.DEPLOYMENT_ACADEMY_SLUG;
+    const { TENANCY_MODE, DEPLOYMENT_ACADEMY_SLUG: fixed, INSTANCE_ID } = this.config;
+    if (TENANCY_MODE === 'pool') throw new Error('a pool has no deployment academy');
+    const slug = fixed ?? INSTANCE_ID;
+    const fallback = fixed ?? PROVISIONAL_SLUG;
     const rows = await runGlobal(
       'deployment academy lookup',
       () =>
         this.prisma.client.$queryRaw<{ id: string | null }[]>`
-        SELECT public.alq_academy_id(${slug})::text AS id`,
+        SELECT coalesce(public.alq_academy_id(${slug}), public.alq_academy_id(${fallback}))::text AS id`,
     );
     const id = rows[0]?.id;
     if (!id) throw new Error(`deployment academy "${slug}" does not exist`);

@@ -128,6 +128,7 @@ const TITLES: Record<ErrorCode, string> = {
   LEGAL_TEMPLATE_INCOMPLETE: 'Legal templates are incomplete',
   PERSON_ANONYMIZED: 'Personal data anonymized',
   GUARDIAN_WITHOUT_WHATSAPP: 'Guardian without WhatsApp number',
+  ACADEMY_NOT_FOUND: 'Academy not found',
 };
 
 const CODE_BY_STATUS: Record<number, ErrorCode> = {

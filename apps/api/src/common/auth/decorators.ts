@@ -11,6 +11,7 @@ export const SELF_SERVICE_KEY = 'alq:self-service';
 export const PERMISSION_KEY = 'alq:permission';
 export const REQUIRE_SITE_KEY = 'alq:require-site';
 export const ALLOW_SUSPENDED_KEY = 'alq:allow-suspended';
+export const WITHOUT_ACADEMY_KEY = 'alq:without-academy';
 
 /** No authentication (login, refresh, health...). Everything else requires a session. */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
@@ -42,6 +43,9 @@ export const RequireSite = () => SetMetadata(REQUIRE_SITE_KEY, true);
  * always open; families are never blocked.
  */
 export const AllowWhenSuspended = () => SetMetadata(ALLOW_SUSPENDED_KEY, true);
+
+/** B40: the route answers without an academy (health checks of the platform, no subdomain). */
+export const WithoutAcademy = () => SetMetadata(WITHOUT_ACADEMY_KEY, true);
 
 /** Injects the {@link AccessContext} of the authenticated caller. */
 export const Ctx = createParamDecorator(

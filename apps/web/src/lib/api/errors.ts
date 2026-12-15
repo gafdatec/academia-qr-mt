@@ -175,6 +175,8 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   IMPORT_ALREADY_APPLIED: 'Este archivo ya se cargó (está en "Cargas anteriores").',
   IMPORT_NOTHING_TO_LOAD:
     'No hay nada nuevo que cargar: los alumnos ya están registrados o todas sus filas tienen errores.',
+  // B40 · multitenant: the subdomain has no academy
+  ACADEMY_NOT_FOUND: 'No encontramos esta academia. Revisa la dirección del enlace.',
   // F22 · plans and subscription (B17)
   SUBSCRIPTION_SUSPENDED:
     'El servicio de la academia está suspendido. El administrador del sistema puede renovarlo en "Mi plan".',

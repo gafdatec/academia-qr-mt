@@ -57,7 +57,13 @@ export class LicenseActivationService implements OnApplicationBootstrap {
   ) {}
 
   private keys() {
-    return { publicKey: this.config.LICENSE_PUBLIC_KEY, instanceId: this.config.INSTANCE_ID };
+    // B40: no licenses in a pool (the Panel writes the plan in `academies`) → 503
+    // LICENSE_NOT_CONFIGURED; otherwise one license could be applied to any academy.
+    const pool = this.config.TENANCY_MODE === 'pool';
+    return {
+      publicKey: pool ? undefined : this.config.LICENSE_PUBLIC_KEY,
+      instanceId: this.config.INSTANCE_ID,
+    };
   }
 
   async activate(

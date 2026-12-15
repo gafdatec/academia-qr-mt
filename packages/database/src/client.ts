@@ -1,5 +1,6 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/prisma/client.js';
+import { isolateBatches } from './tenant-batching.js';
 import { type RuntimeDataModelLike, scopeArgs, tenantModelInfo } from './tenant-extension.js';
 import { AcademyPool } from './tenant-pool.js';
 
@@ -51,6 +52,7 @@ export interface TenantPrismaClient {
  *   2. the pool (tenant-pool.ts) sets `app.academy_id` on the connection, so the RLS policies
  *      of the runtime role alq_app (no BYPASSRLS) only show and accept that academy's rows,
  *      raw SQL included.
+ * B40: tenant-batching.ts keeps queries of two academies of the same tick apart.
  * Scripts that run as the database owner (seed, demo, migrations) keep `createPrismaClient`.
  */
 export function createTenantPrismaClient(
@@ -67,6 +69,7 @@ export function createTenantPrismaClient(
   const base = new PrismaClient({
     adapter: new PrismaPg(pool, { disposeExternalPool: true }),
   });
+  isolateBatches(base);
   const dataModel = (base as unknown as { _runtimeDataModel?: RuntimeDataModelLike })
     ._runtimeDataModel;
   if (!dataModel?.models) {

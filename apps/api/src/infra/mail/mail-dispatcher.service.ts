@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
+import { academyUrl } from '../prisma/academy-url.js';
 import { DeploymentAcademy } from '../prisma/deployment-academy.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MAIL_PROVIDER, type MailProvider, MailSendError } from './mail-provider.js';
@@ -70,6 +71,8 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
   /** Called after a commit that queued emails: sends in the background, never throws. */
   kick(): void {
     if (!this.config.MAIL_AUTO_DISPATCH || this.stopped) return;
+    // B40: no deployment academy in a pool; emails leave with POST /cron/email per academy (B41).
+    if (this.config.TENANCY_MODE === 'pool') return;
     if (this.running) {
       this.again = true;
       return;
@@ -130,7 +133,7 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     const db = this.prisma.client;
     try {
       const rendered = await renderEmail(row.template, row.payload, {
-        appUrl: this.config.APP_URL,
+        appUrl: academyUrl(this.config),
         // B21: with a Reply-To the footer invites to reply (it reaches the academy).
         canReply: Boolean(this.config.MAIL_REPLY_TO),
       });

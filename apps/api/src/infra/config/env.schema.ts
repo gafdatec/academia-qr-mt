@@ -88,14 +88,19 @@ export const envSchema = z
     DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'PostgreSQL'),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
     /**
-     * B39: slug of the academy this deployment serves when a request carries no session
-     * (login, password reset, cron, public pages). B38 created it as `academia`; B40 replaces
-     * it with the subdomain of each request.
+     * B40 (ADR-0001): `dedicated` = one academy per installation (today's product; the
+     * `X-Academy` header is ignored). `pool` = many academies: each request names its subdomain
+     * in `X-Academy` and APP_URL is the base address (https://acadexy.app → https://<slug>.…).
+     */
+    TENANCY_MODE: z.enum(['dedicated', 'pool']).default('dedicated'),
+    /**
+     * Dedicated only: slug of the academy of this installation. Unset (normal) = the one named
+     * INSTANCE_ID (deploy-db.mjs renames it), else `academia` (the provisional slug of B38).
      */
     DEPLOYMENT_ACADEMY_SLUG: z
       .string()
       .regex(/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/, { message: 'must be an academy slug' })
-      .default('academia'),
+      .optional(),
     REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'Redis'),
     REDIS_KEY_PREFIX: z
       .string()
@@ -221,6 +226,29 @@ export const envSchema = z
         message:
           'must be a direct connection (no transaction pooler: the academy is per connection)',
       });
+    }
+    if (env.TENANCY_MODE === 'pool') {
+      // The plan of a pool academy lives in `academies` (Panel), never in an ALQL1 license.
+      for (const key of [
+        'DEPLOYMENT_ACADEMY_SLUG',
+        'LICENSE_TOKEN',
+        'LICENSE_DELIVERY_TOKEN',
+      ] as const) {
+        if (env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is only for a dedicated installation (TENANCY_MODE=pool)',
+          });
+        }
+      }
+      if (URL.canParse(env.APP_URL) && new URL(env.APP_URL).pathname !== '/') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['APP_URL'],
+          message: 'must be an origin without a path with TENANCY_MODE=pool',
+        });
+      }
     }
     if (env.MAIL_PROVIDER !== 'log') {
       for (const key of ['RESEND_API_KEY', 'MAIL_FROM'] as const) {

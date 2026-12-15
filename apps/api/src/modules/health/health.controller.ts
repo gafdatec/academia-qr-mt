@@ -1,6 +1,6 @@
 import { APP_TIMEZONE } from '@alq/shared';
 import { Controller, Get, HttpStatus } from '@nestjs/common';
-import { Public } from '../../common/auth/decorators.js';
+import { Public, WithoutAcademy } from '../../common/auth/decorators.js';
 import { AppException } from '../../common/errors/app.exception.js';
 import { RateLimit } from '../../common/rate-limit/rate-limit.guard.js';
 import { HealthService, type ReadinessReport } from './health.service.js';
@@ -16,6 +16,7 @@ export type ReadinessResponse = ReadinessReport & { time: string };
 
 @Controller('health')
 @Public()
+@WithoutAcademy()
 export class HealthController {
   constructor(private readonly health: HealthService) {}
 

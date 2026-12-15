@@ -9,12 +9,10 @@ export {
   AcademyContextError,
   type AcademyScope,
   academySetting,
-  bindAcademy,
   currentAcademyScope,
   requireAcademyId,
   runGlobal,
   runInAcademy,
-  runInRequestScope,
   setTestFallbackAcademy,
 } from './tenant-context.js';
 export { AcademyPool, type AcademyPoolStats } from './tenant-pool.js';

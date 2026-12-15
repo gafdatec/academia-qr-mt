@@ -5,6 +5,7 @@ import { Clock } from '../../infra/clock/clock.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { academyUrl } from '../../infra/prisma/academy-url.js';
 import { DeploymentAcademy } from '../../infra/prisma/deployment-academy.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { LegalDocumentsService } from './legal-documents.service.js';
@@ -130,7 +131,7 @@ export class LegalNotices implements OnApplicationBootstrap {
     to: Recipient[],
     t: ReturnType<typeof currentLegalTemplate>,
   ): Promise<void> {
-    const privacyUrl = new URL(LEGAL_PAGE_PATHS.privacy, this.config.APP_URL).href;
+    const privacyUrl = new URL(LEGAL_PAGE_PATHS.privacy, academyUrl(this.config)).href;
     const subject = `${BRAND.name} actualizó su política de privacidad`.slice(0, 200);
     await tx.emailOutbox.createMany({
       data: to.map((g) => ({

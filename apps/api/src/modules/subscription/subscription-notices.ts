@@ -37,6 +37,8 @@ export class SubscriptionNotices {
 
   async run(today: string): Promise<number> {
     const snap = await this.subscription.load();
+    // B40: suspended by the Panel (pool): "Mi plan" already says what to do.
+    if (snap.suspendedOn) return 0;
     const license = snap.license;
     const notices: Notice[] = [];
     if (license) {

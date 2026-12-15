@@ -1,7 +1,8 @@
 // B14 · Database step of every production deploy (Railway pre-deploy command of `api`):
 //   1. `prisma migrate deploy` with DIRECT_URL (the database owner, e.g. Railway's `postgres`)
 //   2. prisma/deploy/roles.sql: runtime role `alq_app` (password = APP_DB_PASSWORD), grants
-//   3. first SYSTEM_ADMIN when SEED_ADMIN_EMAIL + SEED_ADMIN_PASSWORD are set (never demo data,
+//   3. dedicated installation: the provisional academy slug becomes INSTANCE_ID (B40)
+//   4. first SYSTEM_ADMIN when SEED_ADMIN_EMAIL + SEED_ADMIN_PASSWORD are set (never demo data,
 //      never overwrites an existing admin; remove SEED_ADMIN_PASSWORD after the first deploy)
 // Any failure exits with code 1, which stops the deployment (the running version stays up).
 // Secrets are passed as bound parameters or child env vars; nothing secret is printed.
@@ -13,6 +14,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { setDeploymentSlug } from './deployment-slug.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(join(root, 'package.json'));
@@ -89,7 +91,21 @@ if (appPassword) {
   console.log('deploy-db: APP_DB_PASSWORD not set, runtime role skipped (development)');
 }
 
-// 3 · first system admin (idempotent: "already present" when it exists)
+// 3 · B40: academy slug of a dedicated installation (deployment-slug.mjs)
+if (env.INSTANCE_ID && env.TENANCY_MODE !== 'pool') {
+  const client = new pg.Client({ connectionString: env.DIRECT_URL });
+  try {
+    await client.connect();
+    const result = await setDeploymentSlug(client, env.INSTANCE_ID);
+    console.log(`deploy-db: academy slug ${result} (INSTANCE_ID)`);
+  } catch (error) {
+    fail(`academy slug: ${error instanceof Error ? error.message : 'unknown error'}`);
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
+// 4 · first system admin (idempotent: "already present" when it exists)
 if (env.SEED_ADMIN_EMAIL && env.SEED_ADMIN_PASSWORD) {
   run('seed (system admin)', [bin('tsx', 'dist/cli.mjs'), 'prisma/seed.ts'], {
     SEED_DEMO: 'false',

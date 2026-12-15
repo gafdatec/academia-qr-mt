@@ -1,4 +1,4 @@
-import { bindAcademy } from '@alq/database';
+import { requireAcademyId } from '@alq/database';
 import { ACCESS_COOKIE } from '@alq/shared';
 import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -10,7 +10,7 @@ import { PUBLIC_KEY, SELF_SERVICE_KEY } from './decorators.js';
 import { readCookie } from './request-meta.js';
 
 /**
- * Global guard #2 (after OriginGuard): every route needs a valid session unless `@Public()`.
+ * Global guard #3 (after AcademyGuard and OriginGuard): every route needs a valid session unless `@Public()`.
  * 401 UNAUTHORIZED tells the web to call POST /auth/refresh once and retry.
  */
 @Injectable()
@@ -28,10 +28,10 @@ export class AuthGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = readCookie(req, ACCESS_COOKIE);
     const claims = token ? await this.tokens.verify(token) : null;
-    // B39: the rest of the request runs for the academy of the session. The session row is
-    // read under that academy (RLS), so a token whose `aid` does not match its session fails.
-    if (claims) bindAcademy(claims.academyId);
-    const ctx = claims ? await this.loader.load(claims) : null;
+    // B40: a session only works in its own academy (the subdomain of the request). The session
+    // row is read under that academy too (RLS), so a token with a false `aid` also fails.
+    const own = claims !== null && claims.academyId === requireAcademyId();
+    const ctx = own ? await this.loader.load(claims) : null;
     if (!ctx) {
       throw new AppException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', {
         detail: 'Authentication required.',

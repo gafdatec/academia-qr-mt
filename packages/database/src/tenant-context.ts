@@ -1,8 +1,8 @@
 // B39 (ADR-0001 §4) · the academy (tenant) a piece of work runs for.
 //
-// One AsyncLocalStorage per process. The API opens a scope per HTTP request (the deployment
-// academy until the caller's session says otherwise, B40: the subdomain) and around work that
-// runs outside a request (boot tasks). Everything that talks to the database through
+// One AsyncLocalStorage per process. The API opens a scope per HTTP request (B40: the academy of
+// the subdomain in a pool, the deployment's in a dedicated installation; a session of another
+// academy is refused, it never changes the scope) and around work outside a request (boot tasks). Everything that talks to the database through
 // `createTenantPrismaClient` reads the scope:
 //   · the pg pool sets `app.academy_id` on the connection before every query/transaction, so
 //     RLS (policies `alq_tenant`, role alq_app without BYPASSRLS) only shows that academy;
@@ -16,16 +16,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface AcademyScope {
   /** The academy (uuid, lowercase) or null for a scope marked global. */
   readonly academyId: string | null;
+  /** Subdomain of the academy when the caller resolved it (B40, pool); null otherwise. */
+  readonly slug: string | null;
   /** Why there is no academy (only for global scopes). Shows up in errors and logs. */
   readonly globalReason: string | null;
-  /** Once bound (e.g. by the session of the caller) the academy cannot change. */
-  readonly bound: boolean;
-}
-
-interface MutableScope {
-  academyId: string | null;
-  globalReason: string | null;
-  bound: boolean;
 }
 
 /** Code `ACADEMY_CONTEXT` + a short reason; never carries data of another academy. */
@@ -37,8 +31,8 @@ export class AcademyContextError extends Error {
   }
 }
 
-const storage = new AsyncLocalStorage<MutableScope>();
-let testFallback: MutableScope | null = null;
+const storage = new AsyncLocalStorage<AcademyScope>();
+let testFallback: AcademyScope | null = null;
 
 function normalize(academyId: string): string {
   if (typeof academyId !== 'string' || !UUID.test(academyId)) {
@@ -60,7 +54,7 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
  * lazy (they start on `then`), so `runInAcademy(id, () => db.x.findMany())` must not start the
  * query after the scope has been left.
  */
-function runScoped<T>(scope: MutableScope, fn: () => T): T {
+function runScoped<T>(scope: AcademyScope, fn: () => T): T {
   return storage.run(scope, () => {
     const result = fn();
     if (isThenable(result)) return (async () => await result)() as T;
@@ -68,9 +62,12 @@ function runScoped<T>(scope: MutableScope, fn: () => T): T {
   });
 }
 
-/** Runs `fn` for `academyId`. Nested scopes are allowed (e.g. a boot task per academy). */
-export function runInAcademy<T>(academyId: string, fn: () => T): T {
-  return runScoped({ academyId: normalize(academyId), globalReason: null, bound: false }, fn);
+/**
+ * Runs `fn` for `academyId` (`slug`: its subdomain, needed by links in a pool). Nested scopes are
+ * allowed (e.g. a boot task per academy); the academy of a scope never changes.
+ */
+export function runInAcademy<T>(academyId: string, fn: () => T, slug: string | null = null): T {
+  return runScoped({ academyId: normalize(academyId), slug, globalReason: null }, fn);
 }
 
 /**
@@ -80,36 +77,7 @@ export function runInAcademy<T>(academyId: string, fn: () => T): T {
  */
 export function runGlobal<T>(reason: string, fn: () => T): T {
   if (!reason.trim()) throw new AcademyContextError('runGlobal needs a reason');
-  return runScoped({ academyId: null, globalReason: reason, bound: false }, fn);
-}
-
-/**
- * Opens a request scope with a provisional academy (the deployment's). The returned scope can
- * be bound once to the academy of the caller's session (`bindAcademy`).
- */
-export function runInRequestScope<T>(academyId: string | null, fn: () => T): T {
-  const scope: MutableScope = {
-    academyId: academyId === null ? null : normalize(academyId),
-    globalReason: academyId === null ? 'request without a resolved academy' : null,
-    bound: false,
-  };
-  return runScoped(scope, fn);
-}
-
-/**
- * Binds the current scope to `academyId` (the academy of the authenticated session). Allowed
- * once; binding again to another academy throws (a request never changes academy).
- */
-export function bindAcademy(academyId: string): void {
-  const scope = storage.getStore();
-  if (!scope) throw new AcademyContextError('no academy scope to bind');
-  const id = normalize(academyId);
-  if (scope.bound && scope.academyId !== id) {
-    throw new AcademyContextError('the academy of this request is already bound');
-  }
-  scope.academyId = id;
-  scope.globalReason = null;
-  scope.bound = true;
+  return runScoped({ academyId: null, slug: null, globalReason: reason }, fn);
 }
 
 /** The current scope (read-only view) or undefined outside any scope. */
@@ -143,7 +111,5 @@ export function setTestFallbackAcademy(academyId: string | null): void {
     throw new AcademyContextError('setTestFallbackAcademy is only available in tests');
   }
   testFallback =
-    academyId === null
-      ? null
-      : { academyId: normalize(academyId), globalReason: null, bound: false };
+    academyId === null ? null : { academyId: normalize(academyId), slug: null, globalReason: null };
 }

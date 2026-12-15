@@ -19,6 +19,7 @@ import {
 } from '../../common/sql/class-days.js';
 import { Clock } from '../../infra/clock/clock.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { academyKey } from '../../infra/redis/academy-key.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { computeInsights } from './dashboard-insights.js';
 
@@ -28,7 +29,7 @@ const TOP = 5;
 /**
  * `GET /dashboard?date` (B12, ARQUITECTURA §9): numbers of the caller's site scope for one
  * Lima business date (today by default, up to 366 days back). Cached 2 min in Redis
- * (`dash:v2:{scope}:{date}:{period}`: numbers and the 5 largest debtors' names only); Redis failures go
+ * (`a:{academy}:dash:v2:{scope}:{date}:{period}`: numbers and the 5 largest debtors' names only); Redis failures go
  * straight to Postgres.
  */
 @Injectable()
@@ -57,7 +58,7 @@ export class DashboardService {
         ],
       });
     }
-    const key = `dash:v2:${scopeKey(ctx)}:${date}:${period}`;
+    const key = academyKey(`dash:v2:${scopeKey(ctx)}:${date}:${period}`);
     const cached = await this.read(key);
     if (cached) return cached;
     const summary = await this.compute(ctx, date, period);

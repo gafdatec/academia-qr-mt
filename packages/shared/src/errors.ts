@@ -127,6 +127,8 @@ export const ERROR_CODES = [
   'PERSON_ANONYMIZED',
   // B37 · debt reminders by WhatsApp (wa.me)
   'GUARDIAN_WITHOUT_WHATSAPP',
+  // B40 · multitenant: no academy at this subdomain
+  'ACADEMY_NOT_FOUND',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

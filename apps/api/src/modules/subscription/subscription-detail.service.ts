@@ -1,3 +1,4 @@
+import { currentAcademyScope } from '@alq/database';
 import {
   BRAND,
   LEGAL_PARAMS,
@@ -50,7 +51,8 @@ export class SubscriptionDetailService {
       issuedAt: r.issuedAt.toISOString(),
       activatedAt: r.activatedAt.toISOString(),
     }));
-    const instanceId = this.config.INSTANCE_ID;
+    // B40: in a pool the academy is identified by its subdomain.
+    const instanceId = currentAcademyScope()?.slug ?? this.config.INSTANCE_ID;
     return {
       status: await this.subscription.status(),
       instanceId,

@@ -15,6 +15,7 @@ import { AppException } from '../../common/errors/app.exception.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { academyUrl } from '../../infra/prisma/academy-url.js';
 import { LegalDocumentsService, sha256Hex } from './legal-documents.service.js';
 
 type Tx = Prisma.TransactionClient;
@@ -131,7 +132,7 @@ export class LegalAcceptancesWriter {
         title: doc.title,
         version: doc.version,
         sha256: hash,
-        url: new URL(`${API_PREFIX}/legal/acceptances/${ids[i]}/document`, this.config.APP_URL)
+        url: new URL(`${API_PREFIX}/legal/acceptances/${ids[i]}/document`, academyUrl(this.config))
           .href,
       })),
     };

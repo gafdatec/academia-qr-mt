@@ -12,6 +12,7 @@ import { hashIdentity, RateLimitService } from '../../common/rate-limit/rate-lim
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { academyUrl } from '../../infra/prisma/academy-url.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { newOpaqueToken, sha256 } from './opaque-token.js';
@@ -88,7 +89,7 @@ export class PasswordService {
     const { token, hash } = newOpaqueToken();
     const now = new Date();
     const expiresAt = new Date(now.getTime() + AUTH_POLICY.passwordResetTtlMinutes * 60_000);
-    const resetUrl = new URL(RESET_PAGE_PATH, this.config.APP_URL);
+    const resetUrl = new URL(RESET_PAGE_PATH, academyUrl(this.config));
     resetUrl.searchParams.set('token', token);
 
     await this.prisma.client.$transaction(async (tx) => {

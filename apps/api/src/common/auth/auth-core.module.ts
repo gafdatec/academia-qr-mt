@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { SubscriptionGuard } from '../../modules/subscription/subscription.guard.js';
 import { RateLimitGuard } from '../rate-limit/rate-limit.guard.js';
 import { RateLimitService } from '../rate-limit/rate-limit.service.js';
+import { AcademyGuard } from './academy.guard.js';
 import { AccessContextLoader } from './access-context.loader.js';
 import { AccessTokenService } from './access-token.service.js';
 import { AuthGuard } from './auth.guard.js';
@@ -12,7 +13,7 @@ import { SiteScopeGuard } from './site-scope.guard.js';
 
 /**
  * Global guard chain (Nest runs APP_GUARDs in this order):
- * Origin → Auth (session) → Subscription (B17: suspended staff) → RateLimit → ReadOnly →
+ * Academy (B40: subdomain) → Origin → Auth (session) → Subscription (B17: suspended staff) → RateLimit → ReadOnly →
  * Permission (matrix) → SiteScope.
  */
 @Global()
@@ -21,6 +22,7 @@ import { SiteScopeGuard } from './site-scope.guard.js';
     AccessTokenService,
     AccessContextLoader,
     RateLimitService,
+    { provide: APP_GUARD, useClass: AcademyGuard },
     { provide: APP_GUARD, useClass: OriginGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: SubscriptionGuard },

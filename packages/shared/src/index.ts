@@ -1,3 +1,4 @@
+export * from './academy.js';
 export * from './academy-profile.js';
 export * from './attendance.js';
 export * from './auth.js';
