@@ -9,6 +9,9 @@
 //   - Business dates (sessionDate, dueDate, periodStart/End, birthDate): `date`, computed in America/Lima
 //   - Money: Decimal(10,2), currency PEN
 //   - Tables/columns snake_case via @@map / @map; models PascalCase in code
+//   - B38 (ADR-0001): multitenant. Every academy table has `academy_id` (default
+//     alq_current_academy()); natural keys are unique per academy; a trigger (alq_tenant_guard)
+//     rejects references to rows of another academy. Global: academies, plan_catalog_state.
 //   - Soft delete via `deletedAt` on master data; transactional data is never deleted
 //     (payments are VOIDED, charges CANCELLED, attendances corrected + audited)
 //   - pg_trgm/unaccent live in schema "extensions" (migration 20261106000000_extensions).
@@ -208,6 +211,14 @@ enum ReminderChannel {
   WHATSAPP
 }
 
+/// B38 (ADR-0001): life cycle of an academy (tenant).
+enum AcademyStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED // only "Mi plan" works (B40)
+  DELETING // export done, rows being removed
+}
+
 // B17 · plans and subscription (decisions 33–38)
 enum SubscriptionPlan {
   BASIC
@@ -240,15 +251,91 @@ enum OnboardingStatus {
 }
 
 // -----------------------------------------------------------------------------
+// TENANT (B38 · ADR-0001): every academy table has `academy_id` → academies.id
+// -----------------------------------------------------------------------------
+
+/// B38 (ADR-0001): one academy (tenant). Pool deployment: many rows, managed by the Panel
+/// Acadexy. Dedicated deployment: exactly one row (created by the B38 migration) and the
+/// ALQL1 license keeps ruling the plan. `academy_id` of every other table defaults to
+/// alq_current_academy(): the `app.academy_id` setting of the transaction or, when it is not
+/// set, the only academy of a dedicated deployment (error with two or more).
+/// Raw SQL: slug/colour CHECKs, reserved slugs, per-academy rows trigger, RLS.
+model Academy {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  /// Subdomain: <slug>.acadexy.app (lowercase, 3-40, not reserved)
+  slug           String            @unique @db.VarChar(40)
+  name           String            @db.VarChar(160)
+  status         AcademyStatus     @default(TRIAL)
+  /// Pool only (dedicated: the ALQL1 license rules). null = no plan yet (trial)
+  plan           SubscriptionPlan?
+  studentLimit   Int?              @map("student_limit")
+  trialEndsAt    DateTime?         @map("trial_ends_at") @db.Timestamptz(3)
+  paidUntil      DateTime?         @map("paid_until") @db.Date
+  suspendedAt    DateTime?         @map("suspended_at") @db.Timestamptz(3)
+  /// Main sport (texts and default images), e.g. "futbol", "voley"
+  sport          String?           @db.VarChar(40)
+  /// Brand (pool: no branch per academy). Colours "#rrggbb"
+  logoPath       String?           @map("logo_path") @db.VarChar(300)
+  primaryColor   String?           @map("primary_color") @db.Char(7)
+  secondaryColor String?           @map("secondary_color") @db.Char(7)
+  /// Reply-To of the academy's emails (sender: <slug>@notificaciones.acadexy.app)
+  replyTo        String?           @map("reply_to") @db.VarChar(160)
+  /// Paid add-ons, e.g. {"whatsappApi": true} (Panel Acadexy)
+  addons         Json              @default("{}")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  users                User[]
+  userSites            UserSite[]
+  sessions             Session[]
+  devices              Device[]
+  passwordResetTokens  PasswordResetToken[]
+  sites                Site[]
+  sequences            Sequence[]
+  students             Student[]
+  guardians            Guardian[]
+  studentGuardians     StudentGuardian[]
+  groups               Group[]
+  groupSchedules       GroupSchedule[]
+  feePlans             FeePlan[]
+  enrollments          Enrollment[]
+  attendances          Attendance[]
+  charges              Charge[]
+  payments             Payment[]
+  paymentAllocations   PaymentAllocation[]
+  chargeInstallments   ChargeInstallment[]
+  uniformDeliveries    UniformDelivery[]
+  enrollmentLeaves     EnrollmentLeave[]
+  classCancellations   ClassCancellation[]
+  makeupCredits        MakeupCredit[]
+  notifications        Notification[]
+  emailOutbox          EmailOutbox[]
+  importBatches        ImportBatch[]
+  subscriptionLicenses SubscriptionLicense[]
+  subscriptionState    SubscriptionState?
+  profile              AcademyProfile?
+  whatsappSettings     WhatsappSettings?
+  chargeReminders      ChargeReminder[]
+  legalAcceptances     LegalAcceptance[]
+  legalPublications    LegalPublication[]
+  userOnboarding       UserOnboarding[]
+  auditLogs            AuditLog[]
+
+  @@index([status])
+  @@map("academies")
+}
+
+// -----------------------------------------------------------------------------
 // IDENTITY & ACCESS
 // -----------------------------------------------------------------------------
 
 model User {
+  academyId          String     @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id                 String     @id @default(uuid(7)) @db.Uuid
   /// Login identifier. Staff/guardians: email (lowercased). Students: document number.
-  username           String     @unique @db.VarChar(120)
+  username           String     @db.VarChar(120)
   /// Always stored lowercased (normalized in the app layer)
-  email              String?    @unique @db.VarChar(160)
+  email              String?    @db.VarChar(160)
   passwordHash       String     @map("password_hash") // argon2id
   role               UserRole
   status             UserStatus @default(ACTIVE)
@@ -290,27 +377,34 @@ model User {
   chargeReminders      ChargeReminder[]      @relation("ChargeReminderSender")
   onboarding           UserOnboarding[]
   auditLogs            AuditLog[]
+  academy              Academy               @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([academyId, username])
+  @@unique([academyId, email])
   @@index([role, status])
   @@map("users")
 }
 
 /// Which sites a SITE_ADMIN manages (N:M — one admin may manage several sites in the future).
 model UserSite {
+  academyId  String   @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   userId     String   @map("user_id") @db.Uuid
   siteId     String   @map("site_id") @db.Uuid
   assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site    Site    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([userId, siteId])
+  @@index([academyId])
   @@index([siteId])
   @@map("user_sites")
 }
 
 /// Refresh-token sessions with rotation + reuse detection (familyId).
 model Session {
+  academyId        String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id               String    @id @default(uuid(7)) @db.Uuid
   userId           String    @map("user_id") @db.Uuid
   refreshTokenHash String    @unique @map("refresh_token_hash") // sha256 of opaque token
@@ -322,8 +416,10 @@ model Session {
   lastUsedAt       DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([userId])
   @@index([familyId])
   @@map("sessions")
@@ -332,6 +428,7 @@ model Session {
 /// A browser/phone that can work offline (scanner PWA). Offline work is synced with its id.
 /// Revoking a device rejects its pending offline batches (lost/stolen phone).
 model Device {
+  academyId  String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id         String    @id @default(uuid(7)) @db.Uuid // generated by the client on first registration
   userId     String    @map("user_id") @db.Uuid
   siteId     String?   @map("site_id") @db.Uuid
@@ -346,13 +443,16 @@ model Device {
   site        Site?        @relation(fields: [siteId], references: [id], onDelete: SetNull)
   attendances Attendance[]
   payments    Payment[]
+  academy     Academy      @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([userId])
   @@index([siteId])
   @@map("devices")
 }
 
 model PasswordResetToken {
+  academyId String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   tokenHash String    @unique @map("token_hash")
@@ -360,8 +460,10 @@ model PasswordResetToken {
   usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([userId])
   @@map("password_reset_tokens")
 }
@@ -371,8 +473,9 @@ model PasswordResetToken {
 // -----------------------------------------------------------------------------
 
 model Site {
+  academyId  String     @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id         String     @id @default(uuid(7)) @db.Uuid
-  code       String     @unique @db.VarChar(20) // e.g. LIM-01 (used in receipt numbers)
+  code       String     @db.VarChar(20) // e.g. LIM-01 (used in receipt numbers)
   name       String     @db.VarChar(120)
   // --- Location (ubicación) ---
   address    String     @db.VarChar(200)
@@ -415,20 +518,25 @@ model Site {
   uniformDeliveries  UniformDelivery[]
   enrollmentLeaves   EnrollmentLeave[]
   chargeReminders    ChargeReminder[]
+  academy            Academy             @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([academyId, code])
   @@index([status])
   @@map("sites")
 }
 
 /// Gap-free per-site counters (receipt numbers, etc.). Incremented with UPDATE ... RETURNING inside the tx.
 model Sequence {
-  siteId String @map("site_id") @db.Uuid
-  name   String @db.VarChar(40) // e.g. "receipt"
-  value  Int    @default(0)
+  academyId String @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
+  siteId    String @map("site_id") @db.Uuid
+  name      String @db.VarChar(40) // e.g. "receipt"
+  value     Int    @default(0)
 
-  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  site    Site    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([siteId, name])
+  @@index([academyId])
   @@map("sequences")
 }
 
@@ -437,6 +545,7 @@ model Sequence {
 // -----------------------------------------------------------------------------
 
 model Student {
+  academyId      String        @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id             String        @id @default(uuid(7)) @db.Uuid
   userId         String?       @unique @map("user_id") @db.Uuid
   siteId         String        @map("site_id") @db.Uuid
@@ -476,8 +585,9 @@ model Student {
   uniformDeliveries UniformDelivery[]
   enrollmentLeaves  EnrollmentLeave[]
   chargeReminders   ChargeReminder[]
+  academy           Academy           @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@unique([documentType, documentNumber])
+  @@unique([academyId, documentType, documentNumber])
   @@index([siteId, status])
   @@index([lastName, firstName])
   /// Smart search by partial DNI (pg_trgm, extension in schema "extensions")
@@ -488,6 +598,7 @@ model Student {
 /// Guardians are NOT bound to a site: siblings may train at different sites.
 /// Site visibility is derived through their children.
 model Guardian {
+  academyId      String       @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id             String       @id @default(uuid(7)) @db.Uuid
   userId         String?      @unique @map("user_id") @db.Uuid
   firstName      String       @map("first_name") @db.VarChar(80)
@@ -511,8 +622,9 @@ model Guardian {
   user            User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   students        StudentGuardian[]
   chargeReminders ChargeReminder[]
+  academy         Academy           @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@unique([documentType, documentNumber])
+  @@unique([academyId, documentType, documentNumber])
   @@index([email])
   @@index([phone])
   @@index([lastName, firstName])
@@ -523,6 +635,7 @@ model Guardian {
 }
 
 model StudentGuardian {
+  academyId             String               @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   studentId             String               @map("student_id") @db.Uuid
   guardianId            String               @map("guardian_id") @db.Uuid
   relationship          GuardianRelationship
@@ -532,8 +645,10 @@ model StudentGuardian {
 
   student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  academy  Academy  @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([studentId, guardianId])
+  @@index([academyId])
   @@index([guardianId])
   @@map("student_guardians")
 }
@@ -544,6 +659,7 @@ model StudentGuardian {
 
 /// A training group/category at a site, e.g. "Sub-10 A". Students enroll into groups.
 model Group {
+  academyId    String      @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id           String      @id @default(uuid(7)) @db.Uuid
   siteId       String      @map("site_id") @db.Uuid
   name         String      @db.VarChar(80)
@@ -563,14 +679,17 @@ model Group {
   attendances Attendance[]
 
   classCancellations ClassCancellation[]
+  academy            Academy             @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([siteId, name])
+  @@index([academyId])
   @@index([siteId, status])
   @@map("groups")
 }
 
 /// Weekly time slot of a group (local time, America/Lima).
 model GroupSchedule {
+  academyId String   @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id        String   @id @default(uuid(7)) @db.Uuid
   groupId   String   @map("group_id") @db.Uuid
   weekday   Weekday
@@ -584,12 +703,15 @@ model GroupSchedule {
   attendances Attendance[]
 
   classCancellations ClassCancellation[]
+  academy            Academy             @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([groupId, weekday, startTime])
+  @@index([academyId])
   @@map("group_schedules")
 }
 
 model FeePlan {
+  academyId        String      @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id               String      @id @default(uuid(7)) @db.Uuid
   siteId           String      @map("site_id") @db.Uuid
   name             String      @db.VarChar(80) // "Mensualidad regular", "Beca 50%"
@@ -609,8 +731,10 @@ model FeePlan {
 
   site        Site         @relation(fields: [siteId], references: [id], onDelete: Restrict)
   enrollments Enrollment[]
+  academy     Academy      @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([siteId, name])
+  @@index([academyId])
   @@map("fee_plans")
 }
 
@@ -618,6 +742,7 @@ model FeePlan {
 /// and for monthly charge generation.
 /// Raw-SQL migration adds: UNIQUE (student_id, group_id) WHERE status = 'ACTIVE'
 model Enrollment {
+  academyId            String           @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id                   String           @id @default(uuid(7)) @db.Uuid
   studentId            String           @map("student_id") @db.Uuid
   groupId              String           @map("group_id") @db.Uuid
@@ -643,7 +768,9 @@ model Enrollment {
   feePlan FeePlan?          @relation(fields: [feePlanId], references: [id], onDelete: SetNull)
   charges Charge[]
   leaves  EnrollmentLeave[]
+  academy Academy           @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([studentId, status])
   @@index([groupId, status])
   @@map("enrollments")
@@ -654,6 +781,7 @@ model Enrollment {
 // -----------------------------------------------------------------------------
 
 model Attendance {
+  academyId       String           @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id              String           @id @default(uuid(7)) @db.Uuid
   studentId       String           @map("student_id") @db.Uuid
   siteId          String           @map("site_id") @db.Uuid
@@ -671,7 +799,7 @@ model Attendance {
   chargeId        String?          @map("charge_id") @db.Uuid
   // --- Offline support ---
   /// Client-generated UUID v7 for the scan; idempotency key for offline sync
-  clientRef       String?          @unique @map("client_ref") @db.Uuid
+  clientRef       String?          @map("client_ref") @db.Uuid
   deviceId        String?          @map("device_id") @db.Uuid
   capturedOffline Boolean          @default(false) @map("captured_offline")
   syncedAt        DateTime?        @map("synced_at") @db.Timestamptz(3)
@@ -689,7 +817,10 @@ model Attendance {
   makeupCredit  MakeupCredit?
 
   /// Idempotency: one attendance per student, per group, per day (double scans are harmless)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
   @@unique([studentId, groupId, sessionDate])
+  @@unique([academyId, clientRef])
   @@index([siteId, sessionDate])
   @@index([studentId, sessionDate(sort: Desc)])
   @@map("attendances")
@@ -703,6 +834,7 @@ model Attendance {
 /// FeePlan.billingMode (rule pending client definition).
 /// "Overdue" is DERIVED: status IN (PENDING, PARTIALLY_PAID) AND due_date + grace < today(Lima).
 model Charge {
+  academyId          String        @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id                 String        @id @default(uuid(7)) @db.Uuid
   studentId          String        @map("student_id") @db.Uuid
   siteId             String        @map("site_id") @db.Uuid
@@ -748,21 +880,25 @@ model Charge {
   reminders         ChargeReminder[]
 
   /// Prevents generating the same fee charge twice (generation job is idempotent)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
   @@unique([enrollmentId, concept, periodStart])
+  @@index([academyId])
   @@index([studentId, status, dueDate])
   @@index([siteId, status, dueDate])
   @@map("charges")
 }
 
 model Payment {
+  academyId         String        @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id                String        @id @default(uuid(7)) @db.Uuid
   studentId         String        @map("student_id") @db.Uuid
   siteId            String        @map("site_id") @db.Uuid
   /// Assigned by the server (also when an offline payment is synced): LIM-01-000123
-  receiptNumber     String        @unique @map("receipt_number") @db.VarChar(30)
+  receiptNumber     String        @map("receipt_number") @db.VarChar(30)
   /// Shown to the payer while offline, e.g. "P-7F3A-0004"; kept for traceability
   provisionalNumber String?       @map("provisional_number") @db.VarChar(30)
-  clientRef         String?       @unique @map("client_ref") @db.Uuid
+  clientRef         String?       @map("client_ref") @db.Uuid
   deviceId          String?       @map("device_id") @db.Uuid
   capturedOffline   Boolean       @default(false) @map("captured_offline")
   amount            Decimal       @db.Decimal(10, 2)
@@ -789,7 +925,10 @@ model Payment {
   voidedBy     User?               @relation("PaymentVoider", fields: [voidedById], references: [id], onDelete: SetNull)
   device       Device?             @relation(fields: [deviceId], references: [id], onDelete: SetNull)
   allocations  PaymentAllocation[]
+  academy      Academy             @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([academyId, receiptNumber])
+  @@unique([academyId, clientRef])
   @@index([studentId, paidAt(sort: Desc)])
   @@index([siteId, paidAt(sort: Desc)])
   @@map("payments")
@@ -797,6 +936,7 @@ model Payment {
 
 /// Splits a payment across one or more charges (partial and multi-month payments).
 model PaymentAllocation {
+  academyId String  @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id        String  @id @default(uuid(7)) @db.Uuid
   paymentId String  @map("payment_id") @db.Uuid
   chargeId  String  @map("charge_id") @db.Uuid
@@ -804,8 +944,10 @@ model PaymentAllocation {
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   charge  Charge  @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([paymentId, chargeId])
+  @@index([academyId])
   @@index([chargeId])
   @@map("payment_allocations")
 }
@@ -815,6 +957,7 @@ model PaymentAllocation {
 /// (SQL functions charge_overdue_amount / charge_next_due). Raw SQL: deferred constraint
 /// trigger (2-6 parts, numbered 1..n, ascending dates, sum = net amount of the charge).
 model ChargeInstallment {
+  academyId String   @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id        String   @id @default(uuid(7)) @db.Uuid
   chargeId  String   @map("charge_id") @db.Uuid
   number    Int      @db.SmallInt
@@ -822,15 +965,18 @@ model ChargeInstallment {
   dueDate   DateTime @map("due_date") @db.Date
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  charge Charge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  charge  Charge  @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([chargeId, number])
+  @@index([academyId])
   @@map("charge_installments")
 }
 
 /// B13: the uniform was handed to the student (optionally linked to its UNIFORM charge).
 /// Never deleted: a mistake is revoked with a reason. Raw SQL: one live delivery per charge.
 model UniformDelivery {
+  academyId     String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id            String    @id @default(uuid(7)) @db.Uuid
   studentId     String    @map("student_id") @db.Uuid
   siteId        String    @map("site_id") @db.Uuid
@@ -854,7 +1000,9 @@ model UniformDelivery {
   charge      Charge? @relation(fields: [chargeId], references: [id], onDelete: Restrict)
   deliveredBy User?   @relation("UniformDeliverer", fields: [deliveredById], references: [id], onDelete: SetNull)
   revokedBy   User?   @relation("UniformRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  academy     Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([studentId, deliveredOn])
   @@index([siteId, deliveredOn])
   @@map("uniform_deliveries")
@@ -865,6 +1013,7 @@ model UniformDelivery {
 /// STUDENT_ON_LEAVE) and the monthly cycle moved forward `shiftDays` days. Never deleted:
 /// cancelled with a reason. Raw SQL: no overlapping live leaves per enrollment.
 model EnrollmentLeave {
+  academyId     String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id            String    @id @default(uuid(7)) @db.Uuid
   enrollmentId  String    @map("enrollment_id") @db.Uuid
   studentId     String    @map("student_id") @db.Uuid
@@ -886,7 +1035,9 @@ model EnrollmentLeave {
   site        Site       @relation(fields: [siteId], references: [id], onDelete: Restrict)
   createdBy   User?      @relation("LeaveCreator", fields: [createdById], references: [id], onDelete: SetNull)
   cancelledBy User?      @relation("LeaveCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
+  academy     Academy    @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([enrollmentId, startDate])
   @@index([studentId, startDate])
   @@map("enrollment_leaves")
@@ -896,6 +1047,7 @@ model EnrollmentLeave {
 /// slot. Each student with an ACTIVE enrollment in it gets a MakeupCredit. Never deleted:
 /// revoking it revokes the unused credits. Raw SQL: one live cancellation per group/day/slot.
 model ClassCancellation {
+  academyId       String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id              String    @id @default(uuid(7)) @db.Uuid
   siteId          String    @map("site_id") @db.Uuid
   groupId         String    @map("group_id") @db.Uuid
@@ -916,7 +1068,9 @@ model ClassCancellation {
   createdBy     User?          @relation("CancellationCreator", fields: [createdById], references: [id], onDelete: SetNull)
   revokedBy     User?          @relation("CancellationRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
   credits       MakeupCredit[]
+  academy       Academy        @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([siteId, sessionDate])
   @@index([groupId, sessionDate])
   @@map("class_cancellations")
@@ -925,6 +1079,7 @@ model ClassCancellation {
 /// B10: right to attend one extra class of the same site (clase de recuperación) because the
 /// academy cancelled a session. Used = linked to the attendance it produced.
 model MakeupCredit {
+  academyId        String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id               String    @id @default(uuid(7)) @db.Uuid
   studentId        String    @map("student_id") @db.Uuid
   siteId           String    @map("site_id") @db.Uuid
@@ -941,8 +1096,10 @@ model MakeupCredit {
   site           Site              @relation(fields: [siteId], references: [id], onDelete: Restrict)
   cancellation   ClassCancellation @relation(fields: [cancellationId], references: [id], onDelete: Restrict)
   usedAttendance Attendance?       @relation(fields: [usedAttendanceId], references: [id], onDelete: Restrict)
+  academy        Academy           @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([cancellationId, studentId])
+  @@index([academyId])
   @@index([studentId, expiresOn])
   @@map("makeup_credits")
 }
@@ -953,6 +1110,7 @@ model MakeupCredit {
 
 /// In-app notifications (bell icon). One row per recipient user.
 model Notification {
+  academyId String           @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id        String           @id @default(uuid(7)) @db.Uuid
   userId    String           @map("user_id") @db.Uuid
   siteId    String?          @map("site_id") @db.Uuid
@@ -962,11 +1120,13 @@ model Notification {
   data      Json?
   readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
   /// B11: makes scheduled notices idempotent, e.g. "due-soon:<chargeId>:<userId>"
-  dedupeKey String?          @unique @map("dedupe_key") @db.VarChar(200)
+  dedupeKey String?          @map("dedupe_key") @db.VarChar(200)
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([academyId, dedupeKey])
   @@index([userId, readAt])
   @@index([userId, createdAt(sort: Desc)])
   @@index([siteId, createdAt])
@@ -977,6 +1137,7 @@ model Notification {
 /// then delivered by the mail dispatcher (B11: after the commit in the API process + cron sweeper
 /// `POST /cron/email` with retries). Provider: Mailtrap (prod) or the log provider (dev/test).
 model EmailOutbox {
+  academyId         String        @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id                String        @id @default(uuid(7)) @db.Uuid
   template          EmailTemplate
   toEmail           String        @map("to_email") @db.VarChar(160)
@@ -990,14 +1151,16 @@ model EmailOutbox {
   lastError         String?       @map("last_error") @db.VarChar(1000)
   providerMessageId String?       @map("provider_message_id") @db.VarChar(100)
   /// Unique per logical email, e.g. "attendance-day:<studentId>:<sessionDate>" (B11)
-  idempotencyKey    String        @unique @map("idempotency_key") @db.VarChar(200)
+  idempotencyKey    String        @map("idempotency_key") @db.VarChar(200)
   siteId            String?       @map("site_id") @db.Uuid
   relatedEntity     String?       @map("related_entity") @db.VarChar(40)
   relatedId         String?       @map("related_id") @db.Uuid
   sentAt            DateTime?     @map("sent_at") @db.Timestamptz(3)
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  academy           Academy       @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([academyId, idempotencyKey])
   @@index([status, nextAttemptAt])
   @@index([status, sentAt])
   @@map("email_outbox")
@@ -1007,15 +1170,18 @@ model EmailOutbox {
 /// were skipped (sheet, row, code: never personal data) and the ids created. The same file
 /// (sha256) is never applied twice. Raw SQL: sha256 format CHECK, RLS.
 model ImportBatch {
+  academyId   String   @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id          String   @id @default(uuid(7)) @db.Uuid
   fileName    String   @map("file_name") @db.VarChar(200)
-  sha256      String   @unique @db.Char(64)
+  sha256      String   @db.Char(64)
   createdById String?  @map("created_by_id") @db.Uuid
   summary     Json
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  createdBy User? @relation("ImportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy User?   @relation("ImportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  academy   Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([academyId, sha256])
   @@index([createdAt])
   @@map("import_batches")
 }
@@ -1023,6 +1189,7 @@ model ImportBatch {
 /// B17: every license signed by GafdaTec that was activated here (UI or LICENSE_TOKEN at boot).
 /// The current one is the newest `issued_at` (anti-rollback). Raw SQL: CHECKs, RLS.
 model SubscriptionLicense {
+  academyId              String           @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id                     String           @id @default(uuid(7)) @db.Uuid
   licenseId              String           @unique @map("license_id") @db.Uuid
   instanceId             String           @map("instance_id") @db.VarChar(64)
@@ -1042,16 +1209,20 @@ model SubscriptionLicense {
   activatedById          String?          @map("activated_by") @db.Uuid
   activatedAt            DateTime         @default(now()) @map("activated_at") @db.Timestamptz(3)
 
-  activatedBy User? @relation("LicenseActivator", fields: [activatedById], references: [id], onDelete: SetNull)
+  activatedBy User?   @relation("LicenseActivator", fields: [activatedById], references: [id], onDelete: SetNull)
+  academy     Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([issuedAt(sort: Desc)])
   @@map("subscription_licenses")
 }
 
-/// B17: singleton (id = 1, CHECK) created by the migration; the trial counts from it.
+/// B17: one row per academy (B38: was the singleton id = 1), created with the academy
+/// (trigger on `academies`); the trial counts from it.
 model SubscriptionState {
-  id             Int      @id @default(1) @db.SmallInt
+  academyId      String   @id @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   trialStartedAt DateTime @default(now()) @map("trial_started_at") @db.Timestamptz(3)
+  academy        Academy  @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("subscription_state")
 }
@@ -1070,10 +1241,11 @@ model PlanCatalogState {
   @@map("plan_catalog_state")
 }
 
-/// B17 (decisions 37–38): singleton (id = 1, CHECK) with the academy that signs with Gafda.
+/// B17 (decisions 37–38): one row per academy (B38: was the singleton id = 1) with the party
+/// that signs with Gafda.
 /// Raw SQL: CHECKs by customer type, RLS.
 model AcademyProfile {
-  id                           Int          @id @default(1) @db.SmallInt
+  academyId                    String       @id @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   customerType                 CustomerType @map("customer_type")
   legalName                    String       @map("legal_name") @db.VarChar(200)
   documentType                 LegalIdType  @map("document_type")
@@ -1087,22 +1259,25 @@ model AcademyProfile {
   updatedAt                    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   updatedById                  String?      @map("updated_by") @db.Uuid
 
-  updatedBy User? @relation("AcademyProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedBy User?   @relation("AcademyProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  academy   Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("academy_profile")
 }
 
-/// B37 (decision 75): singleton (id = 1, CHECK) with the academy's WhatsApp debt reminder
+/// B37 (decision 75): one row per academy (B38: was the singleton id = 1, created with the
+/// academy by a trigger) with its WhatsApp debt reminder
 /// template and payment methods. `template` null = the default of `@alq/shared`.
 /// Raw SQL: CHECKs, RLS, the row.
 model WhatsappSettings {
-  id             Int       @id @default(1) @db.SmallInt
+  academyId      String    @id @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   template       String?   @db.VarChar(1000)
   paymentMethods String    @default("") @map("payment_methods") @db.VarChar(300)
   updatedAt      DateTime? @map("updated_at") @db.Timestamptz(3)
   updatedById    String?   @map("updated_by") @db.Uuid
 
-  updatedBy User? @relation("WhatsappSettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedBy User?   @relation("WhatsappSettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  academy   Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("whatsapp_settings")
 }
@@ -1111,6 +1286,7 @@ model WhatsappSettings {
 /// (counter per charge). Append-only (trigger); ids only, no phone or text.
 /// Raw SQL: trigger, RLS.
 model ChargeReminder {
+  academyId  String          @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id         String          @id @default(uuid(7)) @db.Uuid
   chargeId   String          @map("charge_id") @db.Uuid
   studentId  String          @map("student_id") @db.Uuid
@@ -1127,8 +1303,10 @@ model ChargeReminder {
   site     Site      @relation(fields: [siteId], references: [id], onDelete: Restrict)
   guardian Guardian? @relation(fields: [guardianId], references: [id], onDelete: SetNull)
   sentBy   User?     @relation("ChargeReminderSender", fields: [sentById], references: [id], onDelete: SetNull)
+  academy  Academy   @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([chargeId, clientRef])
+  @@index([academyId])
   @@index([studentId, createdAt])
   @@index([siteId, createdAt])
   @@map("charge_reminders")
@@ -1138,6 +1316,7 @@ model ChargeReminder {
 /// audit_logs): text snapshot, its SHA-256, the profile at that moment, who and when; IP and
 /// user agent only as SHA-256. Raw SQL: CHECKs, trigger, RLS.
 model LegalAcceptance {
+  academyId       String   @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id              String   @id @default(uuid(7)) @db.Uuid
   documentId      String   @map("document_id") @db.VarChar(20)
   version         String   @db.VarChar(10)
@@ -1151,8 +1330,10 @@ model LegalAcceptance {
   userAgentSha256 String?  @map("user_agent_sha256") @db.Char(64)
   acceptedAt      DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
 
-  user User @relation("LegalAcceptor", fields: [userId], references: [id], onDelete: Restrict)
+  user    User    @relation("LegalAcceptor", fields: [userId], references: [id], onDelete: Restrict)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([documentId, acceptedAt(sort: Desc)])
   @@map("legal_acceptances")
 }
@@ -1161,6 +1342,7 @@ model LegalAcceptance {
 /// to accept a new version count from here, never from a date before the deploy) and, for the
 /// privacy policy, when the guardians were told about the new version.
 model LegalPublication {
+  academyId          String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   documentId         String    @map("document_id") @db.VarChar(20)
   version            String    @db.VarChar(10)
   effectiveFrom      DateTime  @map("effective_from") @db.Date
@@ -1169,8 +1351,9 @@ model LegalPublication {
   /// seen by an installation is marked at once: nothing changed for the families).
   familiesNotifiedAt DateTime? @map("families_notified_at") @db.Timestamptz(3)
   familiesNotified   Int?      @map("families_notified")
+  academy            Academy   @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@id([documentId, version])
+  @@id([academyId, documentId, version])
   @@map("legal_publications")
 }
 
@@ -1178,6 +1361,7 @@ model LegalPublication {
 /// (plus the `welcome` / `checklist` flags). UI state, no personal data: never audited and never
 /// deleted by the app ("Reiniciar guías" sets every row back to PENDING).
 model UserOnboarding {
+  academyId String           @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   userId    String           @map("user_id") @db.Uuid
   tourKey   String           @map("tour_key") @db.VarChar(40)
   /// Catalog version the row was saved for (an older one counts as PENDING).
@@ -1188,14 +1372,17 @@ model UserOnboarding {
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([userId, tourKey])
+  @@index([academyId])
   @@map("user_onboarding")
 }
 
 /// Append-only audit trail. Never updated or deleted by the app.
 model AuditLog {
+  academyId String      @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
   id        String      @id @default(uuid(7)) @db.Uuid
   actorId   String?     @map("actor_id") @db.Uuid
   actorRole UserRole?   @map("actor_role")
@@ -1209,8 +1396,10 @@ model AuditLog {
   userAgent String?     @map("user_agent") @db.VarChar(300)
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([academyId])
   @@index([entity, entityId])
   @@index([siteId, createdAt])
   @@index([actorId, createdAt])

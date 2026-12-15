@@ -107,7 +107,7 @@ export class ManualAttendanceService {
 
     const row = await db.$transaction(async (tx) => {
       await lockStudentAttendance(tx, student.id);
-      const replay = await tx.attendance.findUnique({
+      const replay = await tx.attendance.findFirst({
         where: { clientRef: input.clientRef },
         select: ATTENDANCE_SELECT,
       });

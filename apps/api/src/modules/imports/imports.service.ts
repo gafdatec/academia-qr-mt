@@ -111,7 +111,7 @@ export class ImportsService {
             detail: 'The file is not the one of the preview: preview it again.',
           });
         }
-        if (await tx.importBatch.findUnique({ where: { sha256: plan.file.sha256 } })) {
+        if (await tx.importBatch.findFirst({ where: { sha256: plan.file.sha256 } })) {
           throw alreadyApplied();
         }
         if (!hasWork(plan)) {

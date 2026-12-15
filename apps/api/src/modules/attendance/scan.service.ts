@@ -212,7 +212,7 @@ export class ScanService {
     clientRef: string,
     studentId: string,
   ): Promise<AttendanceRow | null> {
-    const row = await db.attendance.findUnique({ where: { clientRef }, select: ATTENDANCE_SELECT });
+    const row = await db.attendance.findFirst({ where: { clientRef }, select: ATTENDANCE_SELECT });
     if (row && row.studentId !== studentId) throw clientRefConflict();
     return row;
   }

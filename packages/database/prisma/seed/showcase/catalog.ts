@@ -24,7 +24,7 @@ export interface ShowcaseCatalog {
 const REGULAR_PLAN = 'Mensualidad regular';
 
 async function baseSite(tx: Tx, code: 'LIM-01' | 'LIM-02'): Promise<SiteInfo> {
-  const site = await tx.site.findUnique({ where: { code }, select: { id: true } });
+  const site = await tx.site.findFirst({ where: { code }, select: { id: true } });
   const plan = site
     ? await tx.feePlan.findUnique({
         where: { siteId_name: { siteId: site.id, name: REGULAR_PLAN } },

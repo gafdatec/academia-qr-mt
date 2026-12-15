@@ -160,7 +160,7 @@ export class OfflineSyncService {
         student: out.payment.student,
       };
     }
-    const existed = await this.prisma.client.attendance.findUnique({
+    const existed = await this.prisma.client.attendance.findFirst({
       where: { clientRef: cmd.clientRef },
       select: { id: true },
     });

@@ -34,7 +34,7 @@ export async function runSeed(prisma: PrismaClient, opts: SeedOptions): Promise<
       const adminCreated = await seedSystemAdmin(tx, opts, adminHash);
       let demoCreated = false;
       if (demoHash) {
-        const existing = await tx.site.findUnique({
+        const existing = await tx.site.findFirst({
           where: { code: DEMO_SITE_CODES[0] },
           select: { id: true },
         });
@@ -51,7 +51,7 @@ export async function runSeed(prisma: PrismaClient, opts: SeedOptions): Promise<
 
 async function seedSystemAdmin(tx: Tx, opts: SeedOptions, passwordHash: string): Promise<boolean> {
   const email = opts.adminEmail.trim().toLowerCase();
-  const existing = await tx.user.findUnique({ where: { username: email }, select: { role: true } });
+  const existing = await tx.user.findFirst({ where: { username: email }, select: { role: true } });
   if (existing) {
     if (existing.role !== 'SYSTEM_ADMIN') {
       throw new Error(`seed: user ${email} already exists with role ${existing.role}`);
@@ -89,7 +89,7 @@ export async function seedDemo(
   }
 
   // In-app notification for the guardian portal account (Valentina's fee is due soon).
-  const rosa = await tx.user.findUnique({
+  const rosa = await tx.user.findFirst({
     where: { username: DEMO_GUARDIANS.rosa.email },
     select: { id: true },
   });

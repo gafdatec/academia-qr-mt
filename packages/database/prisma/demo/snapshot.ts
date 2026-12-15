@@ -1,7 +1,9 @@
 // B34 · What the demo keeps from the development database: the system admin (same login and
 // password hash), the academy's legal profile, the license in force, the plan catalog and the
 // admin's latest acceptance of each legal document. Nothing else crosses over.
+// B38: also the academy row (dedicated deployment: the only one), with the same id.
 import type {
+  Academy,
   AcademyProfile,
   LegalAcceptance,
   LegalPublication,
@@ -15,6 +17,7 @@ import type {
 import type { Tx } from '../seed/types.js';
 
 export interface DemoSnapshot {
+  academy: Academy;
   admin: User;
   profile: AcademyProfile | null;
   license: SubscriptionLicense | null;
@@ -29,7 +32,13 @@ export async function readSnapshot(
   adminEmail: string,
 ): Promise<DemoSnapshot> {
   const username = adminEmail.trim().toLowerCase();
-  const admin = await source.user.findUnique({ where: { username } });
+  // B38: the development database is a dedicated deployment (one academy).
+  const academies = await source.academy.findMany({ take: 2 });
+  const academy = academies[0];
+  if (!academy || academies.length > 1) {
+    throw new Error('demo: the development database must have exactly one academy');
+  }
+  const admin = await source.user.findFirst({ where: { academyId: academy.id, username } });
   if (admin?.role !== 'SYSTEM_ADMIN' || admin.deletedAt) {
     throw new Error(`demo: ${username} is not an active system admin of the development database`);
   }
@@ -40,10 +49,11 @@ export async function readSnapshot(
   const latest = new Map<string, LegalAcceptance>();
   for (const a of all) if (!latest.has(a.documentId)) latest.set(a.documentId, a);
   return {
+    academy,
     admin,
-    profile: await source.academyProfile.findUnique({ where: { id: 1 } }),
+    profile: await source.academyProfile.findUnique({ where: { academyId: academy.id } }),
     license: await source.subscriptionLicense.findFirst({ orderBy: { issuedAt: 'desc' } }),
-    subscription: await source.subscriptionState.findUnique({ where: { id: 1 } }),
+    subscription: await source.subscriptionState.findUnique({ where: { academyId: academy.id } }),
     catalog: await source.planCatalogState.findUnique({ where: { id: 1 } }),
     publications: await source.legalPublication.findMany(),
     acceptances: [...latest.values()].sort(
@@ -70,7 +80,7 @@ export const DEMO_CONTACT = {
   representativeDocumentNumber: '10000000',
 } as const;
 
-type DemoProfile = Omit<AcademyProfile, 'id' | 'updatedAt' | 'updatedById'>;
+type DemoProfile = Omit<AcademyProfile, 'academyId' | 'updatedAt' | 'updatedById'>;
 
 export function demoProfile(profile: AcademyProfile, academyName?: string): DemoProfile {
   const company = profile.customerType === 'COMPANY';
@@ -93,7 +103,22 @@ export async function restoreSnapshot(
   snap: DemoSnapshot,
   opts: RestoreOptions,
 ): Promise<void> {
-  const { admin } = snap;
+  const { academy, admin } = snap;
+  // B38: the academy first (its trigger creates subscription_state and whatsapp_settings).
+  await tx.academy.create({
+    data: {
+      id: academy.id,
+      slug: academy.slug,
+      name: opts.academyName?.trim() || academy.name,
+      status: academy.status,
+      plan: academy.plan,
+      studentLimit: academy.studentLimit,
+      trialEndsAt: academy.trialEndsAt,
+      paidUntil: academy.paidUntil,
+      sport: academy.sport,
+      createdAt: academy.createdAt,
+    },
+  });
   await tx.user.create({
     data: {
       id: admin.id,
@@ -113,7 +138,12 @@ export async function restoreSnapshot(
   if (snap.license) {
     await tx.subscriptionLicense.create({ data: { ...snap.license, activatedById: admin.id } });
   }
-  if (snap.subscription) await tx.subscriptionState.create({ data: snap.subscription });
+  if (snap.subscription) {
+    await tx.subscriptionState.update({
+      where: { academyId: academy.id },
+      data: { trialStartedAt: snap.subscription.trialStartedAt },
+    });
+  }
   if (snap.catalog) await tx.planCatalogState.create({ data: snap.catalog });
   if (snap.publications.length > 0)
     await tx.legalPublication.createMany({ data: snap.publications });

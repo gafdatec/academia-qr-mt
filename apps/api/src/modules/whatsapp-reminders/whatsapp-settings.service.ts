@@ -1,3 +1,4 @@
+import { currentAcademyId } from '@alq/database';
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
   type WhatsappSettingsDto,
@@ -42,7 +43,8 @@ export class WhatsappSettingsService {
   ) {}
 
   async get(db: Tx | PrismaService['client'] = this.prisma.client): Promise<WhatsappSettingsDto> {
-    return toDto(await db.whatsappSettings.findUnique({ where: { id: 1 }, select: SELECT }));
+    const academyId = await currentAcademyId(db);
+    return toDto(await db.whatsappSettings.findUnique({ where: { academyId }, select: SELECT }));
   }
 
   async save(
@@ -51,7 +53,8 @@ export class WhatsappSettingsService {
     meta: RequestMeta,
   ): Promise<WhatsappSettingsDto> {
     return this.prisma.client.$transaction(async (tx) => {
-      const before = await tx.whatsappSettings.findUnique({ where: { id: 1 }, select: SELECT });
+      const academyId = await currentAcademyId(tx);
+      const before = await tx.whatsappSettings.findUnique({ where: { academyId }, select: SELECT });
       const data = {
         template: input.template,
         paymentMethods: input.paymentMethods,
@@ -59,8 +62,8 @@ export class WhatsappSettingsService {
         updatedById: ctx.userId,
       };
       const after = await tx.whatsappSettings.upsert({
-        where: { id: 1 },
-        create: { id: 1, ...data },
+        where: { academyId },
+        create: { academyId, ...data },
         update: data,
         select: SELECT,
       });
@@ -70,7 +73,7 @@ export class WhatsappSettingsService {
         {
           action: 'UPDATE',
           entity: 'whatsapp_settings',
-          entityId: '1',
+          entityId: academyId,
           // Academy texts (template, its own payment accounts): no family data.
           before: {
             template: before?.template ?? null,

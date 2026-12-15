@@ -1,4 +1,4 @@
-import type { Prisma } from '@alq/database';
+import { currentAcademyId, type Prisma } from '@alq/database';
 import {
   type AcademyProfileDto,
   type AcademyProfileInput,
@@ -64,8 +64,9 @@ export class AcademyProfileService {
   ) {}
 
   async get(full: boolean): Promise<{ profile: AcademyProfileDto | null }> {
-    const row = await this.prisma.client.academyProfile.findUnique({
-      where: { id: 1 },
+    const db = this.prisma.client;
+    const row = await db.academyProfile.findUnique({
+      where: { academyId: await currentAcademyId(db) },
       select: SELECT,
     });
     return { profile: row ? toDto(row, full) : null };
@@ -91,10 +92,11 @@ export class AcademyProfileService {
       updatedById: ctx.userId,
     };
     const row = await this.prisma.client.$transaction(async (tx) => {
-      const before = await tx.academyProfile.findUnique({ where: { id: 1 }, select: SELECT });
+      const academyId = await currentAcademyId(tx);
+      const before = await tx.academyProfile.findUnique({ where: { academyId }, select: SELECT });
       const saved = await tx.academyProfile.upsert({
-        where: { id: 1 },
-        create: { id: 1, ...data },
+        where: { academyId },
+        create: { academyId, ...data },
         update: data,
         select: SELECT,
       });
@@ -106,7 +108,7 @@ export class AcademyProfileService {
           {
             action: before ? 'UPDATE' : 'CREATE',
             entity: 'academy_profile',
-            entityId: '1',
+            entityId: academyId,
             before: before ? diff.before : null,
             after: diff.after,
           },

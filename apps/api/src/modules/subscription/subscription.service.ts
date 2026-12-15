@@ -1,4 +1,4 @@
-import type { Prisma } from '@alq/database';
+import { currentAcademyId, type Prisma } from '@alq/database';
 import {
   type ComputedState,
   computeSubscriptionState,
@@ -125,8 +125,9 @@ export class SubscriptionService {
   }
 
   async load(db: Db = this.prisma.client): Promise<SubscriptionSnapshot> {
+    const academyId = await currentAcademyId(db);
     const [state, license, first] = await Promise.all([
-      db.subscriptionState.findUnique({ where: { id: 1 }, select: { trialStartedAt: true } }),
+      db.subscriptionState.findUnique({ where: { academyId }, select: { trialStartedAt: true } }),
       currentLicense(db),
       db.subscriptionLicense.findFirst({
         orderBy: { activatedAt: 'asc' },

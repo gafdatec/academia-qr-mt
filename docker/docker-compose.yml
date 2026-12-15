@@ -1,5 +1,5 @@
 # Local development only. Run from the repo root: pnpm db:up / db:down / db:ps / db:logs
-name: academia-qr
+name: ${COMPOSE_PROJECT_NAME:-academia-qr}
 
 services:
   postgres:

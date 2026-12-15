@@ -212,7 +212,7 @@ export class PaymentsService {
     clientRef: string,
     studentId: string,
   ): Promise<PaymentRow | null> {
-    const row = await db.payment.findUnique({ where: { clientRef }, select: PAYMENT_SELECT });
+    const row = await db.payment.findFirst({ where: { clientRef }, select: PAYMENT_SELECT });
     if (row && row.studentId !== studentId) throw clientRefConflict();
     return row;
   }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { PrismaClient } from '@alq/database';
+import { currentAcademyId, type PrismaClient } from '@alq/database';
 import {
   addDaysIso,
   BRAND,
@@ -24,7 +24,10 @@ import { Clock } from '../../infra/clock/clock.js';
 import { LEGAL_CATALOG_TOKEN, LEGAL_PARAMS_TOKEN } from './legal.tokens.js';
 import { acceptableSince, firstSeenDates } from './legal-publications.js';
 
-type Db = Pick<PrismaClient, 'academyProfile' | 'legalAcceptance' | 'legalPublication'>;
+type Db = Pick<
+  PrismaClient,
+  '$queryRaw' | 'academyProfile' | 'legalAcceptance' | 'legalPublication'
+>;
 
 export const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
@@ -63,7 +66,7 @@ export class LegalDocumentsService {
 
   async profile(db: Db): Promise<(LegalProfileData & { updatedAt: Date }) | null> {
     return db.academyProfile.findUnique({
-      where: { id: 1 },
+      where: { academyId: await currentAcademyId(db) },
       select: {
         customerType: true,
         legalName: true,
