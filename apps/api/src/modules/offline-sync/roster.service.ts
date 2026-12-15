@@ -15,7 +15,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { DevicesService } from '../devices/devices.service.js';
 import { SCHEDULE_ORDER, SCHEDULE_SELECT, toScheduleDto } from '../groups/groups.mapper.js';
 import { fromDbDate, iso } from '../people/people.mapper.js';
-import { QrSigner } from '../qr/qr-signer.js';
+import { QrVerifier } from '../qr/qr-verifier.js';
 
 const ROSTER_STUDENT_SELECT = {
   id: true,
@@ -79,7 +79,7 @@ export class RosterService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly devices: DevicesService,
-    private readonly signer: QrSigner,
+    private readonly verifier: QrVerifier,
     private readonly clock: Clock,
   ) {}
 
@@ -151,7 +151,7 @@ export class RosterService {
         schedules: g.schedules.map(toScheduleDto),
       })),
       debts,
-      qrKey: this.signer.publicKeyInfo,
+      qrKey: await this.verifier.publicKeys(),
     };
   }
 

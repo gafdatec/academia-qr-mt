@@ -1,6 +1,9 @@
-import { BRAND, legalDate, RETENTION_POLICY } from '@alq/shared';
-import { Injectable, Logger } from '@nestjs/common';
+import { legalDate, RETENTION_POLICY } from '@alq/shared';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { APP_CONFIG } from '../../infra/config/config.module.js';
+import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { academyName } from '../../infra/prisma/academy-name.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { Cutoffs, Tx } from './retention.db.js';
 
@@ -18,6 +21,7 @@ export class RetentionNotices {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   /** Students that would be announced now. */
@@ -79,10 +83,13 @@ export class RetentionNotices {
         template: 'RETENTION_NOTICE' as const,
         toEmail: a.email ?? '',
         toName: `${a.firstName} ${a.lastName}`.slice(0, 160),
-        subject: `${BRAND.name}: datos por anonimizar el ${legalDate(on)}`.slice(0, 200),
+        subject: `${academyName(this.config)}: datos por anonimizar el ${legalDate(on)}`.slice(
+          0,
+          200,
+        ),
         payload: {
           firstName: a.firstName.slice(0, 120),
-          academyName: BRAND.name.slice(0, 120),
+          academyName: academyName(this.config).slice(0, 120),
           students,
           anonymizeOn: on,
           studentYears: RETENTION_POLICY.studentYears,

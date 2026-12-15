@@ -1,6 +1,5 @@
 import { currentAcademyScope } from '@alq/database';
 import {
-  BRAND,
   LEGAL_PARAMS,
   type LicenseHistoryItemDto,
   PRICES_INCLUDE_IGV,
@@ -10,6 +9,7 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
+import { academyName } from '../../infra/prisma/academy-name.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { PlanCatalogService } from './plan-catalog.service.js';
 import { SubscriptionService } from './subscription.service.js';
@@ -64,7 +64,7 @@ export class SubscriptionDetailService {
       salesContact: salesContact(
         this.config.SALES_CONTACT_WHATSAPP ?? null,
         this.config.SALES_CONTACT_EMAIL ?? null,
-        BRAND.name,
+        academyName(this.config),
         instanceId,
       ),
       provider: { legalName: LEGAL_PARAMS.provider.legalName, ruc: LEGAL_PARAMS.provider.ruc },

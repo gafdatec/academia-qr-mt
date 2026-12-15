@@ -3,11 +3,11 @@ import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from 
 import { Reflector } from '@nestjs/core';
 import type { AcademyRequest } from '../../infra/prisma/academy-context.middleware.js';
 import { AppException } from '../errors/app.exception.js';
-import { WITHOUT_ACADEMY_KEY } from './decorators.js';
+import { POOL_JOB_KEY, WITHOUT_ACADEMY_KEY } from './decorators.js';
 
 /**
  * Global guard #1 (B40): a route needs the academy of its subdomain unless `@WithoutAcademy()`
- * (health). Unknown, invalid, missing and being-deleted subdomains answer the same 404; a
+ * (health) or a `@PoolJob()` called without any subdomain (B41). Unknown, invalid, missing and being-deleted subdomains answer the same 404; a
  * database failure answers 503, never 404.
  */
 @Injectable()
@@ -19,7 +19,13 @@ export class AcademyGuard implements CanActivate {
     const targets = [context.getHandler(), context.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(WITHOUT_ACADEMY_KEY, targets)) return true;
     const { academyMissing } = context.switchToHttp().getRequest<AcademyRequest>();
-    if (academyMissing === 'unknown') {
+    if (
+      academyMissing === 'absent' &&
+      this.reflector.getAllAndOverride<boolean>(POOL_JOB_KEY, targets)
+    ) {
+      return true;
+    }
+    if (academyMissing === 'unknown' || academyMissing === 'absent') {
       throw new AppException(HttpStatus.NOT_FOUND, 'ACADEMY_NOT_FOUND', {
         detail: 'There is no academy at this address.',
       });

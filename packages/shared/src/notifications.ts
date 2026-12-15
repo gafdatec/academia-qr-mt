@@ -127,6 +127,21 @@ export interface EmailStatsDto {
   provider: string;
 }
 
+/**
+ * B41 · `POST /cron/<job>` of a pool without `X-Academy`: the job ran for every academy that
+ * still needed it. `academiesPending` > 0 (time budget) or `academiesFailed` > 0: call it again,
+ * what is done is skipped (docker/ops/ops.sh does).
+ */
+export interface PoolRunResultDto {
+  scope: 'pool';
+  job: string;
+  academiesDone: number;
+  academiesFailed: number;
+  academiesPending: number;
+  /** Sum of every count of the academies' results. */
+  totals: Record<string, number>;
+}
+
 export interface EmailDispatchResultDto {
   claimed: number;
   sent: number;

@@ -8,7 +8,11 @@ import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { detectImageType, EXTENSION_BY_TYPE } from '../../infra/storage/image.js';
-import { type ObjectStorage, PHOTO_STORAGE } from '../../infra/storage/object-storage.js';
+import {
+  academyObjectKey,
+  type ObjectStorage,
+  PHOTO_STORAGE,
+} from '../../infra/storage/object-storage.js';
 import { AuditService } from '../audit/audit.service.js';
 import { hasImageConsent, lockStudent, studentNotFound, type Tx } from '../people/people.db.js';
 import { studentVisibleWhere } from '../people/people-scope.js';
@@ -17,7 +21,7 @@ const invalidImage = (detail: string) =>
   new AppException(HttpStatus.BAD_REQUEST, 'INVALID_IMAGE', { detail });
 
 /**
- * Student photo in the PRIVATE bucket (`students/<id>/<uuid>.<ext>`). Upload needs the image
+ * Student photo in the PRIVATE bucket (`academies/<academy>/students/<id>/<uuid>.<ext>`, B41). Upload needs the image
  * consent of a live guardian; reads are short-lived signed URLs for whoever may see the
  * student (staff in scope, their guardians, the student).
  */
@@ -43,7 +47,7 @@ export class StudentPhotoService {
     const bytes = body as Buffer;
     // Fail fast before touching the storage (the transaction checks again under lock).
     await this.prisma.client.$transaction((tx) => this.assertCanHavePhoto(tx, ctx, id));
-    const key = `students/${id}/${randomUUID()}.${EXTENSION_BY_TYPE[type]}`;
+    const key = academyObjectKey(`students/${id}/${randomUUID()}.${EXTENSION_BY_TYPE[type]}`);
     await this.storage.put(key, bytes, type);
     let previous: string | null;
     try {

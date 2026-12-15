@@ -22,7 +22,7 @@ import { Ctx, Permission } from '../../common/auth/decorators.js';
 import { requestMeta } from '../../common/auth/request-meta.js';
 import { RateLimit } from '../../common/rate-limit/rate-limit.guard.js';
 import { QrService } from './qr.service.js';
-import { QrSigner } from './qr-signer.js';
+import { QrVerifier } from './qr-verifier.js';
 
 const uuid = () => new ParseUUIDPipe();
 
@@ -57,11 +57,11 @@ export class StudentQrController {
 /** Public key of the QR signature (not secret, but only served to signed-in users). */
 @Controller('qr')
 export class QrKeyController {
-  constructor(private readonly signer: QrSigner) {}
+  constructor(private readonly verifier: QrVerifier) {}
 
   @Get('public-key')
   @Permission('qr', 'read')
-  publicKey(): QrPublicKeyDto {
-    return this.signer.publicKeyInfo;
+  publicKey(): Promise<QrPublicKeyDto> {
+    return this.verifier.publicKeys();
   }
 }

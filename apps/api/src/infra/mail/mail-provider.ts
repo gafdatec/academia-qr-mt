@@ -7,6 +7,13 @@ export interface OutgoingEmail {
   subject: string;
   html: string;
   text: string;
+  /** B41: sender and Reply-To of the academy (pool). Absent = the ones of the installation. */
+  sender?: MailSender;
+}
+
+export interface MailSender {
+  from: { email: string; name: string };
+  replyTo?: string;
 }
 
 export interface MailProvider {

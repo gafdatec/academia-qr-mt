@@ -21,6 +21,7 @@ import {
   type PaymentResultDto,
   type PaymentVoidData,
   PaymentVoidSchema,
+  type PoolRunResultDto,
   type StudentAccountDto,
 } from '@alq/shared';
 import {
@@ -42,11 +43,12 @@ import {
 import type { Request, Response } from 'express';
 import type { AccessContext } from '../../common/auth/access-context.js';
 import { assertCronSecret } from '../../common/auth/cron-auth.js';
-import { Ctx, Permission, Public, RequireSite } from '../../common/auth/decorators.js';
+import { Ctx, Permission, PoolJob, Public, RequireSite } from '../../common/auth/decorators.js';
 import { requestMeta } from '../../common/auth/request-meta.js';
 import { RateLimit } from '../../common/rate-limit/rate-limit.guard.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
+import { AcademyJobs } from '../../infra/prisma/academy-jobs.service.js';
 import { BillingCronService } from './billing-cron.service.js';
 import { BillingQueryService } from './billing-query.service.js';
 import { ChargesService } from './charges.service.js';
@@ -241,15 +243,17 @@ export class DebtRemindersController {
 export class CronController {
   constructor(
     private readonly billing: BillingCronService,
+    private readonly jobs: AcademyJobs,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   @Post('billing')
   @Public()
+  @PoolJob()
   @HttpCode(HttpStatus.OK)
   @RateLimit({ name: 'cron', limit: 30, windowSeconds: 900 })
-  run(@Req() req: Request): Promise<BillingRunResultDto> {
+  run(@Req() req: Request): Promise<BillingRunResultDto | PoolRunResultDto> {
     assertCronSecret(this.config, req.headers.authorization, 'cron/billing');
-    return this.billing.run();
+    return this.jobs.run('billing', () => this.billing.run());
   }
 }

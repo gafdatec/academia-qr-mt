@@ -7,11 +7,14 @@ import {
   type WhatsappReminderResultDto,
   whatsappUrl,
 } from '@alq/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { type AccessContext, scopeWhere } from '../../common/auth/access-context.js';
 import type { RequestMeta } from '../../common/auth/request-meta.js';
 import { AppException } from '../../common/errors/app.exception.js';
 import { Clock } from '../../infra/clock/clock.js';
+import { APP_CONFIG } from '../../infra/config/config.module.js';
+import type { AppConfig } from '../../infra/config/env.schema.js';
+import { academyName } from '../../infra/prisma/academy-name.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { cents } from '../billing/billing.db.js';
@@ -43,6 +46,7 @@ export class WhatsappRemindersService {
     private readonly audit: AuditService,
     private readonly settings: WhatsappSettingsService,
     private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   private today(): string {
@@ -86,6 +90,7 @@ export class WhatsappRemindersService {
     const message = renderWhatsappMessage(
       settings.template,
       messageValues({
+        academyName: academyName(this.config),
         guardianFirstName: chosen?.firstName ?? '',
         studentFirstName: student.firstName,
         studentLastName: student.lastName,

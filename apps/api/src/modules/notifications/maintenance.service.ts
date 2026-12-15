@@ -1,4 +1,4 @@
-import { AUTH_POLICY, type MaintenanceRunResultDto } from '@alq/shared';
+import { AUTH_POLICY, type CatalogRefreshResult, type MaintenanceRunResultDto } from '@alq/shared';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { DeletedPhotoPurger } from '../students/deleted-photo-purger.js';
@@ -33,7 +33,25 @@ export class MaintenanceService {
     private readonly licenses: LicenseDeliveryService,
   ) {}
 
+  /** One academy, catalog and license included (dedicated installation). */
   async run(): Promise<MaintenanceRunResultDto> {
+    const counts = await this.housekeeping();
+    const catalog = await this.refreshCatalog();
+    const license = await this.licenses.check().catch((): MaintenanceRunResultDto['license'] => ({
+      result: 'UNAVAILABLE',
+      licenseId: null,
+      code: null,
+      acknowledged: false,
+    }));
+    return { ...counts, catalog, license };
+  }
+
+  refreshCatalog(): Promise<CatalogRefreshResult> {
+    return this.catalog.refresh();
+  }
+
+  /** The rows and photos of the current academy (B41: what a pool repeats per academy). */
+  async housekeeping(): Promise<Omit<MaintenanceRunResultDto, 'catalog' | 'license'>> {
     const db = this.prisma.client;
     const ttl = AUTH_POLICY.passwordResetTtlMinutes;
     // A reset email still waiting after its link expired is pointless: cancel it.
@@ -61,13 +79,6 @@ export class MaintenanceService {
               AND read_at < now() - make_interval(days => ${RETENTION.readNotificationsDays}::int))
           OR created_at < now() - make_interval(days => ${RETENTION.unreadNotificationsDays}::int)`;
     const deletedStudentPhotosRemoved = await this.photos.purge();
-    const catalog = await this.catalog.refresh();
-    const license = await this.licenses.check().catch((): MaintenanceRunResultDto['license'] => ({
-      result: 'UNAVAILABLE',
-      licenseId: null,
-      code: null,
-      acknowledged: false,
-    }));
     return {
       resetLinksCleared,
       sessionsDeleted,
@@ -75,8 +86,6 @@ export class MaintenanceService {
       emailsDeleted,
       notificationsDeleted,
       deletedStudentPhotosRemoved,
-      catalog,
-      license,
     };
   }
 }

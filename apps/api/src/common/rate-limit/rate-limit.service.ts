@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { scopedKey } from '../../infra/redis/academy-key.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { MemoryRateStore } from './memory-store.js';
 
 export interface RateLimitRule {
-  /** Bucket name, e.g. "login". Keys: `rl:<name>:<identity>` (Redis prefix `alq:` is added). */
+  /** Bucket name, e.g. "login". Keys: `a:<academyId>:rl:<name>:<identity>` (+ Redis prefix). */
   name: string;
   limit: number;
   windowSeconds: number;
@@ -34,7 +35,8 @@ export class RateLimitService {
   constructor(private readonly redis: RedisService) {}
 
   async hit(rule: RateLimitRule, identity: string): Promise<RateLimitResult> {
-    const key = `rl:${rule.name}:${identity}`;
+    // B41: each academy of a pool has its own counters (also the fallback in memory).
+    const key = scopedKey(`rl:${rule.name}:${identity}`);
     const { count, ttlSeconds } = await this.increment(key, rule.windowSeconds);
     return {
       allowed: count <= rule.limit,

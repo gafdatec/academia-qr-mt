@@ -1,10 +1,11 @@
 import type { Prisma } from '@alq/database';
-import { BRAND, currentLegalTemplate, LEGAL_PAGE_PATHS, LegalRenderError } from '@alq/shared';
+import { currentLegalTemplate, LEGAL_PAGE_PATHS, LegalRenderError } from '@alq/shared';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { Clock } from '../../infra/clock/clock.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { academyName } from '../../infra/prisma/academy-name.js';
 import { academyUrl } from '../../infra/prisma/academy-url.js';
 import { DeploymentAcademy } from '../../infra/prisma/deployment-academy.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -42,8 +43,10 @@ export class LegalNotices implements OnApplicationBootstrap {
 
   /** Never stops the boot: the cron records the versions on its next run. */
   async onApplicationBootstrap(): Promise<void> {
+    // B41: in a pool the daily `reminders` job records them academy by academy.
+    if (this.config.TENANCY_MODE === 'pool') return;
     try {
-      // B39: outside a request → the deployment academy (B41: every academy).
+      // B39: outside a request → the deployment academy.
       await this.deployment.run(() => this.sync(this.documents.today()));
     } catch {
       this.logger.warn('could not record the legal document versions at boot');
@@ -132,7 +135,7 @@ export class LegalNotices implements OnApplicationBootstrap {
     t: ReturnType<typeof currentLegalTemplate>,
   ): Promise<void> {
     const privacyUrl = new URL(LEGAL_PAGE_PATHS.privacy, academyUrl(this.config)).href;
-    const subject = `${BRAND.name} actualizó su política de privacidad`.slice(0, 200);
+    const subject = `${academyName(this.config)} actualizó su política de privacidad`.slice(0, 200);
     await tx.emailOutbox.createMany({
       data: to.map((g) => ({
         template: 'LEGAL_PRIVACY_UPDATE' as const,
@@ -141,7 +144,7 @@ export class LegalNotices implements OnApplicationBootstrap {
         subject,
         payload: {
           guardianFirstName: g.firstName.slice(0, 120),
-          academyName: BRAND.name.slice(0, 120),
+          academyName: academyName(this.config).slice(0, 120),
           version: t.version,
           effectiveFrom: t.effectiveFrom,
           changes: [...t.changes],

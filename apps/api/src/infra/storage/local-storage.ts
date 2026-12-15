@@ -17,7 +17,8 @@ export class LocalObjectStorage implements ObjectStorage {
   constructor(
     rootDir: string,
     bucket: string,
-    private readonly appUrl: string,
+    /** Origin of the current academy (B41: the subdomain in a pool). */
+    private readonly appUrl: () => string,
     private readonly signer: LocalSigner,
   ) {
     this.root = resolve(rootDir, bucket);
@@ -36,7 +37,7 @@ export class LocalObjectStorage implements ObjectStorage {
   async signedUrl(key: string, ttlSeconds: number): Promise<string> {
     assertObjectKey(key);
     const token = this.signer.sign(key, Date.now() + ttlSeconds * 1000);
-    return `${this.appUrl.replace(/\/$/, '')}${API_PREFIX}/${LOCAL_FILES_ROUTE}/${token}`;
+    return `${this.appUrl().replace(/\/$/, '')}${API_PREFIX}/${LOCAL_FILES_ROUTE}/${token}`;
   }
 
   /** Bytes of a verified key, or null when the file does not exist. */

@@ -18,6 +18,8 @@ export interface AcademyScope {
   readonly academyId: string | null;
   /** Subdomain of the academy when the caller resolved it (B40, pool); null otherwise. */
   readonly slug: string | null;
+  /** Commercial name when the caller resolved it (B41, pool: emails, legal texts); else null. */
+  readonly name: string | null;
   /** Why there is no academy (only for global scopes). Shows up in errors and logs. */
   readonly globalReason: string | null;
 }
@@ -63,11 +65,16 @@ function runScoped<T>(scope: AcademyScope, fn: () => T): T {
 }
 
 /**
- * Runs `fn` for `academyId` (`slug`: its subdomain, needed by links in a pool). Nested scopes are
+ * Runs `fn` for `academyId` (`slug` and `name`: needed by links, emails and legal texts in a pool). Nested scopes are
  * allowed (e.g. a boot task per academy); the academy of a scope never changes.
  */
-export function runInAcademy<T>(academyId: string, fn: () => T, slug: string | null = null): T {
-  return runScoped({ academyId: normalize(academyId), slug, globalReason: null }, fn);
+export function runInAcademy<T>(
+  academyId: string,
+  fn: () => T,
+  slug: string | null = null,
+  name: string | null = null,
+): T {
+  return runScoped({ academyId: normalize(academyId), slug, name, globalReason: null }, fn);
 }
 
 /**
@@ -77,7 +84,7 @@ export function runInAcademy<T>(academyId: string, fn: () => T, slug: string | n
  */
 export function runGlobal<T>(reason: string, fn: () => T): T {
   if (!reason.trim()) throw new AcademyContextError('runGlobal needs a reason');
-  return runScoped({ academyId: null, slug: null, globalReason: reason }, fn);
+  return runScoped({ academyId: null, slug: null, name: null, globalReason: reason }, fn);
 }
 
 /** The current scope (read-only view) or undefined outside any scope. */
@@ -111,5 +118,7 @@ export function setTestFallbackAcademy(academyId: string | null): void {
     throw new AcademyContextError('setTestFallbackAcademy is only available in tests');
   }
   testFallback =
-    academyId === null ? null : { academyId: normalize(academyId), slug: null, globalReason: null };
+    academyId === null
+      ? null
+      : { academyId: normalize(academyId), slug: null, name: null, globalReason: null };
 }

@@ -1,10 +1,11 @@
 import { addDaysIso, type DebtSummaryDto } from '@alq/shared';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { academyKey } from '../../infra/redis/academy-key.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 
 const TTL_SECONDS = 600;
-const key = (studentId: string) => `debt:${studentId}`;
+const key = (studentId: string) => academyKey(`debt:${studentId}`);
 
 interface Cached {
   cutoff: string;

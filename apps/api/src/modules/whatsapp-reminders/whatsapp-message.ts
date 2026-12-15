@@ -1,4 +1,4 @@
-import { BRAND, centsToMoney, WHATSAPP_DETAIL_MAX, type WhatsappValues } from '@alq/shared';
+import { centsToMoney, WHATSAPP_DETAIL_MAX, type WhatsappValues } from '@alq/shared';
 
 /** One overdue charge as the message lists it. */
 export interface MessageCharge {
@@ -9,6 +9,7 @@ export interface MessageCharge {
 }
 
 export interface MessageInput {
+  academyName: string;
   guardianFirstName: string;
   studentFirstName: string;
   studentLastName: string;
@@ -49,7 +50,7 @@ export function messageValues(input: MessageInput): WhatsappValues {
     monto: soles(total),
     vencimiento: oldest ? peruDate(oldest) : '',
     detalle: shown.join('\n'),
-    academia: BRAND.name,
+    academia: input.academyName,
     local: input.siteName,
     telefono_local: input.sitePhone ?? '',
     medios_pago: input.paymentMethods,

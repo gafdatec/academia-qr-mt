@@ -2,7 +2,7 @@ import { LEGAL_PAGE_PATHS } from '@alq/shared';
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 import type { z } from 'zod';
-import { ReplyContext } from './layout.js';
+import { AcademyNameContext, BRAND, ReplyContext } from './layout.js';
 import {
   AttendancePayloadSchema,
   ClassCancelledPayloadSchema,
@@ -32,6 +32,8 @@ export interface RenderOptions {
    * saying "no respondas". Default false.
    */
   canReply?: boolean;
+  /** B41: academy that sends the email (pool). Default: the brand of the installation. */
+  academyName?: string;
 }
 
 export interface RenderedEmail {
@@ -147,7 +149,9 @@ export async function renderEmail(
   if (!isRenderable(template)) throw new EmailPayloadError(template, ['template']);
   const el = (
     <ReplyContext.Provider value={opts.canReply === true}>
-      {element(template, payload, opts)}
+      <AcademyNameContext.Provider value={opts.academyName ?? BRAND}>
+        {element(template, payload, opts)}
+      </AcademyNameContext.Provider>
     </ReplyContext.Provider>
   );
   const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);

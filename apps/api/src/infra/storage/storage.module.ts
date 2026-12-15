@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
+import { academyUrl } from '../prisma/academy-url.js';
 import { LocalSigner } from './local-signer.js';
 import { LocalStorageController } from './local-storage.controller.js';
 import { LocalObjectStorage } from './local-storage.js';
@@ -27,7 +28,7 @@ import { S3ObjectStorage } from './s3-storage.js';
         return new LocalObjectStorage(
           config.STORAGE_LOCAL_DIR,
           config.STORAGE_PHOTOS_BUCKET,
-          config.APP_URL,
+          () => academyUrl(config),
           signer,
         );
       },

@@ -41,10 +41,11 @@ export class ResendMailProvider implements MailProvider {
   }
 
   async send(message: OutgoingEmail): Promise<{ messageId: string }> {
+    const { from, replyTo } = message.sender ?? this.options;
     const body = {
-      from: formatSender(this.options.from),
+      from: formatSender(from),
       to: [message.to.email],
-      ...(this.options.replyTo ? { reply_to: this.options.replyTo } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
       subject: message.subject,
       html: message.html,
       text: message.text,

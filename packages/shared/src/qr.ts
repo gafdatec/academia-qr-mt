@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { QR_PREFIX } from './constants.js';
+import { QR_PREFIX, QR_PREFIX_V2 } from './constants.js';
 
 /**
  * Signed student QR (ARQUITECTURA §7.1):
@@ -7,12 +7,16 @@ import { QR_PREFIX } from './constants.js';
  * The signature covers `ALQR1.<studentId b64url>.<qrVersion>`. The private key lives only in
  * the API; anyone with the public key (the offline scanner) can verify, nobody can forge.
  * No name or document travels in the QR. Rotating = `qrVersion + 1` (old codes stop working).
+ *
+ * B41 · in a pool every academy signs with its own key and the code names the academy:
+ *   `ALQR2.<academyId, 22 chars>.<studentId, 22 chars>.<qrVersion>.<signature, 86 chars>`
  */
 export const QR_MAX_VERSION = 999_999_999;
 /** Longest valid payload (9-digit version): used to cap request bodies. */
-export const QR_MAX_LENGTH = QR_PREFIX.length + 1 + 22 + 1 + 9 + 1 + 86;
+export const QR_MAX_LENGTH = QR_PREFIX_V2.length + 1 + 22 + 1 + 22 + 1 + 9 + 1 + 86;
 
-const PAYLOAD_RE = /^ALQR1\.([A-Za-z0-9_-]{22})\.([1-9][0-9]{0,8})\.([A-Za-z0-9_-]{86})$/;
+const PAYLOAD_RE =
+  /^(?:ALQR1|ALQR2\.([A-Za-z0-9_-]{22}))\.([A-Za-z0-9_-]{22})\.([1-9][0-9]{0,8})\.([A-Za-z0-9_-]{86})$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
@@ -65,38 +69,57 @@ export function base64UrlToUuid(text: string): string | null {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** The exact text that is signed: `ALQR1.<studentId b64url>.<qrVersion>`. */
-export function qrSigningMessage(studentId: string, qrVersion: number): string {
+/**
+ * The exact text that is signed: `ALQR1.<studentId b64url>.<qrVersion>`, or with an academy
+ * (B41) `ALQR2.<academyId b64url>.<studentId b64url>.<qrVersion>`.
+ */
+export function qrSigningMessage(
+  studentId: string,
+  qrVersion: number,
+  academyId: string | null = null,
+): string {
   if (!Number.isInteger(qrVersion) || qrVersion < 1 || qrVersion > QR_MAX_VERSION) {
     throw new Error('invalid qrVersion');
   }
-  return `${QR_PREFIX}.${uuidToBase64Url(studentId)}.${qrVersion}`;
+  const prefix = academyId ? `${QR_PREFIX_V2}.${uuidToBase64Url(academyId)}` : QR_PREFIX;
+  return `${prefix}.${uuidToBase64Url(studentId)}.${qrVersion}`;
 }
 
-export function formatQrPayload(studentId: string, qrVersion: number, signature: string): string {
-  return `${qrSigningMessage(studentId, qrVersion)}.${signature}`;
+export function formatQrPayload(
+  studentId: string,
+  qrVersion: number,
+  signature: string,
+  academyId: string | null = null,
+): string {
+  return `${qrSigningMessage(studentId, qrVersion, academyId)}.${signature}`;
 }
 
 export interface ParsedQr {
   studentId: string;
   qrVersion: number;
+  /** B41: academy named by an ALQR2 code; null = ALQR1 (dedicated installation). */
+  academyId: string | null;
   /** Signed text (everything before the last dot). */
   message: string;
   signature: Uint8Array;
 }
 
-/** Strict parse of a scanned text (surrounding whitespace ignored); null when not an ALQR1 code. */
+/** Strict parse of a scanned text (surrounding whitespace ignored); null when not an ALQR code. */
 export function parseQrPayload(text: string): ParsedQr | null {
-  const m = PAYLOAD_RE.exec(text.trim());
+  const clean = text.trim();
+  const m = PAYLOAD_RE.exec(clean);
   if (!m) return null;
-  const [, id64 = '', version = '', sig64 = ''] = m;
+  const [, academy64, id64 = '', version = '', sig64 = ''] = m;
+  const academyId = academy64 === undefined ? null : base64UrlToUuid(academy64);
   const studentId = base64UrlToUuid(id64);
   const signature = base64UrlToBytes(sig64);
+  if (academy64 !== undefined && !academyId) return null;
   if (!studentId || !signature || signature.length !== 64) return null;
   return {
     studentId,
     qrVersion: Number(version),
-    message: `${QR_PREFIX}.${id64}.${version}`,
+    academyId,
+    message: clean.slice(0, clean.lastIndexOf('.')),
     signature,
   };
 }
@@ -123,6 +146,20 @@ export async function verifyQrSignature(qr: ParsedQr, publicKey: string): Promis
   }
 }
 
+/** Why a well-formed code is not accepted by an academy's scanner. */
+export type QrCheck = 'ok' | 'other-academy' | 'invalid';
+
+/**
+ * B41 · checks a code against the key of the academy (`GET /qr/public-key` or the roster), with
+ * the same rules as the API: in a pool an ALQR2 code must name this academy, and an ALQR1 code is
+ * only accepted with the key the academy brought from its dedicated installation.
+ */
+export async function checkQrForAcademy(qr: ParsedQr, key: QrPublicKeyDto): Promise<QrCheck> {
+  if (qr.academyId !== null && qr.academyId !== (key.academyId ?? null)) return 'other-academy';
+  const publicKey = qr.academyId === null && key.academyId ? key.legacyPublicKey : key.publicKey;
+  return publicKey && (await verifyQrSignature(qr, publicKey)) ? 'ok' : 'invalid';
+}
+
 /** Optional reason when staff rotate a student's QR (lost phone, shared screenshot…). */
 export const QrRotateSchema = z
   .object({ reason: z.string().trim().min(3).max(200).optional() })
@@ -145,4 +182,8 @@ export interface QrPublicKeyDto {
   publicKey: string;
   /** First 8 bytes of SHA-256(public key), base64url: lets clients detect a stale key. */
   keyId: string;
+  /** B41, pool only: the academy of the key; its codes are ALQR2. Absent = ALQR1 codes. */
+  academyId?: string;
+  /** B41, pool only: key of the ALQR1 codes the academy had in its dedicated installation. */
+  legacyPublicKey?: string;
 }

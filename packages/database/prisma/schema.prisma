@@ -261,29 +261,33 @@ enum OnboardingStatus {
 /// set, the only academy of a dedicated deployment (error with two or more).
 /// Raw SQL: slug/colour CHECKs, reserved slugs, per-academy rows trigger, RLS.
 model Academy {
-  id             String            @id @default(uuid(7)) @db.Uuid
+  id                String            @id @default(uuid(7)) @db.Uuid
   /// Subdomain: <slug>.acadexy.app (lowercase, 3-40, not reserved)
-  slug           String            @unique @db.VarChar(40)
-  name           String            @db.VarChar(160)
-  status         AcademyStatus     @default(TRIAL)
+  slug              String            @unique @db.VarChar(40)
+  name              String            @db.VarChar(160)
+  status            AcademyStatus     @default(TRIAL)
   /// Pool only (dedicated: the ALQL1 license rules). null = no plan yet (trial)
-  plan           SubscriptionPlan?
-  studentLimit   Int?              @map("student_limit")
-  trialEndsAt    DateTime?         @map("trial_ends_at") @db.Timestamptz(3)
-  paidUntil      DateTime?         @map("paid_until") @db.Date
-  suspendedAt    DateTime?         @map("suspended_at") @db.Timestamptz(3)
+  plan              SubscriptionPlan?
+  studentLimit      Int?              @map("student_limit")
+  trialEndsAt       DateTime?         @map("trial_ends_at") @db.Timestamptz(3)
+  paidUntil         DateTime?         @map("paid_until") @db.Date
+  suspendedAt       DateTime?         @map("suspended_at") @db.Timestamptz(3)
   /// Main sport (texts and default images), e.g. "futbol", "voley"
-  sport          String?           @db.VarChar(40)
+  sport             String?           @db.VarChar(40)
   /// Brand (pool: no branch per academy). Colours "#rrggbb"
-  logoPath       String?           @map("logo_path") @db.VarChar(300)
-  primaryColor   String?           @map("primary_color") @db.Char(7)
-  secondaryColor String?           @map("secondary_color") @db.Char(7)
+  logoPath          String?           @map("logo_path") @db.VarChar(300)
+  primaryColor      String?           @map("primary_color") @db.Char(7)
+  secondaryColor    String?           @map("secondary_color") @db.Char(7)
   /// Reply-To of the academy's emails (sender: <slug>@notificaciones.acadexy.app)
-  replyTo        String?           @map("reply_to") @db.VarChar(160)
+  replyTo           String?           @map("reply_to") @db.VarChar(160)
   /// Paid add-ons, e.g. {"whatsappApi": true} (Panel Acadexy)
-  addons         Json              @default("{}")
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  addons            Json              @default("{}")
+  /// B41: false = no email leaves for this academy (what is queued is cancelled)
+  emailsEnabled     Boolean           @default(true) @map("emails_enabled")
+  /// B41: public key that signed the ALQR1 codes of a dedicated installation moved to a pool
+  qrLegacyPublicKey String?           @map("qr_legacy_public_key") @db.VarChar(43)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   users                User[]
   userSites            UserSite[]
@@ -320,9 +324,29 @@ model Academy {
   legalPublications    LegalPublication[]
   userOnboarding       UserOnboarding[]
   auditLogs            AuditLog[]
+  jobs                 AcademyJob[]
 
   @@index([status])
   @@map("academies")
+}
+
+/// B41: last run of a scheduled job (`POST /cron/*`) for one academy of a pool: the lease keeps
+/// two runs apart, `completed_on` (Lima date) skips what is done, `failures` in a row go last.
+/// A dedicated installation does not use it. Raw SQL: CHECKs, RLS, tenant guard.
+model AcademyJob {
+  academyId   String    @default(dbgenerated("alq_current_academy()")) @map("academy_id") @db.Uuid
+  job         String    @db.VarChar(20)
+  leaseUntil  DateTime? @map("lease_until") @db.Timestamptz(3)
+  completedOn DateTime? @map("completed_on") @db.Date
+  failures    Int       @default(0)
+  lastError   String?   @map("last_error") @db.VarChar(60)
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academyId, job])
+  @@map("academy_jobs")
 }
 
 // -----------------------------------------------------------------------------

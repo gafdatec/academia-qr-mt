@@ -7,19 +7,42 @@ log() { printf '%s ops %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 die() { log "FAILED: $*"; exit 1; }
 need() { for v in "$@"; do [ -n "${!v:-}" ] || die "variable $v is not set"; done; }
 
-cron_job() {
-  local job="$1"
-  need API_INTERNAL_URL CRON_SECRET
-  local url="${API_INTERNAL_URL%/}/api/v1/cron/${job}" out code
-  out="$(mktemp)"
+# One call of the job. The answer (small JSON summary: counts only, no personal data) goes to $1.
+cron_call() {
+  local out="$1" job="$2" url code
+  url="${API_INTERNAL_URL%/}/api/v1/cron/${job}"
   # Header from stdin: the secret never appears in the process list.
   code="$(printf 'Authorization: Bearer %s\n' "$CRON_SECRET" | curl -sS -o "$out" -w '%{http_code}' \
     --max-time "${CRON_TIMEOUT_SECONDS:-300}" --retry 3 --retry-delay 10 --retry-all-errors \
-    -X POST -H @- -H 'Accept: application/json' "$url")" || { rm -f "$out"; die "$job: request failed"; }
-  # The result is a small JSON summary (counts only, no personal data).
+    -X POST -H @- -H 'Accept: application/json' "$url")" || die "$job: request failed"
   log "$job -> HTTP $code $(head -c 600 "$out" | tr -d '\n')"
-  rm -f "$out"
   [ "$code" = "200" ] || die "$job answered HTTP $code"
+}
+
+# Number of a key of the answer, 0 when it is not there (a dedicated installation has none).
+count_of() { sed -nE "s/.*\"$2\":([0-9]+).*/\1/p" "$1" | grep . || echo 0; }
+
+# B41 · in a pool the API runs the job academy by academy within a time budget and skips what is
+# already done today, so calling it again goes on with the rest. Failed academies get two more
+# tries; if one still fails the run ends with an error (Railway shows it).
+cron_job() {
+  local job="$1" pending failed calls=0 retries=0
+  need API_INTERNAL_URL CRON_SECRET
+  out="$(mktemp)" # not local: the EXIT trap runs after this function
+  trap 'rm -f "$out"' EXIT
+  while :; do
+    cron_call "$out" "$job"
+    pending="$(count_of "$out" academiesPending)"
+    failed="$(count_of "$out" academiesFailed)"
+    [ "$pending" = 0 ] && [ "$failed" = 0 ] && return 0
+    calls=$((calls + 1))
+    [ "$calls" -lt "${CRON_MAX_CALLS:-30}" ] || die "$job: $pending academies left"
+    if [ "$pending" = 0 ]; then
+      retries=$((retries + 1))
+      [ "$retries" -le 2 ] || die "$job: $failed academies failed"
+      sleep "${CRON_RETRY_SECONDS:-10}"
+    fi
+  done
 }
 
 backup() {

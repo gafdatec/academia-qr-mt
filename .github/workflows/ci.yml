@@ -195,7 +195,7 @@ jobs:
           for i in alq-api alq-web alq-ops alq-site; do
             test "$(docker run --rm --entrypoint id "$i" -u)" != "0" || { echo "$i runs as root"; exit 1; }
           done
-          docker run --rm --entrypoint sh alq-api -c 'cd /opt/db && node node_modules/prisma/build/index.js version >/dev/null && test -f scripts/deploy-db.mjs && test -z "$(find /app /opt/db -path "*/node_modules" -prune -o \( -name .env -o -name ".env.*" \) -print)"'
+          docker run --rm --entrypoint sh alq-api -c 'cd /opt/db && node node_modules/prisma/build/index.js version >/dev/null && test -f scripts/deploy-db.mjs && test -f scripts/academy.mjs && test -f dist/academy-transfer/index.js && test -z "$(find /app /opt/db -path "*/node_modules" -prune -o \( -name .env -o -name ".env.*" \) -print)"'
           docker run --rm --entrypoint sh alq-ops -c 'pg_dump --version | grep -q " 18\." && rclone version >/dev/null && curl --version >/dev/null'
           docker run --rm --entrypoint sh alq-web -c 'test -f apps/web/server.js && test -d apps/web/.next/static'
           docker run --rm --entrypoint sh alq-site -c 'test -f /srv/index.html && test -f /srv/og.png && grep -q noindex /srv/index.html'

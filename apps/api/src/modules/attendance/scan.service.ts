@@ -19,7 +19,7 @@ import { type ObjectStorage, PHOTO_STORAGE } from '../../infra/storage/object-st
 import { countAvailableCredits } from '../class-cancellations/makeup.db.js';
 import type { Tx } from '../people/people.db.js';
 import { toDbDate } from '../people/people.mapper.js';
-import { QrSigner } from '../qr/qr-signer.js';
+import { QrVerifier } from '../qr/qr-verifier.js';
 import { ATTENDANCE_SELECT, type AttendanceRow, toAttendanceDto } from './attendance.mapper.js';
 import { queueAttendanceNotices } from './attendance-notices.js';
 import {
@@ -81,7 +81,7 @@ export class ScanService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly signer: QrSigner,
+    private readonly verifier: QrVerifier,
     private readonly debts: DebtService,
     private readonly clock: Clock,
     @Inject(PHOTO_STORAGE) private readonly storage: ObjectStorage,
@@ -103,7 +103,7 @@ export class ScanService {
   async checkIn(ctx: AccessContext, input: CheckInCommand): Promise<CheckInOutcome> {
     const siteId = requireActiveSite(ctx);
     const qr = parseQrPayload(input.qr);
-    if (!qr || !this.signer.verify(qr)) throw qrInvalid();
+    if (!qr || !(await this.verifier.verify(qr))) throw qrInvalid();
     const db = this.prisma.client;
     if (input.deviceId) await assertCallerDevice(db, ctx, input.deviceId);
 

@@ -4,12 +4,13 @@ import { Inject, Injectable, Logger, type NestMiddleware } from '@nestjs/common'
 import type { NextFunction, Request, Response } from 'express';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
-import { AcademyDirectory } from './academy-directory.service.js';
+import { AcademyDirectory, type ResolvedAcademy } from './academy-directory.service.js';
 import { DeploymentAcademy } from './deployment-academy.service.js';
 
 /** Why a request has no academy (read by AcademyGuard). */
 export interface AcademyRequest extends Request {
-  academyMissing?: 'unknown' | 'unavailable';
+  /** `absent` (pool): the request names no academy; only the scheduler may do that (B41). */
+  academyMissing?: 'absent' | 'unknown' | 'unavailable';
 }
 
 /**
@@ -38,10 +39,10 @@ export class AcademyContextMiddleware implements NestMiddleware {
     this.resolve(req).then(
       (academy) => {
         if (academy) {
-          runInAcademy(academy.id, next, academy.slug);
+          runInAcademy(academy.id, next, academy.slug, academy.name);
           return;
         }
-        req.academyMissing = 'unknown';
+        req.academyMissing = req.headers[ACADEMY_HEADER] === undefined ? 'absent' : 'unknown';
         runGlobal('request for an unknown academy', next);
       },
       (error: unknown) => {
@@ -52,9 +53,11 @@ export class AcademyContextMiddleware implements NestMiddleware {
     );
   }
 
-  private async resolve(req: Request): Promise<{ id: string; slug: string | null } | null> {
+  private async resolve(
+    req: Request,
+  ): Promise<ResolvedAcademy | { id: string; slug: null; name: null } | null> {
     if (this.config.TENANCY_MODE !== 'pool') {
-      return { id: await this.deployment.id(), slug: null };
+      return { id: await this.deployment.id(), slug: null, name: null };
     }
     const slug = req.headers[ACADEMY_HEADER];
     return typeof slug === 'string' ? this.directory.resolve(slug) : null;

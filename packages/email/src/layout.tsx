@@ -46,11 +46,17 @@ export const styles = {
  */
 export const ReplyContext = createContext(false);
 
+/**
+ * B41: name of the academy that sends the email. Default = the installation's brand; a pool
+ * passes the academy's. Set once by `renderEmail`, like the reply context.
+ */
+export const AcademyNameContext = createContext(BRAND);
+
 /** Footer line: invite to reply only when the reply really reaches the academy. */
-export function footerNote(canReply: boolean): string {
+export function footerNote(canReply: boolean, academy: string = BRAND): string {
   return canReply
-    ? `Este es un correo automático de ${BRAND}. Si tienes alguna consulta, responde a este mensaje: le llegará a la academia.`
-    : `Este es un correo automático de ${BRAND}. Por favor, no respondas a este mensaje.`;
+    ? `Este es un correo automático de ${academy}. Si tienes alguna consulta, responde a este mensaje: le llegará a la academia.`
+    : `Este es un correo automático de ${academy}. Por favor, no respondas a este mensaje.`;
 }
 
 /**
@@ -70,6 +76,7 @@ export function Layout({
   privacyUrl?: string;
 }) {
   const canReply = useContext(ReplyContext);
+  const academy = useContext(AcademyNameContext);
   return (
     <Html lang="es">
       <Head />
@@ -84,7 +91,7 @@ export function Layout({
             }}
           >
             <Text style={{ color: '#ffffff', fontSize: '16px', fontWeight: 700, margin: '0' }}>
-              {BRAND}
+              {academy}
             </Text>
           </Section>
           <Section
@@ -95,7 +102,7 @@ export function Layout({
             </Heading>
             {children}
             <Hr style={{ borderColor: '#e5e7eb', margin: '24px 0 12px' }} />
-            <Text style={styles.muted}>{footerNote(canReply)}</Text>
+            <Text style={styles.muted}>{footerNote(canReply, academy)}</Text>
             {privacyUrl ? (
               <Text style={styles.muted}>
                 Cómo cuidamos tus datos: <a href={privacyUrl}>Política de privacidad</a>

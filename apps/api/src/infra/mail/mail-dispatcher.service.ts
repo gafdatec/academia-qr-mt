@@ -1,3 +1,4 @@
+import { currentAcademyScope, requireAcademyId } from '@alq/database';
 import { EmailPayloadError, renderEmail } from '@alq/email';
 import type { EmailDispatchResultDto } from '@alq/shared';
 import {
@@ -9,10 +10,18 @@ import {
 } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
+import { AcademyDirectory, type ResolvedAcademy } from '../prisma/academy-directory.service.js';
+import { academyName } from '../prisma/academy-name.js';
 import { academyUrl } from '../prisma/academy-url.js';
 import { DeploymentAcademy } from '../prisma/deployment-academy.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { MAIL_PROVIDER, type MailProvider, MailSendError } from './mail-provider.js';
+import { academySender } from './academy-sender.js';
+import {
+  MAIL_PROVIDER,
+  type MailProvider,
+  MailSendError,
+  type MailSender,
+} from './mail-provider.js';
 import {
   type ClaimedEmail,
   cancelDisabled,
@@ -25,6 +34,15 @@ import {
 
 export const DISPATCH_BATCH = 50;
 const POLL_MS = 30_000;
+/** B41, pool: academies served per round (one batch each), so none waits for a big one. */
+const SWEEP_ACADEMIES = 100;
+
+/** What the current academy allows and who its emails come from. */
+interface AcademyMail {
+  enabled: boolean;
+  canReply: boolean;
+  sender?: MailSender;
+}
 
 const emptyResult = (): EmailDispatchResultDto => ({
   claimed: 0,
@@ -39,6 +57,8 @@ const emptyResult = (): EmailDispatchResultDto => ({
  * 30 s in the API process, and from the cron sweeper `POST /cron/email`. Rows are claimed with
  * SKIP LOCKED, so any number of dispatchers can run at once. Retries with backoff up to
  * `max_attempts`, then FAILED (the support view can retry them).
+ * B41 · in a pool every batch runs in the scope of one academy: right after a commit for the
+ * academy of that request, and every 30 s (and from the cron) for each academy with due emails.
  */
 @Injectable()
 export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
@@ -46,6 +66,9 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> | null = null;
   private again = false;
+  /** Pool: academies whose request queued something, and whether the 30 s round is due. */
+  private readonly waiting = new Map<string, ResolvedAcademy>();
+  private sweepDue = false;
   private stopped = false;
 
   constructor(
@@ -53,13 +76,14 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(MAIL_PROVIDER) private readonly provider: MailProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly deployment: DeploymentAcademy,
+    private readonly directory: AcademyDirectory,
   ) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.MAIL_AUTO_DISPATCH) return;
-    this.timer = setInterval(() => this.kick(), POLL_MS);
+    this.timer = setInterval(() => this.poll(), POLL_MS);
     this.timer.unref();
-    this.kick();
+    this.poll();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -70,9 +94,21 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** Called after a commit that queued emails: sends in the background, never throws. */
   kick(): void {
+    if (this.config.TENANCY_MODE === 'pool') {
+      const { academyId: id, slug, name } = currentAcademyScope() ?? {};
+      // Without an identity (it never happens in a request) the next 30 s round sends it.
+      if (id && slug && name) this.waiting.set(id, { id, slug, name });
+    }
+    this.start();
+  }
+
+  private poll(): void {
+    this.sweepDue = true;
+    this.start();
+  }
+
+  private start(): void {
     if (!this.config.MAIL_AUTO_DISPATCH || this.stopped) return;
-    // B40: no deployment academy in a pool; emails leave with POST /cron/email per academy (B41).
-    if (this.config.TENANCY_MODE === 'pool') return;
     if (this.running) {
       this.again = true;
       return;
@@ -81,9 +117,10 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
       try {
         do {
           this.again = false;
-          // B39: background work → the deployment academy, never the scope of the request
-          // that happened to kick it (B41: one pass per academy).
-          await this.deployment.run(() => this.drain(5));
+          // B39: background work → the academy of the rows, never the scope of the request
+          // that happened to kick it.
+          if (this.config.TENANCY_MODE === 'pool') await this.poolRound();
+          else await this.deployment.run(() => this.drain(5));
         } while (this.again && !this.stopped);
       } catch (error) {
         this.logger.error(`background email dispatch failed (${describe(error)})`);
@@ -93,14 +130,51 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     })();
   }
 
+  private async poolRound(): Promise<void> {
+    const now = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const academy of now) await this.drainAcademy(academy, 2);
+    if (!this.sweepDue) return;
+    this.sweepDue = false;
+    await this.sweep();
+  }
+
+  /**
+   * B41 · pool: rounds of one batch per academy with due emails, until nothing is due, a round
+   * gets nothing done or the time is over. Also `POST /cron/email` without `X-Academy`.
+   */
+  async sweep(deadline = Date.now() + 25_000): Promise<EmailDispatchResultDto> {
+    const total = emptyResult();
+    while (Date.now() < deadline && !this.stopped) {
+      const before = JSON.stringify(total);
+      for (const academy of await this.directory.withDueEmail(SWEEP_ACADEMIES)) {
+        if (Date.now() >= deadline || this.stopped) break;
+        add(total, await this.drainAcademy(academy, 1));
+      }
+      if (JSON.stringify(total) === before) break;
+    }
+    return total;
+  }
+
+  /** One academy of the pool; its failure never stops the others. */
+  private async drainAcademy(
+    academy: ResolvedAcademy,
+    maxBatches: number,
+  ): Promise<EmailDispatchResultDto> {
+    try {
+      return await this.directory.run(academy, () => this.drain(maxBatches));
+    } catch (error) {
+      this.logger.error(`email dispatch failed for academy ${academy.id} (${describe(error)})`);
+      return emptyResult();
+    }
+  }
+
   /** Sends due emails in batches until none are left or `maxBatches` is reached. */
   async drain(maxBatches: number, deadline = Date.now() + 25_000): Promise<EmailDispatchResultDto> {
     const total = emptyResult();
     for (let i = 0; i < maxBatches && Date.now() < deadline && !this.stopped; i++) {
       const out = await this.dispatch(DISPATCH_BATCH);
-      for (const key of Object.keys(total) as (keyof EmailDispatchResultDto)[]) {
-        total[key] += out[key];
-      }
+      add(total, out);
       if (out.claimed < DISPATCH_BATCH) break;
     }
     return total;
@@ -115,7 +189,9 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     only: readonly string[] | null = null,
   ): Promise<EmailDispatchResultDto> {
     const db = this.prisma.client;
-    const enabled = this.config.EMAIL_ENABLED_TEMPLATES;
+    const academy = await this.academyMail();
+    // B41: emails switched off for this academy = no template enabled (what is queued: CANCELLED).
+    const enabled = academy.enabled ? this.config.EMAIL_ENABLED_TEMPLATES : [];
     const out = emptyResult();
     out.cancelled = await cancelDisabled(db, enabled, only);
     out.failed += await failAbandoned(db, only);
@@ -123,19 +199,36 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     const rows = await claim(db, enabled, limit, only);
     out.claimed = rows.length;
     for (const row of rows) {
-      const result = await this.deliver(row);
+      const result = await this.deliver(row, academy);
       out[result]++;
     }
     return out;
   }
 
-  private async deliver(row: ClaimedEmail): Promise<'sent' | 'retried' | 'failed'> {
+  /** Dedicated: the settings of the installation. Pool: the row of the current academy. */
+  private async academyMail(): Promise<AcademyMail> {
+    if (this.config.TENANCY_MODE !== 'pool') {
+      return { enabled: true, canReply: Boolean(this.config.MAIL_REPLY_TO) };
+    }
+    const row = await this.prisma.client.academy.findUniqueOrThrow({
+      where: { id: requireAcademyId() },
+      select: { slug: true, name: true, replyTo: true, emailsEnabled: true },
+    });
+    const sender = academySender(this.config, row);
+    return { enabled: row.emailsEnabled, canReply: Boolean(sender?.replyTo), sender };
+  }
+
+  private async deliver(
+    row: ClaimedEmail,
+    academy: AcademyMail,
+  ): Promise<'sent' | 'retried' | 'failed'> {
     const db = this.prisma.client;
     try {
       const rendered = await renderEmail(row.template, row.payload, {
         appUrl: academyUrl(this.config),
         // B21: with a Reply-To the footer invites to reply (it reaches the academy).
-        canReply: Boolean(this.config.MAIL_REPLY_TO),
+        canReply: academy.canReply,
+        academyName: academyName(this.config),
       });
       const { messageId } = await this.provider.send({
         outboxId: row.id,
@@ -144,6 +237,7 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
         subject: row.subject,
         html: rendered.html,
         text: rendered.text,
+        sender: academy.sender,
       });
       await markSent(db, row, messageId);
       return 'sent';
@@ -159,6 +253,10 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
       return 'retried';
     }
   }
+}
+
+function add(total: EmailDispatchResultDto, out: EmailDispatchResultDto): void {
+  for (const key of Object.keys(total) as (keyof EmailDispatchResultDto)[]) total[key] += out[key];
 }
 
 function classify(error: unknown): { reason: string; permanent: boolean } {

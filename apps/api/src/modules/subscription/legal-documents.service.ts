@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { type PrismaClient, requireAcademyId } from '@alq/database';
 import {
   addDaysIso,
-  BRAND,
   currentLegalTemplate,
   LEGAL_ACCEPTANCE_DAYS,
   LEGAL_DOCUMENT_IDS,
@@ -21,6 +20,9 @@ import {
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
 import { Clock } from '../../infra/clock/clock.js';
+import { APP_CONFIG } from '../../infra/config/config.module.js';
+import type { AppConfig } from '../../infra/config/env.schema.js';
+import { academyName } from '../../infra/prisma/academy-name.js';
 import { LEGAL_CATALOG_TOKEN, LEGAL_PARAMS_TOKEN } from './legal.tokens.js';
 import { acceptableSince, firstSeenDates } from './legal-publications.js';
 
@@ -51,6 +53,7 @@ export class LegalDocumentsService {
     @Inject(LEGAL_PARAMS_TOKEN) private readonly params: LegalParams,
     @Inject(LEGAL_CATALOG_TOKEN) readonly catalog: LegalCatalog,
     private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
     this.required = LEGAL_DOCUMENT_IDS.filter((id) => this.template(id).required);
   }
@@ -89,7 +92,7 @@ export class LegalDocumentsService {
     profile: LegalProfileData | null,
     template: LegalTemplate = this.template(id),
   ): RenderedLegalDocument {
-    return renderLegal(template, legalVariables(profile, this.params, BRAND.name));
+    return renderLegal(template, legalVariables(profile, this.params, academyName(this.config)));
   }
 
   /** Same as {@link render}, as an API error: 409 without profile, 503 with pending values. */

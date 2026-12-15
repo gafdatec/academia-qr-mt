@@ -1,7 +1,6 @@
 import type { Prisma } from '@alq/database';
 import {
   API_PREFIX,
-  BRAND,
   LEGAL_DOCUMENT_IDS,
   type LegalAcceptanceInput,
   type LegalProfileData,
@@ -15,6 +14,7 @@ import { AppException } from '../../common/errors/app.exception.js';
 import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailService } from '../../infra/mail/mail.service.js';
+import { academyName } from '../../infra/prisma/academy-name.js';
 import { academyUrl } from '../../infra/prisma/academy-url.js';
 import { LegalDocumentsService, sha256Hex } from './legal-documents.service.js';
 
@@ -123,7 +123,7 @@ export class LegalAcceptancesWriter {
     });
     const { profile } = prepared;
     const payload = {
-      academyName: BRAND.name,
+      academyName: academyName(this.config),
       legalName: profile.legalName,
       customerDocument: `${profile.documentType} ${maskDocument(profile.documentNumber)}`,
       acceptedBy: `${user.firstName} ${user.lastName}`,
@@ -147,7 +147,10 @@ export class LegalAcceptancesWriter {
         template: 'LEGAL_ACCEPTANCE' as const,
         toEmail: r.email,
         toName: r.name.slice(0, 160),
-        subject: `Constancia de aceptación de documentos – ${BRAND.name}`.slice(0, 200),
+        subject: `Constancia de aceptación de documentos – ${academyName(this.config)}`.slice(
+          0,
+          200,
+        ),
         payload,
         idempotencyKey: `legal-acceptance:${ids[0]}:${r.who}`,
         relatedEntity: 'legal_acceptance',
