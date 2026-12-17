@@ -101,8 +101,8 @@ export async function qrKit() {
     publicKey: bytesToBase64Url(raw),
     keyId: 'test-key',
   };
-  const sign = async (studentId = STUDENT_ID, version = 1) => {
-    const message = qrSigningMessage(studentId, version);
+  const sign = async (studentId = STUDENT_ID, version = 1, academyId: string | null = null) => {
+    const message = qrSigningMessage(studentId, version, academyId);
     const signature = new Uint8Array(
       await crypto.subtle.sign(
         { name: 'Ed25519' },
@@ -110,7 +110,7 @@ export async function qrKit() {
         new TextEncoder().encode(message),
       ),
     );
-    return formatQrPayload(studentId, version, bytesToBase64Url(signature));
+    return formatQrPayload(studentId, version, bytesToBase64Url(signature), academyId);
   };
   return { publicKey, sign };
 }

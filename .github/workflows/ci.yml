@@ -160,6 +160,9 @@ jobs:
           (cd apps/web && cp -r public .next/standalone/apps/web/ && cp -r .next/static .next/standalone/apps/web/.next/ \
             && PORT=3000 HOSTNAME=127.0.0.1 nohup node .next/standalone/apps/web/server.js > "$RUNNER_TEMP/web.log" 2>&1 &)
       - run: pnpm --filter @alq/e2e e2e
+      # F40/F41: a real pool (proxy, brand per subdomain, instant trial) on the same database.
+      # Last step: it rebuilds apps/web/.next in pool mode.
+      - run: node scripts/pool-smoke.mjs
       - if: failure()
         run: |
           cp "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log" apps/e2e/ 2>/dev/null || true

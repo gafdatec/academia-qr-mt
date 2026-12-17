@@ -486,7 +486,7 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
 
   it('B40 · a session is refused (401) on the subdomain of the other academy, on every route', async () => {
     const isPublic =
-      /\/(auth\/(login|refresh|logout|password\/(forgot|reset))|health.*|legal(\/\{doc\}.*)?|cron\/.*|storage\/local\/.*)$/;
+      /\/(auth\/(login|refresh|logout|password\/(forgot|reset))|health.*|legal(\/\{doc\}.*)?|cron\/.*|academy\/(brand|logo)|trial-signups(\/confirm)?|storage\/local\/.*)$/;
     const before = await fingerprint(owner, B.academyId);
     const open: string[] = [];
     let checked = 0;
