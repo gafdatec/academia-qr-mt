@@ -46,6 +46,7 @@ import {
 import { buildXlsx, excelDate, HEADERS, type TestCell } from './support/import-xlsx.js';
 import { device, lima, manualCmd, scanCmd, sync } from './support/offline.js';
 import { Api, cleanupPeople } from './support/people.js';
+import { PANEL_PUBLIC_KEY } from './support/provisioning.js';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -319,7 +320,10 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
   }
 
   beforeAll(async () => {
-    app = await createTestApp({ TENANCY_MODE: 'pool' });
+    app = await createTestApp({
+      TENANCY_MODE: 'pool',
+      PROVISIONING_PUBLIC_KEY: PANEL_PUBLIC_KEY, // on, so a session gets 401 and not 503
+    });
     api = new Api(app);
     owner = new pg.Client({ connectionString: ownerDatabaseUrl() });
     await owner.connect();
@@ -448,6 +452,8 @@ describe('B39 · tenant isolation between two academies (e2e, every endpoint)', 
     const wrong: string[] = [];
     let checked = 0;
     for (const r of routes()) {
+      // PB14: signed by the Panel, never by a user (pb14-provisioning.e2e-spec.ts).
+      if (r.path.startsWith('/api/v1/provisioning/')) continue;
       if (!r.path.includes('{') || NOT_ACADEMY_IDS[r.key]) continue;
       const url = fill(r.path, victim);
       if (!url) {

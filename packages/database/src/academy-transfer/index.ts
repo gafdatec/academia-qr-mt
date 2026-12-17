@@ -13,6 +13,7 @@ import {
   writeAcademyFile,
 } from './file.js';
 import {
+  type AcademyTable,
   AcademyTransferError,
   academyTables,
   type Db,
@@ -47,12 +48,17 @@ async function transaction<T>(db: Db, begin: string, fn: () => Promise<T>): Prom
   }
 }
 
-/** The API role is filtered by RLS: it would export or delete "everything" it sees, not all. */
-async function assertPrivileged(db: Db): Promise<void> {
+/**
+ * The API role is filtered by RLS: it would export or delete "everything" it sees, not all. The
+ * exception (PB14): the only academy it sees is exactly the one asked for.
+ */
+async function assertPrivileged(db: Db, scopedTo: string | null = null): Promise<void> {
   const { rows } = await db.query<{ ok: boolean }>(
     `SELECT rolsuper OR rolbypassrls OR pg_has_role(current_user, (
-       SELECT relowner FROM pg_class WHERE oid = 'public.academies'::regclass), 'MEMBER') AS ok
+       SELECT relowner FROM pg_class WHERE oid = 'public.academies'::regclass), 'MEMBER')
+       OR coalesce(current_setting('app.academy_id', true), '') = $1 AS ok
      FROM pg_roles WHERE rolname = current_user`,
+    [scopedTo],
   );
   if (!rows[0]?.ok) {
     throw new AcademyTransferError('ROLE', 'connect as alq_ops or the database owner');
@@ -87,9 +93,9 @@ export interface ExportOptions {
 
 /** One consistent snapshot (REPEATABLE READ, read only) of an academy into a file. */
 export async function exportAcademy(db: Db, options: ExportOptions): Promise<AcademyFileInfo> {
-  await assertPrivileged(db);
   return transaction(db, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', async () => {
     const found = await findAcademy(db, options.slug);
+    await assertPrivileged(db, found.id);
     const academy = options.qrPublicKey
       ? JSON.stringify({ ...JSON.parse(found.row), qr_legacy_public_key: options.qrPublicKey })
       : found.row;
@@ -285,6 +291,57 @@ export interface DeleteResult {
   filesPrefix: string;
 }
 
+async function assertSameCopy(
+  db: Db,
+  academyId: string,
+  tables: readonly AcademyTable[],
+  copy: Readonly<Record<string, TableDigest>>,
+): Promise<void> {
+  for (const table of tables.filter((t) => !NOT_EXPORTED.has(t.name))) {
+    const digest = await digestTable(db, table, academyId);
+    if (digest.sha256 !== copy[table.name]?.sha256) {
+      throw new AcademyTransferError('MISMATCH', `${table.name} changed: export again`);
+    }
+  }
+}
+
+export interface ScopedDeleteOptions {
+  academyId: string;
+  slug: string;
+  /** Trailer of the copy the Panel keeps, or null to delete without one. */
+  copy: Readonly<Record<string, TableDigest>> | null;
+  /** Removes the files. Runs before the commit: if it fails, no row is deleted either. */
+  removeFiles: () => Promise<void>;
+}
+
+/**
+ * PB14 · {@link deleteAcademy} for the API: `db` is a connection of alq_app in the scope of that
+ * academy. RLS lets it read the rows to compare them with the copy; the deletion itself is
+ * `alq_provision_purge` (SECURITY DEFINER), which checks the mark and the tables again.
+ */
+export async function deleteScopedAcademy(db: Db, options: ScopedDeleteOptions): Promise<number> {
+  return transaction(db, 'BEGIN', async () => {
+    const { rows } = await db.query<{ slug: string; status: string }>(
+      'SELECT slug, status FROM public.alq_provision_lock($1)',
+      [options.academyId],
+    );
+    const found = rows[0];
+    if (found?.slug !== options.slug) throw new AcademyTransferError('NOT_FOUND', 'no academy');
+    if (found.status !== 'DELETING') {
+      throw new AcademyTransferError('NOT_MARKED', 'mark the academy as DELETING first');
+    }
+    await assertPrivileged(db, options.academyId);
+    const tables = await academyTables(db);
+    if (options.copy) await assertSameCopy(db, options.academyId, tables, options.copy);
+    const purged = await db.query<{ rows: string }>(
+      'SELECT public.alq_provision_purge($1, $2::text[]) AS rows',
+      [options.academyId, tables.map((t) => t.name).reverse()],
+    );
+    await options.removeFiles();
+    return Number(purged.rows[0]?.rows ?? 0);
+  });
+}
+
 /**
  * Step 2: deletes every row of an academy marked DELETING, children first, and the academy. With
  * a file, every table must hash exactly like in it (nothing changed after the copy). One
@@ -306,12 +363,7 @@ export async function deleteAcademy(db: Db, options: DeleteOptions): Promise<Del
       if (file.header.academyId !== found.id) {
         throw new AcademyTransferError('OTHER_ACADEMY', 'the file belongs to another academy');
       }
-      for (const table of tables.filter((t) => !NOT_EXPORTED.has(t.name))) {
-        const digest = await digestTable(db, table, found.id);
-        if (digest.sha256 !== file.trailer.tables[table.name]?.sha256) {
-          throw new AcademyTransferError('MISMATCH', `${table.name} changed: export again`);
-        }
-      }
+      await assertSameCopy(db, found.id, tables, file.trailer.tables);
     }
     await db.query(`SELECT set_config('alq.academy_purge', $1, true)`, [found.id]);
     let rows = 0;

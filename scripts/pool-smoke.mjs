@@ -12,10 +12,11 @@
  * academies it creates.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { cpSync, readFileSync } from 'node:fs';
+import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
+import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -28,6 +29,8 @@ const APP_PASSWORD = 'test-only-alq-app-password-0123456789';
 const tag = randomBytes(3).toString('hex');
 const slug = `smoke-${tag}`;
 const token = randomBytes(32).toString('hex');
+/** PB14: the key of the Panel Acadexy. */
+const panelKey = generateKeyPairSync('ed25519');
 
 const { DATABASE_URL, REDIS_URL } = process.env;
 if (!DATABASE_URL || !REDIS_URL) fail('DATABASE_URL and REDIS_URL are required');
@@ -49,7 +52,7 @@ function check(label, ok, detail = '') {
 
 /** Plain HTTP to the web with any Host (fetch does not let it be changed). */
 function call(host, path, { method = 'GET', headers = {}, body } = {}) {
-  const data = body === undefined ? null : JSON.stringify(body);
+  const data = body === undefined || Buffer.isBuffer(body) ? (body ?? null) : JSON.stringify(body);
   return new Promise((resolve, reject) => {
     const req = http.request(
       {
@@ -166,6 +169,86 @@ const signup = {
   },
 };
 
+/** PB14 · a request signed like the panel does (`provisioningMessage` of @alq/shared). */
+function panel(method, path, body, headers = {}) {
+  const url = `/api/v1/provisioning/academies${path}`;
+  const bytes =
+    body === undefined || Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const nonce = randomBytes(16).toString('base64url');
+  const hash = createHash('sha256')
+    .update(bytes ?? '')
+    .digest('hex');
+  const message = [
+    'acadexy.provisioning/1',
+    `http://app.${BASE}`,
+    method,
+    url,
+    timestamp,
+    nonce,
+    hash,
+  ];
+  return call(`app.${BASE}`, url, {
+    method,
+    body: bytes,
+    headers: {
+      'x-acadexy-timestamp': timestamp,
+      'x-acadexy-nonce': nonce,
+      'x-acadexy-signature': sign(
+        null,
+        Buffer.from(message.join('\n')),
+        panelKey.privateKey,
+      ).toString('base64url'),
+      ...headers,
+    },
+  });
+}
+
+async function provisioning() {
+  const id = randomUUID();
+  const name = `smoke-p-${tag}`;
+  const host = `${name}.${BASE}`;
+  const base = '/api/v1/provisioning/academies';
+  check('provisioning without signature: 401', (await call(`app.${BASE}`, base)).status === 401);
+  check('provisioning on an academy host: 401 at most', (await call(host, base)).status !== 200);
+  const created = await panel('POST', '', {
+    academyId: id,
+    slug: name,
+    signupId: null,
+    brand: {
+      name: 'Academia del Panel',
+      shortName: 'Panel',
+      initials: 'PA',
+      subtitle: null,
+      primaryColor: '#C8102E',
+      province: 'Lima',
+      replyTo: 'humo@example.com',
+    },
+    admin: { fullName: 'Prueba De Humo', email: `humo-p-${tag}@example.com` },
+    profile: signup.profile,
+    state: {
+      status: 'TRIAL',
+      plan: null,
+      studentLimit: null,
+      paidUntil: null,
+      addons: { whatsappApi: false, paymentGateway: false },
+      emailsEnabled: true,
+    },
+  });
+  check('panel: academy created through the proxy', created.json?.created === true, created.text);
+  const page = await call(host, '/ingresar');
+  check('panel: its web opens', page.text.includes('Ingresar · Panel'), String(page.status));
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), randomBytes(2000)]);
+  const logo = await panel('PUT', `/${id}/logo`, png, { 'content-type': 'image/png' });
+  check('panel: logo (raw bytes signed)', logo.json?.hasLogo === true, logo.text);
+  const copy = await panel('GET', `/${id}/export`);
+  check('panel: copy downloaded', copy.status === 200 && copy.raw[0] === 0x1f, String(copy.status));
+  const marked = await panel('POST', `/${id}/deletion`);
+  check('panel: marked for deletion', marked.json?.status === 'DELETING', marked.text);
+  const gone = await panel('POST', `/${id}/purge`, { slug: name, copy: null });
+  check('panel: deleted', gone.json?.rows > 0, gone.text);
+}
+
 async function scenario() {
   const academy = `${slug}.${BASE}`;
   const service = `app.${BASE}`;
@@ -269,6 +352,11 @@ try {
     DATABASE_URL: appUrl.toString(),
     REDIS_KEY_PREFIX: `smoke${tag}:`,
     TRIAL_SIGNUP_TOKEN: token,
+    PROVISIONING_PUBLIC_KEY: panelKey.publicKey
+      .export({ format: 'der', type: 'spki' })
+      .subarray(-32)
+      .toString('base64url'),
+    STORAGE_LOCAL_DIR: mkdtempSync(join(tmpdir(), 'pool-smoke-')),
     MAIL_PROVIDER: 'log',
     STORAGE_DRIVER: 'local',
     JWT_ACCESS_SECRET: randomBytes(48).toString('base64url'),
@@ -288,6 +376,7 @@ try {
     async () => (await fetch(`http://127.0.0.1:${API_PORT}/api/v1/health`)).ok,
   );
   await scenario();
+  await provisioning();
 } catch (error) {
   failures += 1;
   console.error(error);

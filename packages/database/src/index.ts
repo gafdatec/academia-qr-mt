@@ -1,4 +1,13 @@
 export {
+  type AcademyFileInfo,
+  AcademyTransferError,
+  academyFilesPrefix,
+  deleteScopedAcademy,
+  exportAcademy,
+  type ScopedDeleteOptions,
+  verifyAcademyFile,
+} from './academy-transfer/index.js';
+export {
   type CreatePrismaClientOptions,
   createPrismaClient,
   createTenantPrismaClient,

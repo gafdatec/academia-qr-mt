@@ -1,5 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { assertObjectKey, type ObjectStorage, storageUnavailable } from './object-storage.js';
+import {
+  academyPrefix,
+  assertObjectKey,
+  type ObjectStorage,
+  storageUnavailable,
+} from './object-storage.js';
 import {
   amzDate,
   authorizationHeader,
@@ -11,6 +16,10 @@ import {
 } from './s3-signer.js';
 
 const TIMEOUT_MS = 10_000;
+/** Deletes at the same time when a whole academy goes. */
+const REMOVE_BATCH = 10;
+/** 100 000 files: more than any academy has, so a bucket that never empties does not loop. */
+const REMOVE_ROUNDS = 100;
 
 type Fetch = typeof fetch;
 
@@ -69,6 +78,26 @@ export class S3ObjectStorage implements ObjectStorage {
     for (const key of keys) await this.call('DELETE', key, undefined, {});
   }
 
+  /** Lists and deletes until the prefix is empty (ListObjectsV2 gives up to 1000 keys a time). */
+  async removeAcademy(): Promise<void> {
+    const prefix = academyPrefix();
+    for (let round = 0; round < REMOVE_ROUNDS; round++) {
+      const xml = await this.call('GET', '', undefined, {}, { 'list-type': '2', prefix });
+      const keys = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1] ?? '');
+      if (keys.length === 0) return;
+      // Our keys need no XML escaping: anything else is not ours to guess.
+      if (keys.some((k) => !k.startsWith(prefix) || !/^[\w./-]+$/.test(k) || k.includes('..'))) {
+        this.logger.error('storage LIST answered a key that is not of the academy');
+        throw storageUnavailable();
+      }
+      for (let i = 0; i < keys.length; i += REMOVE_BATCH) {
+        const batch = keys.slice(i, i + REMOVE_BATCH);
+        await Promise.all(batch.map((key) => this.call('DELETE', key, undefined, {})));
+      }
+    }
+    throw storageUnavailable();
+  }
+
   async signedUrl(key: string, ttlSeconds: number): Promise<string> {
     assertObjectKey(key);
     const path = this.pathOf(key);
@@ -87,11 +116,12 @@ export class S3ObjectStorage implements ObjectStorage {
   }
 
   private async call(
-    method: 'PUT' | 'DELETE',
+    method: 'GET' | 'PUT' | 'DELETE',
     key: string,
     body: Buffer | undefined,
     extra: Record<string, string>,
-  ): Promise<void> {
+    query: Record<string, string> = {},
+  ): Promise<string> {
     const path = this.pathOf(key);
     const date = amzDate(this.now());
     const payloadHash = body ? sha256Hex(body) : EMPTY_SHA256;
@@ -104,14 +134,18 @@ export class S3ObjectStorage implements ObjectStorage {
     const authorization = authorizationHeader(this.options, date, {
       method,
       path,
-      query: {},
+      query,
       headers,
       payloadHash,
     });
     const { host: _host, ...sent } = headers; // fetch sets Host itself (same value)
     let res: Response;
     try {
-      res = await this.fetchFn(`${this.origin}${path}`, {
+      const search = Object.keys(query)
+        .sort()
+        .map((k) => `${uriEncode(k)}=${uriEncode(query[k] ?? '')}`)
+        .join('&');
+      res = await this.fetchFn(`${this.origin}${path}${search ? `?${search}` : ''}`, {
         method,
         body: body ? new Uint8Array(body) : undefined,
         headers: { ...sent, authorization },
@@ -122,11 +156,14 @@ export class S3ObjectStorage implements ObjectStorage {
       throw storageUnavailable(error);
     }
     // Drain the body so the connection is reused (S3 errors are small XML documents).
-    await res.arrayBuffer().catch(() => undefined);
+    const text = await res.text().catch(() => null);
     if (!res.ok) {
       // Status only: the body may echo the object key (student id).
       this.logger.error(`storage ${method} answered ${res.status}`);
       throw storageUnavailable();
     }
+    // A list cut short must not look like an empty one.
+    if (text === null && method === 'GET') throw storageUnavailable();
+    return text ?? '';
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { headerColor } from './layout.js';
-import { renderEmail, renderTrialConfirmEmail } from './render.js';
+import { renderAcademyAccessEmail, renderEmail, renderTrialConfirmEmail } from './render.js';
 
 const RESET = {
   firstName: 'Ana',
@@ -23,6 +23,24 @@ describe('F41 · trial confirmation email', () => {
     expect(html).not.toContain('<b>Andes</b>');
     expect(text).toContain('https://andes.acadexy.app');
     expect(text).toContain('https://acadexy.app/registro/confirmar#abc');
+  });
+});
+
+describe('PB14 · access of the administrator of an academy created by the Panel', () => {
+  it('says the address, the user and the link, with the names escaped', async () => {
+    const { html, text } = await renderAcademyAccessEmail({
+      firstName: 'Ana',
+      academyName: 'Los <b>Andes</b>',
+      academyUrl: 'https://andes.acadexy.app',
+      passwordUrl: 'https://andes.acadexy.app/restablecer-contrasena?token=abc',
+      username: 'ana@example.com',
+      expiresInHours: 72,
+    });
+    expect(html).toContain('href="https://andes.acadexy.app/restablecer-contrasena?token=abc"');
+    expect(html).not.toContain('<b>Andes</b>');
+    for (const part of ['https://andes.acadexy.app', 'ana@example.com', '72 horas']) {
+      expect(text).toContain(part);
+    }
   });
 });
 

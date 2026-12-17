@@ -21,6 +21,7 @@ import {
   type RenderableTemplate,
   RetentionNoticePayloadSchema,
 } from './payloads.js';
+import { AcademyAccessEmail, type AcademyAccessEmailProps } from './templates/academy-access.js';
 import { AttendanceEmail } from './templates/attendance.js';
 import { ClassCancelledEmail } from './templates/class-cancelled.js';
 import { LegalAcceptanceEmail } from './templates/legal-acceptance.js';
@@ -178,6 +179,19 @@ export async function renderTrialConfirmEmail(p: TrialConfirmEmailProps): Promis
     <AcademyNameContext.Provider value={PRODUCT.name}>
       <BrandColorContext.Provider value={headerColor(DEFAULT_ACADEMY_COLOR)}>
         <TrialConfirmEmail {...p} />
+      </BrandColorContext.Provider>
+    </AcademyNameContext.Provider>
+  );
+  const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);
+  return { html, text };
+}
+
+/** PB14 · first access of the administrator of an academy created by the Panel (or a new link). */
+export async function renderAcademyAccessEmail(p: AcademyAccessEmailProps): Promise<RenderedEmail> {
+  const el = (
+    <AcademyNameContext.Provider value={PRODUCT.name}>
+      <BrandColorContext.Provider value={headerColor(DEFAULT_ACADEMY_COLOR)}>
+        <AcademyAccessEmail {...p} />
       </BrandColorContext.Provider>
     </AcademyNameContext.Provider>
   );

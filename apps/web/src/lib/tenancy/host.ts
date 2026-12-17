@@ -31,6 +31,15 @@ export function hostTarget(host: string | null, baseHost: string): HostTarget {
   return { kind: 'academy', slug };
 }
 
-/** The only API routes of {@link SERVICE_SUBDOMAIN} (Bearer token of the sales site). */
+const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+/** PB14 · routes of the Panel Acadexy (modules/provisioning). */
+const PROVISIONING = new RegExp(
+  `^/api/v1/provisioning/academies(?:/${UUID}(?:/(?:state|brand|logo|access-link|export|deletion|purge))?)?$`,
+);
+
+/**
+ * The only API routes of {@link SERVICE_SUBDOMAIN}: trials (Bearer token of the sales site) and
+ * provisioning (each request signed by the Panel).
+ */
 export const isServicePath = (path: string) =>
-  /^\/api\/v1\/trial-signups(?:\/confirm)?$/.test(path);
+  /^\/api\/v1\/trial-signups(?:\/confirm)?$/.test(path) || PROVISIONING.test(path);

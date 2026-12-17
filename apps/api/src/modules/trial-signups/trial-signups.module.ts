@@ -10,6 +10,6 @@ import { TrialSignupsService } from './trial-signups.service.js';
   imports: [AuditModule, AuthModule],
   controllers: [TrialSignupsController],
   providers: [TrialSignupsService, TrialAcademyWriter],
-  exports: [TrialSignupsService],
+  exports: [TrialSignupsService, TrialAcademyWriter],
 })
 export class TrialSignupsModule {}

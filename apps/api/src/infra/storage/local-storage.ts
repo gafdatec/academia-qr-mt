@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { API_PREFIX } from '@alq/shared';
 import type { LocalSigner } from './local-signer.js';
-import { assertObjectKey, type ObjectStorage } from './object-storage.js';
+import { academyPrefix, assertObjectKey, type ObjectStorage } from './object-storage.js';
 
 /** Route of {@link LocalStorageController}; the token carries the key and expiry. */
 export const LOCAL_FILES_ROUTE = 'storage/local';
@@ -32,6 +32,10 @@ export class LocalObjectStorage implements ObjectStorage {
 
   async remove(keys: readonly string[]): Promise<void> {
     await Promise.all(keys.map((key) => rm(this.pathOf(key), { force: true })));
+  }
+
+  async removeAcademy(): Promise<void> {
+    await rm(resolve(this.root, academyPrefix()), { recursive: true, force: true });
   }
 
   async signedUrl(key: string, ttlSeconds: number): Promise<string> {

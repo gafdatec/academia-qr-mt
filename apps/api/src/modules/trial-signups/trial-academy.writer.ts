@@ -1,5 +1,5 @@
 import type { Prisma } from '@alq/database';
-import { AUTH_POLICY, type SignupInput } from '@alq/shared';
+import { type AcademyProfileInput, AUTH_POLICY } from '@alq/shared';
 import { Injectable } from '@nestjs/common';
 import type { RequestMeta } from '../../common/auth/request-meta.js';
 import { AcademyDirectory } from '../../infra/prisma/academy-directory.service.js';
@@ -10,6 +10,16 @@ import { RESET_PAGE_PATH } from '../auth/password.service.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
 
 type Tx = Prisma.TransactionClient;
+
+export interface NewAcademy {
+  slug: string;
+  admin: { fullName: string; email: string };
+  profile: AcademyProfileInput;
+  /** For the audit log of the academy: what it is and where it came from. */
+  origin: Record<string, unknown>;
+  /** Life of the link to choose the password (default: the one of "forgot my password"). */
+  linkMinutes?: number;
+}
 
 /** F41 · rows of an academy that was just created: its administrator and its legal profile. */
 @Injectable()
@@ -36,19 +46,17 @@ export class TrialAcademyWriter {
   async fill(
     tx: Tx,
     academyId: string,
-    slug: string,
-    signup: SignupInput,
+    { slug, admin, profile, origin, linkMinutes }: NewAcademy,
     meta: RequestMeta,
   ): Promise<string> {
-    const { access, profile, brand } = signup;
     const user = await tx.user.create({
       data: {
-        username: access.adminEmail,
-        email: access.adminEmail,
+        username: admin.email,
+        email: admin.email,
         passwordHash: await this.hasher.hash(newOpaqueToken().token),
         role: 'SYSTEM_ADMIN',
         mustChangePassword: true,
-        ...splitName(access.adminName),
+        ...splitName(admin.fullName),
       },
       select: { id: true, role: true },
     });
@@ -69,14 +77,7 @@ export class TrialAcademyWriter {
         updatedById: user.id,
       },
     });
-    const { token, hash } = newOpaqueToken();
-    await tx.passwordResetToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: hash,
-        expiresAt: new Date(Date.now() + AUTH_POLICY.passwordResetTtlMinutes * 60_000),
-      },
-    });
+    const token = await this.passwordToken(tx, user.id, linkMinutes);
     await this.audit.record(
       tx,
       { userId: user.id, role: user.role },
@@ -84,17 +85,22 @@ export class TrialAcademyWriter {
         action: 'CREATE',
         entity: 'academy',
         entityId: academyId,
-        after: {
-          slug,
-          name: brand.academyName,
-          status: 'TRIAL',
-          source: 'site',
-          submissionId: signup.submissionId,
-          planOfInterest: signup.plan,
-        },
+        after: { slug, ...origin },
       },
       meta,
     );
+    return token;
+  }
+
+  async passwordToken(
+    tx: Tx,
+    userId: string,
+    minutes: number = AUTH_POLICY.passwordResetTtlMinutes,
+  ): Promise<string> {
+    const { token, hash } = newOpaqueToken();
+    await tx.passwordResetToken.create({
+      data: { userId, tokenHash: hash, expiresAt: new Date(Date.now() + minutes * 60_000) },
+    });
     return token;
   }
 

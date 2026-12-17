@@ -25,3 +25,8 @@ export function academyUrlOf(config: UrlConfig, slug: string): string {
 export function siteUrl(config: UrlConfig & Pick<AppConfig, 'SITE_URL'>): string {
   return new URL(config.SITE_URL ?? config.APP_URL).origin;
 }
+
+/** PB14, pool · origin of the service host (`SERVICE_SUBDOMAIN` of the web): https://app.<base>. */
+export function serviceOrigin(config: UrlConfig): string {
+  return academyOrigin(config.APP_URL, 'app');
+}

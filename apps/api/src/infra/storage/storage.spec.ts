@@ -245,3 +245,52 @@ describe('S3ObjectStorage', () => {
     await expect(denied.remove([KEY])).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
   });
 });
+
+describe('PB14 · files of an academy that is being deleted', () => {
+  const list = (keys: string[]) =>
+    new Response(
+      `<ListBucketResult>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join('')}</ListBucketResult>`,
+    );
+  const s3 = (fetchFn: typeof fetch) =>
+    new S3ObjectStorage(
+      {
+        endpoint: 'https://storage.example.com',
+        bucket: 'photos',
+        urlStyle: 'virtual',
+        accessKeyId: 'id',
+        secretAccessKey: 'secret',
+        region: 'auto',
+      },
+      fetchFn,
+    );
+  const run = (fetchFn: typeof fetch) => runInAcademy(ID, () => s3(fetchFn).removeAcademy());
+
+  it('lists its prefix and deletes until nothing is left', async () => {
+    const left = new Set([`academies/${ID}/students/${ID}/a.webp`, `academies/${ID}/brand/b.png`]);
+    const calls: string[] = [];
+    await run(async (url, init) => {
+      const u = new URL(String(url));
+      calls.push(`${init?.method} ${u.pathname}${u.search}`);
+      if (init?.method === 'GET') return list([...left]);
+      left.delete(u.pathname.slice(1));
+      return new Response(null, { status: 204 });
+    });
+    expect(left.size).toBe(0);
+    const listed = `GET /?list-type=2&prefix=academies%2F${ID}%2F`;
+    expect([calls[0], calls.at(-1), calls.length]).toEqual([listed, listed, 4]);
+  });
+
+  it('never deletes a key out of the prefix, and a failed list is not an empty one', async () => {
+    for (const key of [
+      `academies/${KEY}/x.png`,
+      `academies/${ID}/../x.png`,
+      `academies/${ID}/&amp;.png`,
+    ]) {
+      const fetchFn = vi.fn(async () => list([key]));
+      await expect(run(fetchFn), key).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    }
+    await expect(run(async () => new Response('', { status: 403 }))).rejects.toThrow();
+    await expect(s3(fetch).removeAcademy()).rejects.toThrow(); // no academy in the scope
+  });
+});

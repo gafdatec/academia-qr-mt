@@ -292,6 +292,8 @@ model Academy {
   emailsEnabled     Boolean           @default(true) @map("emails_enabled")
   /// B41: public key that signed the ALQR1 codes of a dedicated installation moved to a pool
   qrLegacyPublicKey String?           @map("qr_legacy_public_key") @db.VarChar(43)
+  /// PB14: `submissionId` of the signup it was created from (the Panel recognises its trials by it)
+  signupId          String?           @unique @map("signup_id") @db.Uuid
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 

@@ -11,6 +11,8 @@ export interface ObjectStorage {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   /** Best effort is up to the caller; missing keys are not an error. */
   remove(keys: readonly string[]): Promise<void>;
+  /** PB14: every file of the academy of the current scope (it is being deleted). */
+  removeAcademy(): Promise<void>;
   /** Short-lived URL to read one private object. */
   signedUrl(key: string, ttlSeconds: number): Promise<string>;
 }
@@ -26,6 +28,9 @@ const ACADEMIES = 'academies/';
 export function academyObjectKey(path: string): string {
   return `${ACADEMIES}${requireAcademyId()}/${path}`;
 }
+
+/** Prefix of every file of the current academy. Throws without one: it must never be ''. */
+export const academyPrefix = (): string => `${ACADEMIES}${requireAcademyId()}/`;
 
 /**
  * Every driver calls this before touching an object. B41: a key under `academies/` must be of

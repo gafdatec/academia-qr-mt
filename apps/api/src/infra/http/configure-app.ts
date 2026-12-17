@@ -10,6 +10,7 @@ import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
+import { withBodyHash } from './body-hash.js';
 import { bodyParserErrorHandler } from './body-parser-errors.js';
 import { clientIpFromHeader } from './client-ip.js';
 import { SWAGGER_PATH, setupSwagger } from './swagger.js';
@@ -40,9 +41,12 @@ export async function configureApp(app: NestExpressApplication): Promise<AppConf
         : { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
     }),
   );
-  app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
+  app.useBodyParser('json', withBodyHash({ limit: JSON_BODY_LIMIT }));
   // Student photos are uploaded as the raw image bytes (no multipart parser needed).
-  app.useBodyParser('raw', { type: [...PHOTO_CONTENT_TYPES], limit: PHOTO_MAX_BYTES });
+  app.useBodyParser(
+    'raw',
+    withBodyHash({ type: [...PHOTO_CONTENT_TYPES], limit: PHOTO_MAX_BYTES }),
+  );
   // B15: the Excel of a bulk load, also raw (route-level checks in imports/import-file.ts).
   app.useBodyParser('raw', { type: XLSX_CONTENT_TYPE, limit: IMPORT_MAX_BYTES });
   app.use(bodyParserErrorHandler);

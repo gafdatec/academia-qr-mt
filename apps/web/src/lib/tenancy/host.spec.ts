@@ -43,8 +43,16 @@ describe('F40 · academy of a host', () => {
   it('the service host only opens the two trial routes', () => {
     expect(isServicePath('/api/v1/trial-signups')).toBe(true);
     expect(isServicePath('/api/v1/trial-signups/confirm')).toBe(true);
+    const academy = '/api/v1/provisioning/academies/0193a6f2-1c2d-7e3f-8a4b-5c6d7e8f9a0b';
+    for (const path of ['/api/v1/provisioning/academies', academy, `${academy}/state`]) {
+      expect(isServicePath(path), path).toBe(true);
+    }
     for (const path of [
       '/',
+      '/api/v1/provisioning',
+      '/api/v1/provisioning/academies/all',
+      `${academy}/students`,
+      `${academy}/state/../../../../auth/login`,
       '/api/v1/trial-signups/',
       '/api/v1/trial-signups/../auth/login',
       '/api/v1/cron/billing',

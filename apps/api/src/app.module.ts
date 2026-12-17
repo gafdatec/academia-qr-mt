@@ -27,6 +27,7 @@ import { ImportsModule } from './modules/imports/imports.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OfflineSyncModule } from './modules/offline-sync/offline.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
+import { ProvisioningModule } from './modules/provisioning/provisioning.module.js';
 import { QrModule } from './modules/qr/qr.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { RetentionModule } from './modules/retention/retention.module.js';
@@ -67,6 +68,7 @@ import { WhatsappRemindersModule } from './modules/whatsapp-reminders/whatsapp-r
     NotificationsModule,
     OfflineSyncModule,
     OnboardingModule,
+    ProvisioningModule,
     QrModule,
     ReportsModule,
     RetentionModule,

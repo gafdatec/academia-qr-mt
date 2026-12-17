@@ -4,6 +4,7 @@ export {
   isRenderable,
   type RenderedEmail,
   type RenderOptions,
+  renderAcademyAccessEmail,
   renderEmail,
   renderTrialConfirmEmail,
 } from './render.js';

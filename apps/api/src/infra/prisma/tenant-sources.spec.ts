@@ -52,9 +52,17 @@ describe('B39 · tenant rules of the API sources', () => {
     // F41: the sales site and the address of an academy that does not exist yet.
     expect(using(/\b(siteUrl|academyUrlOf)\(/).sort()).toEqual([
       'infra/prisma/academy-url.ts',
+      'modules/provisioning/provisioning.service.ts',
       'modules/trial-signups/trial-signups.service.ts',
     ]);
     expect(using(/ACADEMY_HEADER/)).toEqual(['infra/prisma/academy-context.middleware.ts']);
+  });
+
+  it('PB14: academies change only through the store, behind the signature of the Panel', () => {
+    expect(using(/alq_provision_/)).toEqual(['modules/provisioning/provisioning.store.ts']);
+    const controller = sources.find((s) => s.path.endsWith('provisioning.controller.ts'))?.text;
+    expect(controller).toMatch(/@UseGuards\(ProvisioningGuard\)\s+@RateLimit/);
+    expect(using(/\bacademy\.(create|update|upsert|delete)/)).toEqual([]);
   });
 
   it('B41: every Redis key is per academy, names come from academyName(), QR keys from QrSigner', () => {

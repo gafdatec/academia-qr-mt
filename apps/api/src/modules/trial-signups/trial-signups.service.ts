@@ -119,7 +119,23 @@ export class TrialSignupsService {
       }
       if (row.result === 'CREATED') return { slug: row.slug, passwordToken: null };
       const signup = SignupInputSchema.parse(row.data);
-      const passwordToken = await this.academies.fill(tx, academyId, row.slug, signup, meta);
+      const passwordToken = await this.academies.fill(
+        tx,
+        academyId,
+        {
+          slug: row.slug,
+          admin: { fullName: signup.access.adminName, email: signup.access.adminEmail },
+          profile: signup.profile,
+          origin: {
+            name: signup.brand.academyName,
+            status: 'TRIAL',
+            source: 'site',
+            submissionId: signup.submissionId,
+            planOfInterest: signup.plan,
+          },
+        },
+        meta,
+      );
       return { slug: row.slug, passwordToken };
     });
     const { slug, passwordToken } = created;

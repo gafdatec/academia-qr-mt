@@ -6,6 +6,7 @@ import {
   LICENSE_MAX_LENGTH,
   OFFLINE_MAX_AGE_HOURS_DEFAULT,
   PRODUCT,
+  PROVISIONING_PUBLIC_KEY_RE,
 } from '@alq/shared';
 import { z } from 'zod';
 import { licenseDeliveryEnvShape } from './env.license.js';
@@ -223,6 +224,14 @@ export const envSchema = z
       .optional(),
     /** Trials opened in 24 h by everybody together: a brake on cost and abuse. */
     TRIAL_SIGNUPS_PER_DAY: z.coerce.number().int().min(1).max(1_000).default(30),
+    /**
+     * PB14 · public key (Ed25519, 32 bytes base64url) of the Panel Acadexy: it signs every request
+     * to `/provisioning/*`. Only for a pool. Unset = those routes answer 503.
+     */
+    PROVISIONING_PUBLIC_KEY: z
+      .string()
+      .regex(PROVISIONING_PUBLIC_KEY_RE, { message: 'must be 32 bytes in base64url' })
+      .optional(),
     /** Sales site, for the link of the email. Unset = APP_URL (https://acadexy.app). */
     SITE_URL: urlWithProtocols(['http:', 'https:'], 'http(s)').optional(),
     // ---- B32 · automatic license delivery (decision 66): env.license.ts ----
@@ -262,12 +271,16 @@ export const envSchema = z
           message: 'must be an origin without a path with TENANCY_MODE=pool',
         });
       }
-    } else if (env.TRIAL_SIGNUP_TOKEN) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['TRIAL_SIGNUP_TOKEN'],
-        message: 'is only for a pool (TENANCY_MODE=pool)',
-      });
+    } else {
+      for (const key of ['TRIAL_SIGNUP_TOKEN', 'PROVISIONING_PUBLIC_KEY'] as const) {
+        if (env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is only for a pool (TENANCY_MODE=pool)',
+          });
+        }
+      }
     }
     if (env.MAIL_PROVIDER !== 'log') {
       for (const key of ['RESEND_API_KEY', 'MAIL_FROM'] as const) {
