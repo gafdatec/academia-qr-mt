@@ -130,7 +130,7 @@ node scripts/license/issue-license.mjs --key ~/gafdatec/licencias/gafdatec-licen
 **Sitio de venta (`acadexy.app` + `www.acadexy.app`)**: ahora en **Cloudflare Pages** (F30). Ver `docs/deploy/cloudflare-pages.md` para la configuración de dominios (Custom Domains + Redirect Rule 308 `www → apex`). El subdominio `demo.acadexy.app` queda reservado en Cloudflare DNS (sin deploy público; demos por videollamada).
 
 Notas:
-- El subdominio de cada academia es su `INSTANCE_ID`, así el remitente (`<INSTANCE_ID>@notificaciones.acadexy.app`), la licencia y la dirección del sistema coinciden. Reservados (no usarlos como `INSTANCE_ID`): `www`, `demo`, `notificaciones`, `api`, `app`, `admin`, `mail`.
+- El subdominio de cada academia es su `INSTANCE_ID`, así el remitente (`<INSTANCE_ID>@notificaciones.acadexy.app`), la licencia y la dirección del sistema coinciden. Reservados (no usarlos como `INSTANCE_ID`): `www`, `demo`, `notificaciones`, `api`, `app`, `admin`, `mail`, `panel`, `registro`, `soporte`, `ayuda`, `status`, `static`, `cdn`, `smtp`, `ftp`, `blog`, `docs`.
 - Una academia que ya tiene su propia web (como la landing de F14) puede seguir con su dominio y apuntar `sistema.<su dominio>` a su `web`; en ese caso `APP_URL` usa ese dominio.
 - En la raíz Railway acepta ALIAS (CNAME flattening); el panel puede dejar el CNAME de `@` en amarillo aunque funcione. No borrar y volver a crear un dominio muchas veces (Let's Encrypt limita 5 certificados por semana).
 
@@ -198,3 +198,7 @@ El sitio de venta (`apps/site`, `@alq/site`) **se mudó a Cloudflare Pages** (F3
 
 - **Demo pública**: no hay deployment de `demo.acadexy.app` (F28). Las demos son videollamadas en vivo; el botón del sitio abre WhatsApp. `NEXT_PUBLIC_DEMO_URL` queda vacío. El subdominio `demo.acadexy.app` queda reservado en Cloudflare DNS.
 - **DNS**: `acadexy.app` y `www.acadexy.app` son *Custom Domains* en Cloudflare Pages (no ALIAS/CNAME a Railway). La redirección `www → apex` es una **Redirect Rule 308 de zona Cloudflare**. Ver `cloudflare-pages.md`.
+
+## Web de un pool (F40, se usa en B42)
+
+Servicio `web`: variable de compilación `NEXT_PUBLIC_POOL_BASE_HOST=acadexy.app` (además de `API_INTERNAL_URL` y `PHOTO_STORAGE_ORIGIN`) y dominio `*.acadexy.app`. Servicio `api`: `TENANCY_MODE=pool`, `APP_URL=https://acadexy.app`, `TRIAL_SIGNUP_TOKEN`. En una instalación dedicada ninguna de estas variables existe.

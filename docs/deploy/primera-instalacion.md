@@ -89,7 +89,7 @@ Solo lo indispensable (los locales, horarios, cuotas, alumnos y apoderados los c
 
 ## 2. Elegir el `INSTANCE_ID`
 
-Minúsculas, números y guiones (p. ej. `los-andes`). Es el subdominio, la parte local del remitente (`los-andes@notificaciones.acadexy.app`) y el id de la licencia: **no se cambia después**. Reservados: `www`, `demo`, `notificaciones`, `api`, `app`, `admin`, `mail`.
+Minúsculas, números y guiones (p. ej. `los-andes`). Es el subdominio, la parte local del remitente (`los-andes@notificaciones.acadexy.app`) y el id de la licencia: **no se cambia después**. Reservados: `www`, `demo`, `notificaciones`, `api`, `app`, `admin`, `mail`, `panel`, `registro`, `soporte`, `ayuda`, `status`, `static`, `cdn`, `smtp`, `ftp`, `blog`, `docs`.
 
 ```bash
 node scripts/deploy/check-install.mjs preflight los-andes --license-key ~/gafdatec/licencias/gafdatec-license.pem

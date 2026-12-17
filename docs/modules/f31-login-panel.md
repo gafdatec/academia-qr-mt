@@ -6,7 +6,7 @@
 - **Fotos:** copias de `apps/site/public/fotos` en `apps/web/public/login/` (WebP, < 60 KB cada una), `loading="lazy"` y `alt=""`: el panel está oculto en celular, así que no se descargan.
 - **GSAP** solo por `lib/onboarding/gsap.ts`, dentro de `useGSAP` con `scope` y `gsap.matchMedia(SHOWCASE_MOTION)` = `(min-width: 1024px) and (prefers-reduced-motion: no-preference)`: entrada escalonada (`fromTo`, ~0,9 s), flotación por tarjeta (`yoyo`, ritmos distintos, rotación relativa para conservar la inclinación), paralaje con `quickTo` (nunca con dedo), pausa con `visibilitychange`. Con "reducir movimiento" no se crea ninguna animación y las tarjetas se ven quietas.
 - **Antes de la animación** las tarjetas llevan `motion-safe:lg:invisible` (sin parpadeo); GSAP las muestra con `autoAlpha`.
-- **Marca blanca:** nada de precios, prueba gratis ni venta. Crédito "Con la tecnología de Acadexy" (`PRODUCT`) salvo cuando la marca es la propia Acadexy (demo).
+- **Marca blanca:** nada de precios, prueba gratis ni venta. El crédito del producto y la versión van bajo el formulario (`ProductCredit`, F40).
 - **Accesibilidad:** todo el panel es `aria-hidden` (decorativo); el formulario no cambia (mismas etiquetas y selectores).
 - **Pruebas:** `auth-showcase.spec.tsx` (marca, sin "Alianza" ni precios, 7 tarjetas, fotos diferidas, animación solo dentro del `matchMedia`, pausa), `auth-layout.spec.tsx` (panel decorativo sin franjas) y e2e `auth.spec.ts` (tarjetas visibles a 1280 px, ocultas a 390 px).
 - **Gotcha:** `bg-stripes` sigue en `globals.css` sin uso a propósito: las ramas `academia/*` cambian ese archivo y no conviene tocarlo sin necesidad.

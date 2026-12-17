@@ -185,3 +185,10 @@ Con esto los registros llegan solos al **Panel Acadexy** (sin abrir el correo, q
 
 **Cambiar el secreto:** `receipt:keygen --rotate` en el panel, repite el paso 3 + Retry deployment; las copias anteriores dejan de abrirse hasta que el panel las vuelve a publicar (su ronda horaria lo hace con las de producción).
 
+## Prueba inmediata (F41): `/api/registro` + `/api/registro/confirmar`
+
+**No configurar hasta B42** (pool desplegado, DNS `*.acadexy.app` y aviso de privacidad del registro aprobado). Sin estas variables el registro funciona como siempre.
+
+1. Pages → *Settings* → *Variables and Secrets* (Producción): `POOL_API_URL=https://app.acadexy.app` (texto) y `POOL_SIGNUP_TOKEN` (**secreto**, el mismo valor que `TRIAL_SIGNUP_TOKEN` de la API del pool). Retry deployment.
+2. **Límite por IP:** agrega a la regla `registro` la ruta `/api/registro/confirmar`.
+3. **Comprobar:** `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://acadexy.app/api/registro/confirmar` responde **403** (configurado); 503 = faltan las variables.
