@@ -49,6 +49,11 @@ describe('B39 · tenant rules of the API sources', () => {
       'infra/prisma/academy-url.ts',
       'modules/auth/auth-cookies.ts', // only http/https
     ]);
+    // F41: the sales site and the address of an academy that does not exist yet.
+    expect(using(/\b(siteUrl|academyUrlOf)\(/).sort()).toEqual([
+      'infra/prisma/academy-url.ts',
+      'modules/trial-signups/trial-signups.service.ts',
+    ]);
     expect(using(/ACADEMY_HEADER/)).toEqual(['infra/prisma/academy-context.middleware.ts']);
   });
 

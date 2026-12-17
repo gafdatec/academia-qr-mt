@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { SectionTitle } from '@/components/ui/form-section';
 import { formatDateTime } from '@/lib/format';
 import { CUSTOMER_TYPE_LABELS } from '@/lib/subscription/academy-profile-form';
+import { isPool } from '@/lib/tenancy/host';
 import { cn } from '@/lib/utils';
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -89,8 +90,9 @@ export function AcademyProfileCard({
       ) : (
         <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
           <p className="text-sm text-ink">
-            Todavía no están registrados. Son necesarios para activar la licencia: con ellos Gafda
-            E.I.R.L. emite tu comprobante y se llenan los documentos del servicio.
+            Todavía no están registrados. Son necesarios para{' '}
+            {isPool() ? 'contratar un plan' : 'activar la licencia'}: con ellos Gafda E.I.R.L. emite
+            tu comprobante y se llenan los documentos del servicio.
           </p>
           {canEdit ? (
             <Button onClick={onEdit}>Completar datos</Button>

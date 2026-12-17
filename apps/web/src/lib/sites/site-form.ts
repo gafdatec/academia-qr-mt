@@ -19,7 +19,6 @@ import { isAllowedMapsUrl } from './maps';
 
 /** Database defaults of a new site (schema.prisma); the form starts with them. */
 export const SITE_DEFAULTS = {
-  province: BRAND.defaultProvince,
   department: 'Lima',
   checkInOpensMinutesBefore: 30,
   lateToleranceMinutes: 15,
@@ -120,14 +119,14 @@ export type SiteFormData = z.output<typeof siteFormSchema>;
 const str = (value: string | number | null) => (value === null ? '' : String(value));
 
 /** Empty form for a new site (database defaults pre-filled). */
-export function newSiteFormValues(): SiteFormInput {
+export function newSiteFormValues(province: string = BRAND.defaultProvince): SiteFormInput {
   return {
     code: '',
     name: '',
     address: '',
     reference: '',
     district: '',
-    province: SITE_DEFAULTS.province,
+    province,
     department: SITE_DEFAULTS.department,
     latitude: '',
     longitude: '',

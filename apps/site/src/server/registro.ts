@@ -4,11 +4,13 @@ import {
   inboxKvKey,
   PRODUCT,
   SIGNUP_MAX_BYTES,
+  type SignupInput,
   SignupInputSchema,
   sealInbox,
   signupFileName,
   signupSummary,
 } from '@alq/shared';
+import { openTrial, type PoolEnv } from './trial';
 
 /**
  * B28 (decision 60) · `POST /api/registro`, a Cloudflare Pages Function (`functions/api/registro.ts`
@@ -18,8 +20,11 @@ import {
  * B31 (decision 65) · when the inbox is configured it also seals the SAME document text with the
  * Panel Acadexy public key and stores it in KV for 7 days (`signup:<submissionId>`), so the panel
  * picks it up without opening the mail. The signup succeeds when at least one channel took it.
+ * F41 · with the pool configured, a trial is opened at once (`trial.ts`); Gafda still gets the
+ * signup by both channels, with the subdomain that was given. If the pool cannot open it, it is
+ * handled by hand as before.
  */
-export interface SignupEnv {
+export interface SignupEnv extends PoolEnv {
   RESEND_API_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   /** Comma-separated origins, e.g. `https://acadexy.app,https://www.acadexy.app`. */
@@ -75,6 +80,8 @@ const REQUIRED = [
 const TURNSTILE_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const RESEND_URL = 'https://api.resend.com/emails';
 export const TURNSTILE_ACTION = 'signup';
+/** First line of Gafda's mail: nobody has to create this one. */
+const TRIAL_NOTE = 'PRUEBA AUTOMÁTICA: se crea sola cuando confirme su correo. Dirección: ';
 
 function reply(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -185,13 +192,34 @@ export async function handleSignup(
     const fields = [...new Set(result.error.issues.map((i) => i.path.join('.')))].slice(0, 30);
     return fail(400, 'Revisa los datos marcados.', { fields });
   }
-  const input = result.data;
+  const signup = result.data;
+  const outcome = await openTrial(env, signup, request.headers.get('CF-Connecting-IP'), doFetch);
+  if (outcome.kind === 'taken') {
+    return fail(400, 'Esa dirección web ya está en uso. Elige otra o deja el campo vacío.', {
+      code: 'SUBDOMAIN_TAKEN',
+      fields: ['access.preferredSubdomain'],
+    });
+  }
+  if (outcome.kind === 'limited') {
+    return fail(
+      429,
+      'Recibimos varios registros tuyos. Espera una hora o escríbenos por WhatsApp.',
+    );
+  }
+  const trial = outcome.kind === 'opened' ? outcome.trial : null;
+  const input: SignupInput = trial
+    ? { ...signup, access: { ...signup.access, preferredSubdomain: trial.slug } }
+    : signup;
   const at = now();
   const doc = buildSignupDocument(input, at);
   // One text for both channels: the panel reads the same JSON as the mail attachment.
   const docText = JSON.stringify(doc, null, 2);
   const inbox = await storeInInbox(env, input.submissionId, docText, at);
-  const mode = input.startMode === 'TRIAL' ? 'prueba gratis' : 'contratar';
+  const mode = trial
+    ? 'prueba automática'
+    : input.startMode === 'TRIAL'
+      ? 'prueba gratis'
+      : 'contratar';
   const subject = `Registro ${PRODUCT.name}: ${input.brand.academyName} (${mode})`;
 
   let status = 0;
@@ -208,7 +236,7 @@ export async function handleSignup(
         to: [env.SIGNUP_MAIL_TO],
         reply_to: input.profile.email,
         subject,
-        text: signupSummary(input),
+        text: trial ? `${TRIAL_NOTE}${trial.url}\n\n${signupSummary(input)}` : signupSummary(input),
         attachments: [
           {
             filename: signupFileName(input.brand.academyName),
@@ -222,12 +250,18 @@ export async function handleSignup(
   } catch {
     status = 0;
   }
-  console.log(`registro: ${input.submissionId} mail=${status} inbox=${inbox}`);
+  console.log(
+    `registro: ${input.submissionId} mail=${status} inbox=${inbox}${outcome.kind === 'off' ? '' : ` trial=${outcome.kind}`}`,
+  );
   const mailed = status >= 200 && status < 300;
-  if (!mailed && inbox !== 'ok') {
+  if (!mailed && inbox !== 'ok' && !trial) {
     return fail(502, 'No pudimos enviar tus datos. Inténtalo de nuevo o escríbenos por WhatsApp.');
   }
-  return reply(200, { ok: true, submissionId: input.submissionId });
+  return reply(200, {
+    ok: true,
+    submissionId: input.submissionId,
+    ...(trial ? { trial: { status: trial.status, url: trial.url } } : {}),
+  });
 }
 
 /** Pages Functions entry point (`functions/api/registro.ts`); any method other than POST is 405. */

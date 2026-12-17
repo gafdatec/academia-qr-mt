@@ -1,7 +1,6 @@
-import { Button } from '@react-email/button';
 import { Section } from '@react-email/section';
 import { Text } from '@react-email/text';
-import { Details, ddmmyyyy, Layout, styles } from '../layout.js';
+import { ActionButton, Details, ddmmyyyy, Layout, styles } from '../layout.js';
 import type { AttendancePayload } from '../payloads.js';
 
 /** "Su hijo asistió" — one per student and day, with the overdue-fee alert when there is debt. */
@@ -45,9 +44,7 @@ export function AttendanceEmail({
           </Text>
         </Section>
       ) : null}
-      <Button href={portalUrl} style={styles.button}>
-        Ver en el portal
-      </Button>
+      <ActionButton href={portalUrl}>Ver en el portal</ActionButton>
     </Layout>
   );
 }

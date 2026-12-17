@@ -21,7 +21,10 @@ export const SIGNUP_MAX_BYTES = 16 * 1024;
 export const SIGNUP_START_MODES = ['TRIAL', 'PAID'] as const;
 export type SignupStartMode = (typeof SIGNUP_START_MODES)[number];
 
-/** Subdomains of acadexy.app that are never given to an academy (decision 51). */
+/**
+ * Subdomains of acadexy.app that are never given to an academy (decision 51). F41: the same list
+ * as the CHECK `academies_slug_reserved_chk` (a test compares them).
+ */
 export const RESERVED_SUBDOMAINS = [
   'www',
   'demo',
@@ -30,6 +33,17 @@ export const RESERVED_SUBDOMAINS = [
   'app',
   'admin',
   'mail',
+  'panel',
+  'registro',
+  'soporte',
+  'ayuda',
+  'status',
+  'static',
+  'cdn',
+  'smtp',
+  'ftp',
+  'blog',
+  'docs',
 ] as const;
 
 /** One line of text: trimmed, no control characters (they would break mail headers). */
@@ -83,6 +97,8 @@ export const SignupAccessSchema = z
       .regex(/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/, {
         message: '3 to 30 lowercase letters, digits or dashes',
       })
+      // F41: the same rule as the subdomain of a pool (`xn--…` names included).
+      .refine((v) => !v.includes('--'), { message: 'no double dashes' })
       .refine((v) => !(RESERVED_SUBDOMAINS as readonly string[]).includes(v), {
         message: 'is reserved',
       })

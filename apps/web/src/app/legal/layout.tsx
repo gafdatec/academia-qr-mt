@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ProductCredit } from '@/components/brand/product-credit';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LegalLinks } from '@/components/legal/legal-links';
 
@@ -25,6 +26,7 @@ export default function LegalLayout({ children }: { children: ReactNode }) {
       <footer className="border-t border-line print:hidden">
         <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
           <LegalLinks />
+          <ProductCredit className="mt-1" />
         </div>
       </footer>
     </div>

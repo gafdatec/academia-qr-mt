@@ -1,4 +1,4 @@
-import type { UserRole } from '@alq/shared';
+import { BRAND, type UserRole } from '@alq/shared';
 import { copyFor, type GuideDefinition, type GuideStep } from './guide-types';
 
 export interface ResolvedStep {
@@ -38,6 +38,8 @@ export function resolveSteps(
   guide: GuideDefinition,
   role: UserRole,
   find: ElementFinder = (name) => findTarget(name),
+  /** F40: replaces `{academia}` in the titles. */
+  academyName: string = BRAND.name,
 ): ResolvedStep[] {
   const steps: ResolvedStep[] = [];
   for (const step of guide.steps) {
@@ -52,7 +54,7 @@ export function resolveSteps(
     }
     steps.push({
       element,
-      title: copyFor(step.title, role),
+      title: copyFor(step.title, role).replace('{academia}', academyName),
       body: copyFor(step.body, role),
       side: step.side,
       align: step.align,

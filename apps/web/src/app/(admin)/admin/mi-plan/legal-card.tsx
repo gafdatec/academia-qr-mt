@@ -9,6 +9,7 @@ import { SectionTitle } from '@/components/ui/form-section';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { groupAcceptances } from '@/lib/subscription/legal-groups';
 import { acceptedDocumentUrl } from '@/lib/subscription/subscription-api';
+import { isPool } from '@/lib/tenancy/host';
 
 function CopyLink({ acceptance, label }: { acceptance: LegalAcceptanceDto; label: string }) {
   return (
@@ -63,7 +64,8 @@ export function LegalCard({
       ) : null}
       {groups.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface p-5 text-sm text-muted">
-          Se aceptan al activar la licencia. Aquí quedará una copia exacta de cada uno.
+          {isPool() ? 'Se aceptan al contratar un plan.' : 'Se aceptan al activar la licencia.'}{' '}
+          Aquí quedará una copia exacta de cada uno.
         </p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">

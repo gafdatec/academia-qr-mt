@@ -13,6 +13,7 @@ import {
   useSubscriptionDetail,
   useSubscriptionStatus,
 } from '@/lib/subscription/subscription-api';
+import { isPool } from '@/lib/tenancy/host';
 import { AcademyProfileDialog } from './academy-profile-dialog';
 import { AcceptLegalDialog } from './accept-legal-dialog';
 import { ActivateLicenseDialog } from './activate-license-dialog';
@@ -34,6 +35,8 @@ type Open = 'activate' | 'profile' | 'legal' | null;
 export function MyPlanScreen() {
   const me = useSession();
   const owner = can(me.role, 'subscription', 'write');
+  // F40: in a pool the plan is activated by Acadexy; there are no licenses to paste.
+  const licensed = !isPool();
   const reader = can(me.role, 'academy', 'read');
   const status = useSubscriptionStatus();
   const detail = useSubscriptionDetail();
@@ -87,12 +90,12 @@ export function MyPlanScreen() {
               <PlanStatusCard
                 status={current}
                 period={period}
-                canActivate={owner}
+                canActivate={owner && licensed}
                 onActivate={() => setOpen('activate')}
               />
             </div>
             {detail.data ? <InstanceCode instanceId={detail.data.instanceId} /> : null}
-            {detail.data ? (
+            {detail.data && licensed ? (
               <LicenseHistory licenses={detail.data.licenses} status={current} />
             ) : null}
             {detail.data ? (
@@ -139,14 +142,16 @@ export function MyPlanScreen() {
 
       {owner ? (
         <>
-          <ActivateLicenseDialog
-            open={open === 'activate'}
-            profileReady={profileData !== null}
-            instanceId={detail.data?.instanceId ?? null}
-            onClose={() => setOpen(null)}
-            onEditProfile={() => setOpen('profile')}
-            onDone={done}
-          />
+          {licensed ? (
+            <ActivateLicenseDialog
+              open={open === 'activate'}
+              profileReady={profileData !== null}
+              instanceId={detail.data?.instanceId ?? null}
+              onClose={() => setOpen(null)}
+              onEditProfile={() => setOpen('profile')}
+              onDone={done}
+            />
+          ) : null}
           <AcademyProfileDialog
             open={open === 'profile'}
             profile={profileData}

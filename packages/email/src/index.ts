@@ -5,4 +5,5 @@ export {
   type RenderedEmail,
   type RenderOptions,
   renderEmail,
+  renderTrialConfirmEmail,
 } from './render.js';

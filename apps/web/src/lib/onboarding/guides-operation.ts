@@ -1,3 +1,4 @@
+import { isPool } from '@/lib/tenancy/host';
 import type { GuideDefinition } from './guide-types';
 
 /** F25 · guides of the daily work of the staff: scanner, attendance, payments, reports, plan. */
@@ -119,7 +120,7 @@ export const OPERATION_GUIDES = {
   },
   'admin.my-plan': {
     title: 'Mi plan',
-    summary: 'Plan, alumnos usados, licencia y documentos.',
+    summary: 'Plan, alumnos usados y documentos.',
     routes: ['/admin/mi-plan'],
     steps: [
       {
@@ -129,8 +130,10 @@ export const OPERATION_GUIDES = {
       },
       {
         target: 'plan-status',
-        title: 'Estado y licencia',
-        body: 'Aquí ves cuántos alumnos usas del límite y hasta cuándo está pagado. El administrador del sistema activa aquí la licencia que le envía el proveedor del sistema.',
+        title: isPool() ? 'Estado del plan' : 'Estado y licencia',
+        body: isPool()
+          ? 'Aquí ves cuántos alumnos usas del límite y hasta cuándo está pagado. Para contratar, renovar o cambiar de plan, escríbele a Acadexy desde «Planes».'
+          : 'Aquí ves cuántos alumnos usas del límite y hasta cuándo está pagado. El administrador del sistema activa aquí la licencia que le envía el proveedor del sistema.',
       },
       {
         target: 'plan-licenses',

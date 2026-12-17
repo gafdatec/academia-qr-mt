@@ -1,12 +1,15 @@
-import { BRAND } from '@alq/shared';
+'use client';
+
+import { useBrand } from '@/lib/tenancy/brand-context';
 import { cn } from '@/lib/utils';
 
 /**
  * Wordmark of the academy (WHITE-LABEL, `packages/shared/src/brand.ts`): its logo when
- * `BRAND.logo` is set (file in `public/brand/`), otherwise the name over the subtitle.
+ * `brand.logo` is set (file in `public/brand/`), otherwise the name over the subtitle.
  */
 export function Wordmark({ className, inverse }: { className?: string; inverse?: boolean }) {
-  if (BRAND.logo)
+  const brand = useBrand();
+  if (brand.logo)
     return (
       <span
         className={cn(
@@ -21,8 +24,8 @@ export function Wordmark({ className, inverse }: { className?: string; inverse?:
       >
         {/* biome-ignore lint/performance/noImgElement: small local brand file (often SVG); next/image adds nothing here */}
         <img
-          src={BRAND.logo.src}
-          alt={BRAND.logo.alt}
+          src={brand.logo.src}
+          alt={brand.logo.alt}
           className={cn(
             'w-auto max-w-full object-contain object-left',
             inverse ? 'h-[2.2em]' : 'h-[3em]',
@@ -38,16 +41,16 @@ export function Wordmark({ className, inverse }: { className?: string; inverse?:
           inverse ? 'text-white' : 'text-heading',
         )}
       >
-        {BRAND.shortName}
+        {brand.shortName}
       </span>
-      {BRAND.subtitle ? (
+      {brand.subtitle ? (
         <span
           className={cn(
             'mt-1 text-[0.95em] font-semibold',
             inverse ? 'text-brand-100' : 'text-accent',
           )}
         >
-          {BRAND.subtitle}
+          {brand.subtitle}
         </span>
       ) : null}
     </span>

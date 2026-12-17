@@ -212,6 +212,19 @@ export const envSchema = z
       .url({ protocol: /^https$/, message: 'must be an https URL' })
       .max(200)
       .default('https://acadexy.app/api/catalogo'),
+    // ---- F41 · instant trial (pool only) ----
+    /**
+     * Bearer secret of `POST /trial-signups*`, shared with the sales site (POOL_SIGNUP_TOKEN).
+     * Unset = no instant trials (503): the site handles the signup by hand, as before.
+     */
+    TRIAL_SIGNUP_TOKEN: z
+      .string()
+      .min(32, { message: 'must have at least 32 characters' })
+      .optional(),
+    /** Trials opened in 24 h by everybody together: a brake on cost and abuse. */
+    TRIAL_SIGNUPS_PER_DAY: z.coerce.number().int().min(1).max(1_000).default(30),
+    /** Sales site, for the link of the email. Unset = APP_URL (https://acadexy.app). */
+    SITE_URL: urlWithProtocols(['http:', 'https:'], 'http(s)').optional(),
     // ---- B32 · automatic license delivery (decision 66): env.license.ts ----
     ...licenseDeliveryEnvShape,
   })
@@ -249,6 +262,12 @@ export const envSchema = z
           message: 'must be an origin without a path with TENANCY_MODE=pool',
         });
       }
+    } else if (env.TRIAL_SIGNUP_TOKEN) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TRIAL_SIGNUP_TOKEN'],
+        message: 'is only for a pool (TENANCY_MODE=pool)',
+      });
     }
     if (env.MAIL_PROVIDER !== 'log') {
       for (const key of ['RESEND_API_KEY', 'MAIL_FROM'] as const) {

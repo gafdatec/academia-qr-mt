@@ -11,6 +11,7 @@ import {
   type SubscriptionStatusDto,
 } from '@alq/shared';
 import { formatMoney } from '@/lib/format';
+import { isPool, poolBaseHost } from '@/lib/tenancy/host';
 import { daysText } from './labels';
 
 /**
@@ -55,6 +56,7 @@ export function upgradeMessage(
   current: SubscriptionPlan | null,
   instanceId: string,
   pricesIncludeIgv: boolean,
+  academyName: string = BRAND.name,
 ): string {
   const price = planPrice(entry.monthlyPrice, pricesIncludeIgv);
   const limit =
@@ -63,7 +65,9 @@ export function upgradeMessage(
   const what = from
     ? `cambiar del plan ${from} al plan ${entry.name}`
     : `contratar el plan ${entry.name}`;
-  return `Hola, soy de ${BRAND.name} (instalación ${instanceId}). Quiero ${what} (${limit}, ${formatMoney(price.total)} al mes con IGV).`;
+  // F40: in a pool the academy is known by its address, not by an installation code.
+  const where = isPool() ? `${instanceId}.${poolBaseHost()}` : `instalación ${instanceId}`;
+  return `Hola, soy de ${academyName} (${where}). Quiero ${what} (${limit}, ${formatMoney(price.total)} al mes con IGV).`;
 }
 
 export interface UpgradeLinks {
@@ -78,8 +82,11 @@ export function upgradeLinks(
   current: SubscriptionPlan | null,
   instanceId: string,
   pricesIncludeIgv: boolean,
+  academyName?: string,
 ): UpgradeLinks {
-  const text = encodeURIComponent(upgradeMessage(entry, current, instanceId, pricesIncludeIgv));
+  const text = encodeURIComponent(
+    upgradeMessage(entry, current, instanceId, pricesIncludeIgv, academyName),
+  );
   const digits = contact.whatsapp?.replaceAll(/\D/g, '') ?? '';
   const subject = encodeURIComponent(
     current ? `Mejorar al plan ${entry.name}` : `Contratar el plan ${entry.name}`,

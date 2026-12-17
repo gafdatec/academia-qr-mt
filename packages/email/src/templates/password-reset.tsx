@@ -1,6 +1,5 @@
-import { Button } from '@react-email/button';
 import { Text } from '@react-email/text';
-import { Layout, styles } from '../layout.js';
+import { ActionButton, Layout, styles } from '../layout.js';
 import type { PasswordResetPayload } from '../payloads.js';
 
 export function PasswordResetEmail({ p }: { p: PasswordResetPayload }) {
@@ -11,9 +10,7 @@ export function PasswordResetEmail({ p }: { p: PasswordResetPayload }) {
         Recibimos una solicitud para restablecer la contraseña de tu cuenta. Usa el botón para crear
         una nueva. El enlace vence en {p.expiresInMinutes} minutos y solo sirve una vez.
       </Text>
-      <Button href={p.resetUrl} style={styles.button}>
-        Crear nueva contraseña
-      </Button>
+      <ActionButton href={p.resetUrl}>Crear nueva contraseña</ActionButton>
       <Text style={{ ...styles.text, marginTop: '16px' }}>
         Si no lo solicitaste, ignora este correo: tu contraseña no cambiará.
       </Text>

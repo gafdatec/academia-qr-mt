@@ -1,11 +1,13 @@
 'use client';
 
-import { BRAND, type UserRole } from '@alq/shared';
+import type { UserRole } from '@alq/shared';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ProductCredit } from '@/components/brand/product-credit';
 import { Wordmark } from '@/components/brand/wordmark';
 import { adminNavFor, isNavItemActive } from '@/lib/navigation/admin-nav';
+import { useBrand } from '@/lib/tenancy/brand-context';
 import { cn } from '@/lib/utils';
 
 const itemBase =
@@ -27,6 +29,7 @@ export function SidebarNav({
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
 }) {
+  const brand = useBrand();
   const pathname = usePathname();
   const sections = adminNavFor(role);
   const label = (text: string) => (collapsed ? <span className="sr-only">{text}</span> : text);
@@ -37,12 +40,12 @@ export function SidebarNav({
           href="/admin"
           onClick={onNavigate}
           className="inline-block rounded-md text-sm"
-          title={collapsed ? BRAND.name : undefined}
+          title={collapsed ? brand.name : undefined}
         >
           {collapsed ? (
             <span className="flex size-11 items-center justify-center rounded-lg border border-white/25 text-base font-extrabold text-white">
-              <span aria-hidden="true">{BRAND.initials}</span>
-              <span className="sr-only">{BRAND.name}</span>
+              <span aria-hidden="true">{brand.initials}</span>
+              <span className="sr-only">{brand.name}</span>
             </span>
           ) : (
             <Wordmark inverse />
@@ -121,6 +124,8 @@ export function SidebarNav({
           </div>
         ))}
       </nav>
+      {/* Folded, the menu is too narrow for the text. */}
+      {collapsed ? null : <ProductCredit onBrand className="border-t border-white/15 px-5 py-3" />}
       {onCollapsedChange ? (
         <div className={cn('border-t border-white/15 py-3', collapsed ? 'px-2' : 'px-3')}>
           <button

@@ -11,16 +11,16 @@ import { apiFetch } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query-keys';
 
 export interface QrPublicKey {
-  base64Url: string;
   raw: Uint8Array;
-  keyId: string;
+  /** As the API sent it (B41: in a pool it names the academy and its older key). */
+  dto: QrPublicKeyDto;
 }
 
 /** Validates the key answer: anything but a raw 32-byte Ed25519 key is ignored (no local check). */
 export function toPublicKey(dto: QrPublicKeyDto | undefined): QrPublicKey | null {
   if (dto?.algorithm !== 'Ed25519') return null;
   const raw = base64UrlToBytes(dto.publicKey);
-  return raw?.length === 32 ? { base64Url: dto.publicKey, raw, keyId: dto.keyId } : null;
+  return raw?.length === 32 ? { raw, dto } : null;
 }
 
 /**

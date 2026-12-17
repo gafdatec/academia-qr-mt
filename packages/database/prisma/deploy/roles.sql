@@ -56,6 +56,9 @@ END
 $$;
 -- B39: academies are created, changed and deleted by the Panel (alq_ops), never by the API.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.academies FROM alq_app;
+-- F41: pending trials hold personal data and belong to no academy: only through the functions
+-- alq_trial_signup_* (the grants above would open the table again on every deploy).
+REVOKE ALL ON TABLE public.trial_signups FROM alq_app;
 
 -- Objects created by later migrations (same owner) get the same grants on creation.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public

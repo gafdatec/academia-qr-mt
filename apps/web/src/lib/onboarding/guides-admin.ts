@@ -1,4 +1,3 @@
-import { BRAND } from '@alq/shared';
 import type { GuideDefinition } from './guide-types';
 
 /**
@@ -14,7 +13,7 @@ export const ADMIN_GUIDES = {
     routes: ['/admin'],
     steps: [
       {
-        title: `Bienvenido al sistema de ${BRAND.name}`,
+        title: 'Bienvenido al sistema de {academia}',
         body: 'En un minuto te mostramos dónde está cada cosa. Usa las flechas del teclado o los botones, y sal cuando quieras con Esc.',
       },
       {

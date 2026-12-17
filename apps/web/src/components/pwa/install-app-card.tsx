@@ -1,6 +1,5 @@
 'use client';
 
-import { BRAND } from '@alq/shared';
 import { Download, Smartphone, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -10,10 +9,12 @@ import {
   installCardDismissed,
   useInstallApp,
 } from '@/lib/pwa/install';
+import { useBrand } from '@/lib/tenancy/brand-context';
 import { cn } from '@/lib/utils';
 import { InstallHelpDialog } from './install-help-dialog';
 
-export const INSTALL_TITLE = `Instala ${BRAND.shortName}: funciona incluso sin internet`;
+export const installTitle = (shortName: string) =>
+  `Instala ${shortName}: funciona incluso sin internet`;
 
 /**
  * F38 (M3) · visible "Instalar app" (login page and family portal). Hidden when the app already
@@ -27,6 +28,7 @@ export function InstallAppCard({
   dismissible?: boolean;
   className?: string;
 }) {
+  const brand = useBrand();
   const { mode, install } = useInstallApp();
   const [help, setHelp] = useState(false);
   // Read after mount: storage does not exist on the server (hydration stays equal).
@@ -58,7 +60,7 @@ export function InstallAppCard({
       <Smartphone aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-accent" />
       <div className="min-w-0 flex-1 space-y-3">
         <h2 id="install-app-title" className="text-sm font-semibold text-heading">
-          {INSTALL_TITLE}
+          {installTitle(brand.shortName)}
         </h2>
         <p className="text-sm text-muted">
           Ábrela desde la pantalla de inicio o el escritorio, sin buscar la página.

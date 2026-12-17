@@ -8,7 +8,7 @@ import {
   resetInstallCapture,
   startInstallCapture,
 } from '@/lib/pwa/install';
-import { INSTALL_TITLE, InstallAppCard } from './install-app-card';
+import { InstallAppCard, installTitle } from './install-app-card';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
@@ -42,7 +42,9 @@ afterEach(() => {
 
 describe('InstallAppCard (F38, M3)', () => {
   it('says what it is for with the academy name', () => {
-    expect(INSTALL_TITLE).toBe(`Instala ${BRAND.shortName}: funciona incluso sin internet`);
+    expect(installTitle(BRAND.shortName)).toBe(
+      `Instala ${BRAND.shortName}: funciona incluso sin internet`,
+    );
   });
 
   it('shows nothing where the browser cannot install', () => {
@@ -53,7 +55,7 @@ describe('InstallAppCard (F38, M3)', () => {
   it('Chrome/Android: appears with the browser event and opens its install dialog', async () => {
     render(<InstallAppCard />);
     const prompt = firePrompt();
-    const region = screen.getByRole('region', { name: INSTALL_TITLE });
+    const region = screen.getByRole('region', { name: installTitle(BRAND.shortName) });
     expect(region).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Instalar app' }));

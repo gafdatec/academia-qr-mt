@@ -5,6 +5,7 @@ import { CloudOff, House, QrCode, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { ProductCredit } from '@/components/brand/product-credit';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LegalLinks } from '@/components/legal/legal-links';
 import { HelpMenu } from '@/components/onboarding/help-menu';
@@ -122,8 +123,9 @@ export function PortalShell({ me, children }: { me: MeResponse; children: ReactN
       </main>
       {/* F23: the academy's privacy policy and terms (B18), also linked from every family email. */}
       <footer className="border-t border-line print:hidden">
-        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6 xl:max-w-7xl xl:px-8">
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6 xl:max-w-7xl xl:px-8">
           <LegalLinks />
+          <ProductCredit className="max-sm:mt-1" />
         </div>
       </footer>
     </OnboardingProvider>

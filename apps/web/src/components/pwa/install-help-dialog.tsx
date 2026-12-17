@@ -1,11 +1,11 @@
 'use client';
 
-import { BRAND } from '@alq/shared';
 import { Compass, Share, SquarePlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/dialog';
 import type { InstallMode } from '@/lib/pwa/install';
+import { useBrand } from '@/lib/tenancy/brand-context';
 
 /**
  * F38 (M3) · how to install on iPhone and iPad, where the browser has no install dialog. Only
@@ -20,13 +20,14 @@ export function InstallHelpDialog({
   mode: InstallMode;
   onOpenChange: (open: boolean) => void;
 }) {
+  const brand = useBrand();
   const safari = mode !== 'ios-other';
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
       size="sm"
-      title={`Instala ${BRAND.shortName} en tu iPhone o iPad`}
+      title={`Instala ${brand.shortName} en tu iPhone o iPad`}
       description="Queda en la pantalla de inicio y funciona incluso sin internet."
       footer={
         <Button variant="secondary" onClick={() => onOpenChange(false)}>

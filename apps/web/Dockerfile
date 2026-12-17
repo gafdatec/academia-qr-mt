@@ -19,9 +19,12 @@ COPY packages/shared packages/shared
 COPY apps/web apps/web
 ARG API_INTERNAL_URL
 ARG PHOTO_STORAGE_ORIGIN
+# F40: only for a pool (e.g. acadexy.app); empty = dedicated installation
+ARG NEXT_PUBLIC_POOL_BASE_HOST=
 RUN test -n "$API_INTERNAL_URL" || { echo "build arg API_INTERNAL_URL is required (http://api.railway.internal:4000)"; exit 1; } \
   && test -n "$PHOTO_STORAGE_ORIGIN" || { echo "build arg PHOTO_STORAGE_ORIGIN is required (https origin of the photos bucket)"; exit 1; }
-ENV NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=$API_INTERNAL_URL PHOTO_STORAGE_ORIGIN=$PHOTO_STORAGE_ORIGIN
+ENV NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=$API_INTERNAL_URL PHOTO_STORAGE_ORIGIN=$PHOTO_STORAGE_ORIGIN \
+    NEXT_PUBLIC_POOL_BASE_HOST=$NEXT_PUBLIC_POOL_BASE_HOST
 RUN pnpm --filter @alq/shared build && pnpm --filter @alq/web build
 
 FROM node:24-alpine AS runtime

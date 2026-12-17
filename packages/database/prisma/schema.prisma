@@ -278,6 +278,12 @@ model Academy {
   logoPath          String?           @map("logo_path") @db.VarChar(300)
   primaryColor      String?           @map("primary_color") @db.Char(7)
   secondaryColor    String?           @map("secondary_color") @db.Char(7)
+  /// F40: rest of the brand (null = derived from the name, `academyBrandOf` of @alq/shared)
+  shortName         String?           @map("short_name") @db.VarChar(40)
+  initials          String?           @db.VarChar(3)
+  subtitle          String?           @db.VarChar(60)
+  /// F40: province proposed when a site is created
+  province          String?           @db.VarChar(80)
   /// Reply-To of the academy's emails (sender: <slug>@notificaciones.acadexy.app)
   replyTo           String?           @map("reply_to") @db.VarChar(160)
   /// Paid add-ons, e.g. {"whatsappApi": true} (Panel Acadexy)
@@ -1263,6 +1269,27 @@ model PlanCatalogState {
   lastResult     String?   @map("last_result") @db.VarChar(16)
 
   @@map("plan_catalog_state")
+}
+
+/// F41 (ADR-0001): trials asked for on the site whose email is not confirmed yet; global (there
+/// is no academy so far) and kept 24 h. Personal data: alq_app has no access to the table, only
+/// to the functions alq_trial_signup_* (SECURITY DEFINER). Raw SQL: CHECKs, RLS, functions.
+model TrialSignup {
+  /// `submissionId` of the form: a retry never opens a second trial
+  id        String    @id @db.Uuid
+  slug      String    @unique @db.VarChar(40)
+  /// SHA-256 (hex) of the token of the last link sent
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  /// SHA-256 (hex) of the administrator's email: a new request replaces the pending one
+  emailHash String    @map("email_hash") @db.Char(64)
+  /// The signup; null once its academy exists
+  data      Json?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("trial_signups")
 }
 
 /// B17 (decisions 37–38): one row per academy (B38: was the singleton id = 1) with the party

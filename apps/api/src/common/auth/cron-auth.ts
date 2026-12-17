@@ -6,6 +6,27 @@ import { AppException } from '../errors/app.exception.js';
 const digest = (value: string) => createHash('sha256').update(value).digest();
 const logger = new Logger('CronAuth');
 
+/**
+ * F41 · `Authorization: Bearer <secret>` of a server-to-server route, compared in constant time.
+ * No secret configured → 503 (the route is off).
+ */
+export function assertBearer(
+  secret: string | undefined,
+  header: string | undefined,
+  what: string,
+): void {
+  if (!secret) {
+    throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, 'SERVICE_UNAVAILABLE', {
+      detail: `${what} are not configured.`,
+    });
+  }
+  const given = digest(header?.startsWith('Bearer ') ? header.slice(7) : '');
+  if (timingSafeEqual(given, digest(secret))) return;
+  throw new AppException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', {
+    detail: 'Invalid credentials.',
+  });
+}
+
 export type CronSecrets = Pick<AppConfig, 'CRON_SECRET' | 'CRON_SECRET_PREVIOUS'>;
 
 /**

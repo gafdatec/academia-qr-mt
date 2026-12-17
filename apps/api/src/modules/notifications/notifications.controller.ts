@@ -36,6 +36,7 @@ import { APP_CONFIG } from '../../infra/config/config.module.js';
 import type { AppConfig } from '../../infra/config/env.schema.js';
 import { MailDispatcher } from '../../infra/mail/mail-dispatcher.service.js';
 import { AcademyJobs } from '../../infra/prisma/academy-jobs.service.js';
+import { TrialSignupsService } from '../trial-signups/trial-signups.service.js';
 import { EmailOutboxService } from './email-outbox.service.js';
 import { MaintenanceService } from './maintenance.service.js';
 import { NotificationsService } from './notifications.service.js';
@@ -124,6 +125,7 @@ export class NotificationsCronController {
     private readonly reminders: RemindersService,
     private readonly maintenance: MaintenanceService,
     private readonly jobs: AcademyJobs,
+    private readonly trials: TrialSignupsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -157,6 +159,8 @@ export class NotificationsCronController {
     if (currentAcademyScope()?.academyId) return this.maintenance.run();
     // The plan catalog is the same for the whole pool: once per call, not per academy.
     await this.maintenance.refreshCatalog();
+    // F41: signups nobody confirmed belong to no academy either.
+    await this.trials.purgeExpired();
     return this.jobs.runPool('maintenance', () => this.maintenance.housekeeping());
   }
 }

@@ -1,4 +1,5 @@
 export * from './academy.js';
+export * from './academy-brand.js';
 export * from './academy-profile.js';
 export * from './attendance.js';
 export * from './auth.js';
@@ -44,6 +45,7 @@ export * from './student-calendar.js';
 export * from './students.js';
 export * from './subscription.js';
 export * from './text.js';
+export * from './trial-signup.js';
 export * from './uniforms.js';
 export * from './users.js';
 export * from './whatsapp-reminders.js';

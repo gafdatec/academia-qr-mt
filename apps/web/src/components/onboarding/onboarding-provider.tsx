@@ -16,6 +16,7 @@ import { GUIDES, guideForPath, guideHome } from '@/lib/onboarding/guides';
 import { useOnboardingState, useSaveTour } from '@/lib/onboarding/onboarding-api';
 import { runTour } from '@/lib/onboarding/tour-runner';
 import { resolveSteps, waitForSteps } from '@/lib/onboarding/tour-steps';
+import { useBrand } from '@/lib/tenancy/brand-context';
 
 interface OnboardingContextValue {
   /** The screen shows the onboarding (online session, plan not suspended, data loaded). */
@@ -50,6 +51,7 @@ export function OnboardingProvider({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const brand = useBrand();
   const router = useRouter();
   const [layer, setLayer] = useState<{ count: number; paused: boolean }>({
     count: 0,
@@ -109,25 +111,25 @@ export function OnboardingProvider({
     waitRef.current = abort;
     setPending(null);
     setActive(key);
-    void waitForSteps(() => resolveSteps(guide, me.role), { signal: abort.signal }).then(
-      (steps) => {
-        if (abort.signal.aborted) return;
-        if (steps.length === 0) {
+    void waitForSteps(() => resolveSteps(guide, me.role, undefined, brand.name), {
+      signal: abort.signal,
+    }).then((steps) => {
+      if (abort.signal.aborted) return;
+      if (steps.length === 0) {
+        setActive(null);
+        return;
+      }
+      stopRef.current = runTour({
+        title: guide.title,
+        steps,
+        onFinish: (outcome) => {
+          stopRef.current = null;
           setActive(null);
-          return;
-        }
-        stopRef.current = runTour({
-          title: guide.title,
-          steps,
-          onFinish: (outcome) => {
-            stopRef.current = null;
-            setActive(null);
-            saveRef.current({ tour: key, ...outcome });
-          },
-        });
-      },
-    );
-  }, [pending, ready, pathname, me.role]);
+          saveRef.current({ tour: key, ...outcome });
+        },
+      });
+    });
+  }, [pending, ready, pathname, me.role, brand.name]);
 
   const value = useMemo<OnboardingContextValue>(
     () => ({

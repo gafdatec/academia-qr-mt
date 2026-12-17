@@ -1,8 +1,14 @@
-import { LEGAL_PAGE_PATHS } from '@alq/shared';
+import { DEFAULT_ACADEMY_COLOR, LEGAL_PAGE_PATHS, PRODUCT } from '@alq/shared';
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 import type { z } from 'zod';
-import { AcademyNameContext, BRAND, ReplyContext } from './layout.js';
+import {
+  AcademyNameContext,
+  BRAND,
+  BrandColorContext,
+  headerColor,
+  ReplyContext,
+} from './layout.js';
 import {
   AttendancePayloadSchema,
   ClassCancelledPayloadSchema,
@@ -23,6 +29,7 @@ import { PasswordResetEmail } from './templates/password-reset.js';
 import { PaymentOverdueEmail } from './templates/payment-overdue.js';
 import { PaymentReceiptEmail } from './templates/payment-receipt.js';
 import { RetentionNoticeEmail } from './templates/retention-notice.js';
+import { TrialConfirmEmail, type TrialConfirmEmailProps } from './templates/trial-confirm.js';
 
 export interface RenderOptions {
   /** Public web origin (APP_URL). Links in emails only point here. */
@@ -34,6 +41,8 @@ export interface RenderOptions {
   canReply?: boolean;
   /** B41: academy that sends the email (pool). Default: the brand of the installation. */
   academyName?: string;
+  /** F40: color of that academy (hex). Default: the brand of the installation. */
+  primaryColor?: string | null;
 }
 
 export interface RenderedEmail {
@@ -150,9 +159,27 @@ export async function renderEmail(
   const el = (
     <ReplyContext.Provider value={opts.canReply === true}>
       <AcademyNameContext.Provider value={opts.academyName ?? BRAND}>
-        {element(template, payload, opts)}
+        <BrandColorContext.Provider value={headerColor(opts.primaryColor)}>
+          {element(template, payload, opts)}
+        </BrandColorContext.Provider>
       </AcademyNameContext.Provider>
     </ReplyContext.Provider>
+  );
+  const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);
+  return { html, text };
+}
+
+/**
+ * F41 · link that confirms the email of a trial and creates its academy. Apart from the outbox
+ * templates: there is no academy yet, so it carries the brand of the product.
+ */
+export async function renderTrialConfirmEmail(p: TrialConfirmEmailProps): Promise<RenderedEmail> {
+  const el = (
+    <AcademyNameContext.Provider value={PRODUCT.name}>
+      <BrandColorContext.Provider value={headerColor(DEFAULT_ACADEMY_COLOR)}>
+        <TrialConfirmEmail {...p} />
+      </BrandColorContext.Provider>
+    </AcademyNameContext.Provider>
   );
   const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);
   return { html, text };

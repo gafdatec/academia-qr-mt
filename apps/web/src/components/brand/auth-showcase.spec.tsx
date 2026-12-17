@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { BRAND, PRODUCT } from '@alq/shared';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const fromTo = vi.fn();
@@ -33,9 +33,8 @@ describe('AuthShowcase (F31)', () => {
     const { container } = render(<AuthShowcase />);
     const text = container.textContent ?? '';
     expect(text).toContain(BRAND.shortName);
-    // The product credit shows on every academy brand, not on the product's own demo brand.
-    const credit = screen.queryByText(`Con la tecnología de ${PRODUCT.name}`);
-    expect(credit === null).toBe(BRAND.name === PRODUCT.name);
+    // The product is credited once, under the form (ProductCredit in the layout).
+    expect(text).not.toContain(PRODUCT.domain);
     expect(text).not.toMatch(/alianza/i);
     expect(text).not.toMatch(/S\/|prueba gratis|IGV|precio/i);
   });

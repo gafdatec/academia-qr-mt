@@ -4,7 +4,7 @@ import {
   ClientRefSchema,
   parseQrPayload,
 } from '@alq/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import { qrKit, scanResult } from '@/test/attendance-fixtures';
 import { attendanceListPath } from './attendance-api';
@@ -143,6 +143,48 @@ describe('local QR check', () => {
     expect(await checkQrLocally(other, key)).toEqual({ ok: false, reason: 'signature' });
     // Without the key the API decides alone.
     expect(await checkQrLocally(other, null)).toMatchObject({ ok: true, verified: false });
+  });
+
+  it('F40: in a pool, codes of the academy, of another one and of its former installation', async () => {
+    const ACADEMY = '0190f3a2-7c41-7d2e-9a0b-aaaaaaaaaaaa';
+    const OTHER = '0190f3a2-7c41-7d2e-9a0b-bbbbbbbbbbbb';
+    const kit = await qrKit();
+    const former = await qrKit();
+    const dto = { ...kit.publicKey, academyId: ACADEMY };
+    const key = toPublicKey(dto);
+    const check = async (code: string, k = key) => {
+      const result = await checkQrLocally(code, k);
+      return result.ok ? 'ok' : result.reason;
+    };
+    expect(await check(await kit.sign(STUDENT, 1, ACADEMY))).toBe('ok');
+    // signed with our key but naming another academy, and the other way round
+    expect(await check(await kit.sign(STUDENT, 1, OTHER))).toBe('other-academy');
+    expect(await check(await former.sign(STUDENT, 1, ACADEMY))).toBe('signature');
+    // ALQR1: only with the key the academy brought from its installation
+    const old = await former.sign(STUDENT, 1);
+    expect(await check(old)).toBe('signature');
+    const moved = toPublicKey({ ...dto, legacyPublicKey: former.publicKey.publicKey });
+    expect(await check(old, moved)).toBe('ok');
+    expect(await check(await kit.sign(STUDENT, 1), moved)).toBe('signature');
+    // a dedicated installation does not take the codes of a pool
+    expect(await check(await kit.sign(STUDENT, 1, ACADEMY), toPublicKey(kit.publicKey))).toBe(
+      'other-academy',
+    );
+    expect(localRejection('other-academy')).toMatchObject({ title: 'Es el QR de otra academia' });
+  });
+
+  it('F40: without Ed25519 support a code of another academy is still refused', async () => {
+    const kit = await qrKit();
+    const mine = '0190f3a2-7c41-7d2e-9a0b-aaaaaaaaaaaa';
+    const codes = [await kit.sign(STUDENT, 1, mine), await kit.sign(STUDENT, 1, STUDENT)];
+    const key = toPublicKey({ ...kit.publicKey, academyId: mine });
+    resetEd25519Support();
+    const spy = vi.spyOn(crypto.subtle, 'importKey').mockRejectedValue(new Error('old phone'));
+    const results = await Promise.all(codes.map((code) => checkQrLocally(code, key)));
+    spy.mockRestore();
+    resetEd25519Support();
+    expect(results[0]).toMatchObject({ ok: true, verified: false });
+    expect(results[1]).toEqual({ ok: false, reason: 'other-academy' });
   });
 
   it('only trusts a raw 32-byte Ed25519 key', () => {

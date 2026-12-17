@@ -192,7 +192,7 @@ export function SignupSections({ bind }: { bind: Bind }) {
           k="adminEmail"
           type="email"
           label="Administrador del sistema: correo"
-          hint="Recibirá su usuario y una contraseña temporal."
+          hint="Será su usuario. Ahí llega el enlace para crear el acceso: revisa que esté bien escrito."
         />
         <TextField
           bind={bind}

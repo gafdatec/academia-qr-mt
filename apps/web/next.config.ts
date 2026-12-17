@@ -26,6 +26,16 @@ function apiInternalUrl(value: string): string {
   return url.origin;
 }
 
+/**
+ * F40 · web of a pool (many academies, one per subdomain): base host of the subdomains, e.g.
+ * `acadexy.app` or `localhost:3000`. Unset = dedicated installation. Also baked at build time: it
+ * decides whether the pages are static (dedicated) or carry the brand of each academy.
+ */
+const poolBaseHost = process.env.NEXT_PUBLIC_POOL_BASE_HOST;
+if (poolBaseHost && !/^[a-z0-9.-]+(?::\d{2,5})?$/.test(poolBaseHost)) {
+  throw new Error('NEXT_PUBLIC_POOL_BASE_HOST must be a host without protocol, e.g. acadexy.app');
+}
+
 const isDev = process.env.NODE_ENV !== 'production';
 
 /**
@@ -96,8 +106,20 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // `next dev` would otherwise write apps/web/AGENTS.md; the repo has its own (root AGENTS.md)
   agentRules: false,
+  // F40: the server asks the API for the brand of the academy (same origin as the rewrite).
+  env: { ALQ_API_ORIGIN: apiUrl },
+  // `next dev` of a pool is opened as http://<academy>.localhost:3000
+  ...(isDev && poolBaseHost ? { allowedDevOrigins: [`*.${poolBaseHost.split(':')[0]}`] } : {}),
   async rewrites() {
-    return [{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }];
+    const api = [{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }];
+    // F40 · pool: the images of the installed app are drawn per academy (app/marca/[file]) instead
+    // of the static ones of the build. After proxy.ts, so they already carry the academy.
+    const images = [
+      { source: '/icon', destination: '/marca/icon' },
+      { source: '/apple-icon', destination: '/marca/apple-icon' },
+      { source: '/pwa/:file', destination: '/marca/:file' },
+    ];
+    return { beforeFiles: poolBaseHost ? images : [], afterFiles: api, fallback: [] };
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

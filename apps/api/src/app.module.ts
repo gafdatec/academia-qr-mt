@@ -10,6 +10,7 @@ import { MailModule } from './infra/mail/mail.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 import { StorageModule } from './infra/storage/storage.module.js';
+import { AcademyBrandModule } from './modules/academy-brand/academy-brand.module.js';
 import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -34,6 +35,7 @@ import { SitesModule } from './modules/sites/sites.module.js';
 import { StudentsModule } from './modules/students/students.module.js';
 import { SubscriptionModule } from './modules/subscription/subscription.module.js';
 import { SubscriptionCoreModule } from './modules/subscription/subscription-core.module.js';
+import { TrialSignupsModule } from './modules/trial-signups/trial-signups.module.js';
 import { UniformsModule } from './modules/uniforms/uniforms.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WhatsappRemindersModule } from './modules/whatsapp-reminders/whatsapp-reminders.module.js';
@@ -49,6 +51,7 @@ import { WhatsappRemindersModule } from './modules/whatsapp-reminders/whatsapp-r
     MailModule,
     SubscriptionCoreModule,
     AuthCoreModule,
+    AcademyBrandModule,
     AttendanceModule,
     AuditModule,
     AuthModule,
@@ -71,6 +74,7 @@ import { WhatsappRemindersModule } from './modules/whatsapp-reminders/whatsapp-r
     SitesModule,
     StudentsModule,
     SubscriptionModule,
+    TrialSignupsModule,
     UniformsModule,
     WhatsappRemindersModule,
     ImportsModule,

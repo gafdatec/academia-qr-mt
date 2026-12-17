@@ -1,8 +1,8 @@
 'use client';
 
-import { BRAND, PRODUCT } from '@alq/shared';
 import { useRef } from 'react';
 import { gsap, useGSAP } from '@/lib/onboarding/gsap';
+import { useBrand } from '@/lib/tenancy/brand-context';
 import { Wordmark } from './wordmark';
 
 /**
@@ -32,6 +32,7 @@ function Photo({ src, className }: { src: string; className: string }) {
 }
 
 export function AuthShowcase() {
+  const brand = useBrand();
   const root = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -104,7 +105,7 @@ export function AuthShowcase() {
     <div ref={root} className="relative flex flex-1 flex-col px-10 py-10 xl:px-14">
       <Wordmark inverse className="text-3xl" />
       <p className="mt-5 max-w-sm text-base text-brand-100">
-        Asistencia con QR, horarios y pagos de los alumnos de {BRAND.shortName}.
+        Asistencia con QR, horarios y pagos de los alumnos de {brand.shortName}.
       </p>
 
       {/* Card board: fixed-size stage so the cards never push the layout. */}
@@ -180,11 +181,6 @@ export function AuthShowcase() {
           </div>
         </div>
       </div>
-
-      {/* The product credit, except on the product's own demo brand. */}
-      {BRAND.name === PRODUCT.name ? null : (
-        <p className="pt-8 text-sm text-brand-100">Con la tecnología de {PRODUCT.name}</p>
-      )}
     </div>
   );
 }

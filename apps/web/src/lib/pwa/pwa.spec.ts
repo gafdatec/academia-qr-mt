@@ -68,8 +68,8 @@ describe('PWA assets', () => {
   });
 });
 
-describe('web app manifest', () => {
-  const m = manifest();
+describe('web app manifest', async () => {
+  const m = await manifest();
 
   it('fixed id, start page by role, brand-color launch screen', () => {
     expect(m.id).toBe('/');

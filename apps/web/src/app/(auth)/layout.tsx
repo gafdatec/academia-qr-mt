@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AuthShowcase } from '@/components/brand/auth-showcase';
+import { ProductCredit } from '@/components/brand/product-credit';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LegalLinks } from '@/components/legal/legal-links';
 
@@ -31,6 +32,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           {children}
           {/* F23: the public terms and privacy policy (B18), before signing in. */}
           <LegalLinks className="mt-10 border-t border-line pt-3" />
+          <ProductCredit className="mt-2" />
         </div>
       </main>
     </div>

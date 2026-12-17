@@ -26,6 +26,7 @@ import {
   toAcademyProfilePayload,
 } from '@/lib/subscription/academy-profile-form';
 import { useSaveAcademyProfile } from '@/lib/subscription/subscription-api';
+import { isPool } from '@/lib/tenancy/host';
 
 /** Document row: type (people only) and number. F32 fix 1: no DNI check character. */
 function docGrid(withType: boolean): string {
@@ -73,7 +74,7 @@ export function AcademyProfileDialog({
         onSaved(
           profile
             ? 'Se guardaron los datos de facturación y contrato.'
-            : 'Se guardaron los datos de facturación y contrato. Ya puedes activar la licencia.',
+            : `Se guardaron los datos de facturación y contrato.${isPool() ? '' : ' Ya puedes activar la licencia.'}`,
         ),
       onError: (error) =>
         applyApiFieldErrors(error, setError, ACADEMY_PROFILE_FIELDS as Path<AcademyProfileForm>[]),

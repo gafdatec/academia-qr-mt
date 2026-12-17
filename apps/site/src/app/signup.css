@@ -318,3 +318,12 @@
     transition: none;
   }
 }
+
+/* F41 · confirmation of the trial. */
+.signup-done > p {
+  margin-top: var(--s-2);
+}
+
+.signup-done .btn {
+  margin-top: var(--s-2);
+}

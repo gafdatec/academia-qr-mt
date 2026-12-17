@@ -4,7 +4,26 @@
 
 export const INSTANCE_ID_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 /** Subdomains of acadexy.app that are never an academy (docs/deploy/railway.md §5). */
-export const RESERVED_IDS = ['www', 'demo', 'notificaciones', 'api', 'app', 'admin', 'mail'];
+export const RESERVED_IDS = [
+  'www',
+  'demo',
+  'notificaciones',
+  'api',
+  'app',
+  'admin',
+  'mail',
+  'panel',
+  'registro',
+  'soporte',
+  'ayuda',
+  'status',
+  'static',
+  'cdn',
+  'smtp',
+  'ftp',
+  'blog',
+  'docs',
+];
 export const DEFAULT_DOMAIN = 'acadexy.app';
 export const MAIL_SUBDOMAIN = 'notificaciones';
 export const CRON_SERVICES = ['cron-billing', 'cron-maintenance', 'cron-reminders', 'cron-purge'];

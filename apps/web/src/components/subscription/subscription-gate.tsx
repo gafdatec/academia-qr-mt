@@ -11,12 +11,13 @@ import { formatDate } from '@/lib/format';
 import { isNavItemActive } from '@/lib/navigation/admin-nav';
 import {
   MY_PLAN_HREF,
-  REASON_TEXTS,
+  reasonText,
   type SubscriptionNotice,
   subscriptionNotice,
   trialDeletionText,
 } from '@/lib/subscription/labels';
 import { useSubscriptionStatus } from '@/lib/subscription/subscription-api';
+import { isPool } from '@/lib/tenancy/host';
 import { cn } from '@/lib/utils';
 import { LegalUpdateDialog } from './legal-update-dialog';
 
@@ -99,7 +100,7 @@ export function SubscriptionBanner({ notice }: { notice: SubscriptionNotice }) {
 /** Staff while the plan is suspended. Data is intact; the family portal keeps working. */
 export function SuspendedNotice({ me, status }: { me: MeResponse; status: SubscriptionStatusDto }) {
   const owner = can(me.role, 'subscription', 'write');
-  const reason = status.reason ? REASON_TEXTS[status.reason] : null;
+  const reason = status.reason ? reasonText(status.reason) : null;
   const deletion = trialDeletionText(status);
   return (
     <div className="mx-auto max-w-xl space-y-4 rounded-xl border border-line bg-surface p-8 text-center">
@@ -109,13 +110,15 @@ export function SuspendedNotice({ me, status }: { me: MeResponse; status: Subscr
       {deletion ? <p className="font-semibold text-danger">{deletion}</p> : null}
       <p className="text-muted">
         El acceso del personal terminó el {formatDate(status.accessUntil)}.{' '}
-        {deletion
+        {deletion && !isPool()
           ? // F33 (B29): an unpaid trial is powered off on this day; data kept until the deletion.
             'Hoy se apaga el sistema: ni el personal ni las familias podrán ingresar. Los datos se guardan hasta esa fecha y, si se contrata un plan antes, el sistema vuelve con todos ellos.'
           : 'Los datos de la academia están guardados y el portal de las familias sigue funcionando.'}{' '}
         {status.reason === 'LEGAL_ACCEPTANCE'
           ? 'Todo vuelve apenas se acepten los documentos.'
-          : 'Todo vuelve apenas se active la licencia.'}
+          : isPool()
+            ? 'Todo vuelve apenas se confirme el pago.'
+            : 'Todo vuelve apenas se active la licencia.'}
       </p>
       {owner ? (
         <Button asChild>

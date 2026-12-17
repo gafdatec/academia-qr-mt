@@ -1,7 +1,9 @@
-import { BRAND } from '@alq/shared';
+'use client';
+
 import type { CSSProperties } from 'react';
 import { Wordmark } from '@/components/brand/wordmark';
 import { sportSequence, sportShift } from '@/lib/loading/sport-order';
+import { useBrand } from '@/lib/tenancy/brand-context';
 import { cn } from '@/lib/utils';
 import { SportBall } from './sport-balls';
 
@@ -12,7 +14,8 @@ import { SportBall } from './sport-balls';
  * there (the scanner opens at once). Appears only after 150 ms, still for reduced motion.
  */
 export function SportLoader({ label, className }: { label: string; className?: string }) {
-  const sports = sportSequence(BRAND.sport);
+  const brand = useBrand();
+  const sports = sportSequence(brand.sport);
   return (
     <div
       role="status"

@@ -15,3 +15,13 @@ export function academyUrl(config: UrlConfig): string {
   if (!slug) throw new AcademyContextError('no subdomain in this context');
   return academyOrigin(config.APP_URL, slug);
 }
+
+/** F41, pool · address of an academy that is not the one of this context (it is being created). */
+export function academyUrlOf(config: UrlConfig, slug: string): string {
+  return academyOrigin(config.APP_URL, slug);
+}
+
+/** F41, pool · origin of the sales site (no slash at the end). */
+export function siteUrl(config: UrlConfig & Pick<AppConfig, 'SITE_URL'>): string {
+  return new URL(config.SITE_URL ?? config.APP_URL).origin;
+}

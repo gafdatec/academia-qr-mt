@@ -31,10 +31,10 @@ function typeWithPauses(
 
 describe('F24 · a busy page does not cut a reader reading', () => {
   it('recognises the start of an academy code, with or without Caps Lock', () => {
-    for (const text of ['AL', 'ALQ', 'ALQR1', 'ALQR1.abc', 'alqr1.ABC', 'Al']) {
+    for (const text of ['AL', 'ALQ', 'ALQR1', 'ALQR1.abc', 'alqr1.ABC', 'Al', 'ALQR2.x', 'alqr2']) {
       expect(looksLikeCodeStart(text), text).toBe(true);
     }
-    for (const text of ['A', 'garbage', 'ALQR2.x', 'XALQR1', '']) {
+    for (const text of ['A', 'garbage', 'ALQR3.x', 'XALQR1', '']) {
       expect(looksLikeCodeStart(text), text).toBe(false);
     }
   });
@@ -68,6 +68,9 @@ describe('F24 · a busy page does not cut a reader reading', () => {
     // Fast junk that is not a code, a pause, then a code: only the code.
     expect(typeWithPauses(`zzzzzz${CODE}`, [{ at: 6, ms: 300 }]).read).toBe(CODE);
     // A cut start of a code, a pause, then a whole new code: the new one alone.
+    // B41/F40: the longer code of a pool is read the same way
+    const pool = `ALQR2.AZ09-_azAZ09-_azAZ09zz.${CODE.slice(6)}`;
+    expect(typeWithPauses(pool, [{ at: 12, ms: 300 }]).read).toBe(pool);
     expect(typeWithPauses(`ALQR1.AZ${CODE}`, [{ at: 8, ms: 300 }]).read).toBe(CODE);
   });
 

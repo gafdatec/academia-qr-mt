@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { formatDate } from '@/lib/format';
 import type { OfflineScanResult } from '@/lib/offline/capture';
+import type { LocalRefusal } from './local-check';
 
 /** What the scanner shows after one reading (pure: unit-tested). */
 export type ScanOutcome =
@@ -74,9 +75,15 @@ export function scanSucceeded(result: AttendanceScanResultDto): ScanOutcome {
  * Local refusals: nothing was sent to the API. F21: `layout` / `caps-lock` = a USB or Bluetooth
  * reader typed the code with another keyboard language or with Caps Lock on.
  */
-export function localRejection(
-  reason: 'format' | 'signature' | 'layout' | 'caps-lock',
-): ScanOutcome {
+export function localRejection(reason: LocalRefusal | 'layout' | 'caps-lock'): ScanOutcome {
+  if (reason === 'other-academy') {
+    return {
+      kind: 'rejected',
+      title: 'Es el QR de otra academia',
+      message: 'Pide al alumno que muestre el QR de su cuenta en esta academia.',
+      student: null,
+    };
+  }
   if (reason === 'layout') {
     return {
       kind: 'rejected',

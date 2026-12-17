@@ -75,6 +75,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   report: 'Reporte',
   import_batch: 'Carga masiva',
   whatsapp_settings: 'Plantilla de WhatsApp',
+  academy: 'Academia',
 };
 
 /** Spanish name of an entity; unknown ones are shown as written, with spaces. */

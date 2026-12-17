@@ -1,3 +1,5 @@
+import type { LocalRefusal } from './local-check';
+
 /**
  * F21 · USB / Bluetooth QR readers in keyboard mode (HID "keyboard wedge"): they type the code
  * very fast and press Enter (or Tab). A person typing is far slower, so only a fast burst of at
@@ -25,14 +27,16 @@ export const WEDGE_MAX_LENGTH = 512;
 export const WEDGE_STALL_MS = 1000;
 export const WEDGE_MAX_STALLS = 3;
 
-const CODE_START = 'alqr1';
+/** B8: ALQR1 (dedicated installation). B41: ALQR2 (academy of a pool). */
+const CODE_STARTS = ['alqr1', 'alqr2'];
 
 /**
  * True when `text` (2+ characters) is the start of an academy code, with Caps Lock or not:
  * `AL`, `ALQR1.Ab…`, `alqr1.aB…`. Only those may span a pause (a person never types like that).
  */
 export function looksLikeCodeStart(text: string): boolean {
-  return text.length >= 2 && CODE_START.startsWith(text.slice(0, CODE_START.length).toLowerCase());
+  const start = text.slice(0, 5).toLowerCase();
+  return text.length >= 2 && CODE_STARTS.some((code) => code.startsWith(start));
 }
 
 export interface Wedge {
@@ -117,19 +121,19 @@ export function createWedge(options: WedgeOptions = {}): Wedge {
  * (letters and "1" are in the same place) but `-`, `_` or `.` came out as `'`, `?`, `/`, `ñ`…
  */
 export function looksLikeWrongLayout(text: string): boolean {
-  return /^ALQR1/.test(text) && /[^A-Za-z0-9._-]/.test(text);
+  return /^ALQR[12]/.test(text) && /[^A-Za-z0-9._-]/.test(text);
 }
 
 /** Caps Lock on the computer swaps the case of every letter the reader types. */
 export function looksLikeCapsLock(text: string): boolean {
-  return /^alqr1/.test(text);
+  return /^alqr[12]/.test(text);
 }
 
 /** The local refusal of a code typed by a reader: Caps Lock and keyboard language get their own. */
 export function readerProblem(
-  reason: 'format' | 'signature',
+  reason: LocalRefusal,
   text: string,
-): 'format' | 'signature' | 'layout' | 'caps-lock' {
+): LocalRefusal | 'layout' | 'caps-lock' {
   if (reason !== 'format') return reason;
   if (looksLikeCapsLock(text)) return 'caps-lock';
   return looksLikeWrongLayout(text) ? 'layout' : 'format';

@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { SectionTitle } from '@/components/ui/form-section';
 import { formatDate, formatMoney } from '@/lib/format';
 import { type PlanMove, planMove, planPrice, upgradeLinks } from '@/lib/subscription/upgrade';
+import { useBrand } from '@/lib/tenancy/brand-context';
+import { isPool, poolBaseHost } from '@/lib/tenancy/host';
 import { cn } from '@/lib/utils';
 
 const MOVE_ACTION: Partial<Record<PlanMove, string>> = {
@@ -44,6 +46,7 @@ export function PlanCatalog({
   /** Upgrade requests (SYSTEM_ADMIN); null hides the buttons. */
   sales: SalesContactDto | null;
 }) {
+  const brand = useBrand();
   return (
     <section aria-labelledby="catalog-heading" className="space-y-3">
       <SectionTitle id="catalog-heading">Planes</SectionTitle>
@@ -55,7 +58,7 @@ export function PlanCatalog({
           const action = MOVE_ACTION[move];
           const links =
             sales && action
-              ? upgradeLinks(sales, entry, current, instanceId, pricesIncludeIgv)
+              ? upgradeLinks(sales, entry, current, instanceId, pricesIncludeIgv, brand.name)
               : null;
           return (
             <li
@@ -128,7 +131,9 @@ export function PlanCatalog({
         {pricesIncludeIgv
           ? 'Precios finales con IGV incluido; la boleta o factura de Gafda muestra el valor y el IGV.'
           : `Precios con IGV (${IGV_PERCENT} %) incluido; el comprobante muestra el detalle.`}{' '}
-        Acadexy te responde con la licencia del nuevo plan para pegarla en «Activar licencia».
+        {isPool()
+          ? 'Escríbenos y activamos tu plan apenas se confirme el pago: no tienes que instalar ni copiar nada.'
+          : 'Acadexy te responde con la licencia del nuevo plan para pegarla en «Activar licencia».'}
       </p>
     </section>
   );
@@ -136,10 +141,12 @@ export function PlanCatalog({
 
 /** Code Gafda needs to issue the license of this installation. */
 export function InstanceCode({ instanceId }: { instanceId: string }) {
+  // F40: in a pool, the address the staff and the families use.
+  const value = isPool() ? `${instanceId}.${poolBaseHost()}` : instanceId;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(instanceId);
+      await navigator.clipboard.writeText(isPool() ? window.location.origin : value);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -148,8 +155,10 @@ export function InstanceCode({ instanceId }: { instanceId: string }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <span className="text-muted">Código de esta instalación:</span>
-      <code className="rounded bg-mist px-2 py-0.5 font-mono text-heading">{instanceId}</code>
+      <span className="text-muted">
+        {isPool() ? 'Dirección de tu academia:' : 'Código de esta instalación:'}
+      </span>
+      <code className="rounded bg-mist px-2 py-0.5 font-mono text-heading">{value}</code>
       <Button variant="ghost" size="sm" onClick={copy}>
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         {copied ? 'Copiado' : 'Copiar'}

@@ -1,6 +1,5 @@
-import { Button } from '@react-email/button';
 import { Text } from '@react-email/text';
-import { ddmmyyyy, Layout, styles } from '../layout.js';
+import { ActionButton, ddmmyyyy, Layout, styles } from '../layout.js';
 import type { LegalPrivacyUpdatePayload } from '../payloads.js';
 
 /**
@@ -25,9 +24,7 @@ export function LegalPrivacyUpdateEmail({ p }: { p: LegalPrivacyUpdatePayload })
           <li key={c}>{c}</li>
         ))}
       </ul>
-      <Button href={p.privacyUrl} style={styles.button}>
-        Leer la política completa
-      </Button>
+      <ActionButton href={p.privacyUrl}>Leer la política completa</ActionButton>
       <Text style={{ ...styles.muted, marginTop: '16px' }}>
         No necesitas hacer nada. Si tienes preguntas sobre tus datos, comunícate con la academia.
       </Text>

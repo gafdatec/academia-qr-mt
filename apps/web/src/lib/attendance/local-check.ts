@@ -1,8 +1,12 @@
-import { type ParsedQr, parseQrPayload, verifyQrSignature } from '@alq/shared';
+import { checkQrForAcademy, type ParsedQr, parseQrPayload } from '@alq/shared';
+import type { QrPublicKey } from './qr-api';
+
+/** Why the scanner refuses a code before calling the API. */
+export type LocalRefusal = 'format' | 'signature' | 'other-academy';
 
 export type LocalCheck =
   | { ok: true; qr: ParsedQr; text: string; verified: boolean }
-  | { ok: false; reason: 'format' | 'signature' };
+  | { ok: false; reason: LocalRefusal };
 
 let support: Promise<boolean> | null = null;
 
@@ -32,20 +36,26 @@ export function resetEd25519Support(): void {
 }
 
 /**
- * Immediate feedback before calling the API (ARQUITECTURA §7.1): a text that is not an ALQR1
- * code, or whose signature does not match the academy's public key, is refused here and never
+ * Immediate feedback before calling the API (ARQUITECTURA §7.1): a text that is not an
+ * academy code, or whose signature does not match the academy's public key, is refused here and never
  * sent. Without a key or Ed25519 support the code goes to the API unverified (it re-checks).
+ * F40: same rules as the API (`checkQrForAcademy`). A code of another academy of the pool is told
+ * apart even without Ed25519 support, because it names its academy.
  */
 export async function checkQrLocally(
   text: string,
-  publicKey: { raw: Uint8Array; base64Url: string } | null,
+  publicKey: Pick<QrPublicKey, 'raw' | 'dto'> | null,
 ): Promise<LocalCheck> {
   const qr = parseQrPayload(text);
   if (!qr) return { ok: false, reason: 'format' };
   const clean = text.trim();
+  if (publicKey && qr.academyId !== null && qr.academyId !== (publicKey.dto.academyId ?? null)) {
+    return { ok: false, reason: 'other-academy' };
+  }
   if (!publicKey || !(await ed25519Supported(publicKey.raw))) {
     return { ok: true, qr, text: clean, verified: false };
   }
-  const valid = await verifyQrSignature(qr, publicKey.base64Url);
-  return valid ? { ok: true, qr, text: clean, verified: true } : { ok: false, reason: 'signature' };
+  const result = await checkQrForAcademy(qr, publicKey.dto);
+  if (result === 'ok') return { ok: true, qr, text: clean, verified: true };
+  return { ok: false, reason: result === 'other-academy' ? 'other-academy' : 'signature' };
 }

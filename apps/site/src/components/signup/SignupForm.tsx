@@ -19,7 +19,7 @@ import {
   writeDraft,
 } from '@/lib/signup-form';
 import { fieldId } from './fields';
-import { SignupDone } from './SignupDone';
+import { type OpenedTrial, SignupDone } from './SignupDone';
 import { SignupSections } from './SignupSections';
 import { Turnstile } from './Turnstile';
 
@@ -31,7 +31,7 @@ import { Turnstile } from './Turnstile';
 type Status =
   | { kind: 'idle' | 'sending' }
   | { kind: 'error'; message: string; data: SignupInput | null }
-  | { kind: 'sent'; data: SignupInput; submissionId: string };
+  | { kind: 'sent'; data: SignupInput; submissionId: string; trial: OpenedTrial | null };
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 
@@ -138,19 +138,30 @@ export function SignupForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...toPayload(state, id), turnstileToken: token, website }),
       });
-      const body = (await res.json().catch(() => ({}))) as { message?: string; fields?: string[] };
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        code?: string;
+        fields?: string[];
+        trial?: OpenedTrial;
+      };
       if (res.ok) {
         try {
           localStorage.removeItem(DRAFT_KEY);
         } catch {
           // nothing to clear
         }
-        setStatus({ kind: 'sent', data: result.data, submissionId: id });
+        setStatus({
+          kind: 'sent',
+          data: result.data,
+          submissionId: id,
+          trial: body.trial ?? null,
+        });
         window.scrollTo({ top: 0 });
         return;
       }
       if (body.fields?.length) {
         const errs = errorsFromPaths(body.fields, state);
+        if (body.code === 'SUBDOMAIN_TAKEN') errs.preferredSubdomain = body.message;
         setErrors(errs);
         focusFirst(errs);
       }
@@ -187,7 +198,9 @@ export function SignupForm() {
   }
 
   if (status.kind === 'sent')
-    return <SignupDone data={status.data} submissionId={status.submissionId} />;
+    return (
+      <SignupDone data={status.data} submissionId={status.submissionId} trial={status.trial} />
+    );
 
   const { done, total } = progress(state);
   const fallback = status.kind === 'error' ? status.data : null;

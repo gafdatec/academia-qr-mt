@@ -1,6 +1,6 @@
 'use client';
 
-import { BRAND, type MeResponse, type UserRole } from '@alq/shared';
+import type { MeResponse, UserRole } from '@alq/shared';
 import {
   CalendarCheck,
   ChartColumn,
@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { ROLE_LABELS } from '@/lib/auth/routes';
 import { gsap, useGSAP } from '@/lib/onboarding/gsap';
 import { MOTION_QUERIES } from '@/lib/onboarding/motion';
+import { useBrand } from '@/lib/tenancy/brand-context';
 
 interface Feature {
   icon: LucideIcon;
@@ -132,6 +133,7 @@ export function WelcomeDialog({
   onLater: () => void;
   onNever: () => void;
 }) {
+  const brand = useBrand();
   const scope = useRef<HTMLDivElement>(null);
   const start = useRef<HTMLButtonElement>(null);
   const features = FEATURES[me.role];
@@ -190,7 +192,7 @@ export function WelcomeDialog({
                 aria-hidden="true"
                 className="relative inline-flex size-12 items-center justify-center rounded-xl bg-white/15 text-lg font-extrabold"
               >
-                {BRAND.initials}
+                {brand.initials}
               </span>
               <DialogPrimitive.Title
                 data-welcome="text"
@@ -199,7 +201,7 @@ export function WelcomeDialog({
                 Te damos la bienvenida, {me.firstName}
               </DialogPrimitive.Title>
               <p data-welcome="text" className="relative mt-1 text-sm text-brand-100">
-                {ROLE_LABELS[me.role]} · {BRAND.name}
+                {ROLE_LABELS[me.role]} · {brand.name}
               </p>
             </div>
             <div className="space-y-5 px-6 py-5">

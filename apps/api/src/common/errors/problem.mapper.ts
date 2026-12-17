@@ -129,6 +129,9 @@ const TITLES: Record<ErrorCode, string> = {
   PERSON_ANONYMIZED: 'Personal data anonymized',
   GUARDIAN_WITHOUT_WHATSAPP: 'Guardian without WhatsApp number',
   ACADEMY_NOT_FOUND: 'Academy not found',
+  SUBDOMAIN_TAKEN: 'Subdomain already taken',
+  TRIAL_NOT_AVAILABLE: 'Instant trial not available',
+  INVALID_SIGNUP_TOKEN: 'Invalid or expired signup link',
 };
 
 const CODE_BY_STATUS: Record<number, ErrorCode> = {

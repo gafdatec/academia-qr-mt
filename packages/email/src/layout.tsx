@@ -1,5 +1,6 @@
 import { BRAND as ACADEMY, brandPalette } from '@alq/shared';
 import { Body } from '@react-email/body';
+import { Button } from '@react-email/button';
 import { Container } from '@react-email/container';
 import { Head } from '@react-email/head';
 import { Heading } from '@react-email/heading';
@@ -12,13 +13,13 @@ import { createContext, type ReactNode, useContext } from 'react';
 
 /** WHITE-LABEL: name and color of the academy (packages/shared/src/brand.ts). */
 export const BRAND = ACADEMY.name;
-const BRAND_COLOR = brandPalette(ACADEMY.primaryColor).scale['brand-900'] ?? '#121669';
+const emailColor = (primary: string) => brandPalette(primary).scale['brand-900'] ?? '#121669';
+const BRAND_COLOR = emailColor(ACADEMY.primaryColor);
 
 export const styles = {
   text: { color: '#1f2937', fontSize: '15px', lineHeight: '24px', margin: '0 0 12px' },
   muted: { color: '#6b7280', fontSize: '13px', lineHeight: '20px', margin: '0' },
   button: {
-    backgroundColor: BRAND_COLOR,
     borderRadius: '6px',
     color: '#ffffff',
     display: 'inline-block',
@@ -52,6 +53,28 @@ export const ReplyContext = createContext(false);
  */
 export const AcademyNameContext = createContext(BRAND);
 
+/**
+ * F40: color of the header and buttons, already dark enough for white text. Default = the
+ * installation's brand; a pool passes the academy's. Set once by `renderEmail`.
+ */
+export const BrandColorContext = createContext(BRAND_COLOR);
+
+const HEX = /^#[0-9a-f]{6}$/i;
+/** Any hex color of an academy → the header color; anything else → the installation's. */
+export function headerColor(primary: string | null | undefined): string {
+  return primary && HEX.test(primary) ? emailColor(primary) : BRAND_COLOR;
+}
+
+/** Main button of an email, in the color of the academy. */
+export function ActionButton({ href, children }: { href: string; children: ReactNode }) {
+  const backgroundColor = useContext(BrandColorContext);
+  return (
+    <Button href={href} style={{ ...styles.button, backgroundColor }}>
+      {children}
+    </Button>
+  );
+}
+
 /** Footer line: invite to reply only when the reply really reaches the academy. */
 export function footerNote(canReply: boolean, academy: string = BRAND): string {
   return canReply
@@ -77,6 +100,7 @@ export function Layout({
 }) {
   const canReply = useContext(ReplyContext);
   const academy = useContext(AcademyNameContext);
+  const color = useContext(BrandColorContext);
   return (
     <Html lang="es">
       <Head />
@@ -85,7 +109,7 @@ export function Layout({
         <Container style={{ maxWidth: '560px', margin: '0 auto', padding: '24px 12px' }}>
           <Section
             style={{
-              backgroundColor: BRAND_COLOR,
+              backgroundColor: color,
               borderRadius: '8px 8px 0 0',
               padding: '16px 24px',
             }}

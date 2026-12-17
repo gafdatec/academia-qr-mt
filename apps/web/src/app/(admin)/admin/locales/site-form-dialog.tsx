@@ -20,6 +20,7 @@ import {
   toSiteUpdatePayload,
 } from '@/lib/sites/site-form';
 import { useCreateSite, useUpdateSite } from '@/lib/sites/sites-api';
+import { useBrand } from '@/lib/tenancy/brand-context';
 import { SiteFormFields } from './site-form-fields';
 
 const FIELDS = Object.keys(newSiteFormValues()) as Path<SiteFormInput>[];
@@ -34,6 +35,7 @@ export function SiteFormDialog({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  const { defaultProvince } = useBrand();
   const create = useCreateSite();
   const update = useUpdateSite();
   const editing = target !== null && target !== 'new' ? target : null;
@@ -41,7 +43,7 @@ export function SiteFormDialog({
 
   const form = useForm<SiteFormInput, unknown, SiteFormData>({
     resolver: zodResolver(siteFormSchema),
-    defaultValues: newSiteFormValues(),
+    defaultValues: newSiteFormValues(defaultProvince),
   });
   const { reset } = form;
   const { reset: resetCreate } = create;
@@ -50,10 +52,10 @@ export function SiteFormDialog({
   // Fresh values and no stale error every time the dialog opens.
   useEffect(() => {
     if (target === null) return;
-    reset(target === 'new' ? newSiteFormValues() : siteFormValues(target));
+    reset(target === 'new' ? newSiteFormValues(defaultProvince) : siteFormValues(target));
     resetCreate();
     resetUpdate();
-  }, [target, reset, resetCreate, resetUpdate]);
+  }, [target, reset, resetCreate, resetUpdate, defaultProvince]);
 
   const onError = (error: unknown) => {
     applyApiFieldErrors(error, form.setError, FIELDS);

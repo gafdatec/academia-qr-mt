@@ -14,6 +14,7 @@ import {
   unpaidTrialPowerOffDate,
 } from '@alq/shared';
 import { formatDate } from '@/lib/format';
+import { isPool } from '@/lib/tenancy/host';
 
 /** F22 · "Mi plan" (B17). Spanish (Peru) texts of the subscription screens, all pure. */
 export const MY_PLAN_HREF = '/admin/mi-plan';
@@ -44,6 +45,13 @@ export const REASON_TEXTS: Readonly<Record<SuspensionReason, string>> = {
   TRIAL_ENDED: 'Terminó la prueba gratis y todavía no se activó una licencia.',
   LEGAL_ACCEPTANCE: 'Faltan aceptar los documentos legales de la academia.',
 };
+
+/** F40: in a pool there is no license to activate: the academy hires a plan. */
+export function reasonText(reason: SuspensionReason): string {
+  return isPool() && reason === 'TRIAL_ENDED'
+    ? 'Terminó la prueba gratis y todavía no se contrató un plan.'
+    : REASON_TEXTS[reason];
+}
 
 export function planName(plan: SubscriptionPlan | null): string {
   if (plan === null) return 'Prueba gratis';
@@ -79,7 +87,7 @@ export function expiryText(status: SubscriptionStatusDto): string {
     case 'GRACE':
       return `Venció el ${formatDate(status.paidUntil ?? status.accessUntil)}. El acceso del personal se suspende el ${formatDate(suspensionDate(status))}.`;
     case 'SUSPENDED': {
-      const reason = status.reason ? REASON_TEXTS[status.reason] : 'El servicio está suspendido.';
+      const reason = status.reason ? reasonText(status.reason) : 'El servicio está suspendido.';
       const deletion = trialDeletionText(status);
       return deletion ? `${reason} ${deletion}` : reason;
     }
@@ -106,6 +114,9 @@ export function trialLimitText(status: SubscriptionStatusDto): string | null {
  */
 export function trialDeletionText(status: SubscriptionStatusDto): string | null {
   if (status.state !== 'SUSPENDED' || status.reason !== 'TRIAL_ENDED') return null;
+  if (isPool()) {
+    return `Si no se contrata un plan, todos los datos de la academia se borrarán el ${formatDate(unpaidTrialDeletionDate(status.accessUntil))}.`;
+  }
   return `Si no se activa una licencia, la instalación y todos sus datos se borrarán el ${formatDate(unpaidTrialDeletionDate(status.accessUntil))}.`;
 }
 
@@ -123,6 +134,9 @@ export function trialTimelineText(status: SubscriptionStatusDto): string | null 
   if (status.state !== 'TRIAL' || status.plan !== null) return null;
   const off = formatDate(unpaidTrialPowerOffDate(status.accessUntil));
   const gone = formatDate(unpaidTrialDeletionDate(status.accessUntil));
+  if (isPool()) {
+    return `Si no contratas un plan: desde el ${off} el personal no podrá ingresar y el ${gone} se borran todos los datos.`;
+  }
   return `Si no activas una licencia: el ${off} el sistema se apaga (ni el personal ni las familias podrán ingresar) y el ${gone} se borran todos los datos.`;
 }
 
@@ -201,19 +215,22 @@ export function subscriptionNotice(
   if (status.state === 'TRIAL') {
     // F33: in the last days the notice warns that the whole system is powered off (B29).
     const soon = status.daysLeft <= TRIAL_WARNING_DAYS;
-    const off = soon
-      ? ' Ese día el sistema se apaga y nadie podrá ingresar, tampoco las familias.'
-      : '';
+    const pool = isPool();
+    const powerOff = pool
+      ? ' Desde ese día el personal no podrá ingresar.'
+      : ' Ese día el sistema se apaga y nadie podrá ingresar, tampoco las familias.';
+    const off = soon ? powerOff : '';
+    const act = pool ? 'Contrata un plan' : 'Activa una licencia';
     return {
       tone: soon ? 'warning' : 'info',
       text:
         (status.daysLeft <= 0
-          ? `La prueba gratis termina hoy. Activa una licencia antes del ${formatDate(suspensionDate(status))}.${off}`
-          : `Prueba gratis: quedan ${daysText(status.daysLeft)}. Activa una licencia antes del ${formatDate(suspensionDate(status))}.${off}`) +
+          ? `La prueba gratis termina hoy. ${act} antes del ${formatDate(suspensionDate(status))}.${off}`
+          : `Prueba gratis: quedan ${daysText(status.daysLeft)}. ${act} antes del ${formatDate(suspensionDate(status))}.${off}`) +
         (status.nearLimit
           ? ` Usas ${status.studentsUsed} de ${status.studentLimit} alumnos de la prueba.`
           : ''),
-      action: 'Activar licencia',
+      action: pool ? 'Ver planes' : 'Activar licencia',
     };
   }
   if (status.state === 'ACTIVE' && status.daysLeft <= 5) {

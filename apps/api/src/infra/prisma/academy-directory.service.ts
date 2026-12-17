@@ -64,6 +64,15 @@ export class AcademyDirectory {
     return academy;
   }
 
+  /** F41: the next request asks Postgres again (an academy was just created at this address). */
+  async forget(slug: string): Promise<void> {
+    try {
+      await this.redis.client.del(`academy:slug:${slug}`);
+    } catch (error) {
+      this.cacheWarn.warn('clear', error, 'the old answer may be served for some seconds');
+    }
+  }
+
   /** Runs `fn` for `academy`, with its subdomain and name in the scope. */
   run<T>(academy: ResolvedAcademy, fn: () => T): T {
     return runInAcademy(academy.id, fn, academy.slug, academy.name);

@@ -19,5 +19,11 @@ export const PRODUCT = {
   },
 } as const;
 
+/**
+ * Version of the system that the screens show next to the product credit. The only place to change
+ * it: raise it when a release reaches the academies (major.minor.patch).
+ */
+export const APP_VERSION = '1.0.0';
+
 /** "Acadexy, de Gafda E.I.R.L." */
 export const PRODUCT_BYLINE = `${PRODUCT.name}, de ${PRODUCT.company.legalName}`;

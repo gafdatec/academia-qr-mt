@@ -9,7 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectSqlError, inRollback, pgForTests } from './helpers.js';
 
 /** Tables shared by every academy (no academy_id). Adding one here needs an ADR change. */
-const GLOBAL_TABLES = ['_prisma_migrations', 'academies', 'plan_catalog_state'];
+const GLOBAL_TABLES = [
+  '_prisma_migrations',
+  'academies',
+  'plan_catalog_state',
+  'trial_signups', // F41: signups without an academy yet (no grant for alq_app)
+];
 
 /** Unique keys that are global on purpose (random secrets / ids issued by GafdaTec). */
 const GLOBAL_UNIQUE_KEYS = [

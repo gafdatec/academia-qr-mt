@@ -1,6 +1,6 @@
 import { currentAcademyScope, requireAcademyId } from '@alq/database';
 import { EmailPayloadError, renderEmail } from '@alq/email';
-import type { EmailDispatchResultDto } from '@alq/shared';
+import { DEFAULT_ACADEMY_COLOR, type EmailDispatchResultDto } from '@alq/shared';
 import {
   Inject,
   Injectable,
@@ -42,6 +42,8 @@ interface AcademyMail {
   enabled: boolean;
   canReply: boolean;
   sender?: MailSender;
+  /** F40: color of the academy (pool); absent = the brand of the installation. */
+  primaryColor?: string | null;
 }
 
 const emptyResult = (): EmailDispatchResultDto => ({
@@ -212,10 +214,21 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     }
     const row = await this.prisma.client.academy.findUniqueOrThrow({
       where: { id: requireAcademyId() },
-      select: { slug: true, name: true, replyTo: true, emailsEnabled: true },
+      select: {
+        slug: true,
+        name: true,
+        replyTo: true,
+        emailsEnabled: true,
+        primaryColor: true,
+      },
     });
     const sender = academySender(this.config, row);
-    return { enabled: row.emailsEnabled, canReply: Boolean(sender?.replyTo), sender };
+    return {
+      enabled: row.emailsEnabled,
+      canReply: Boolean(sender?.replyTo),
+      sender,
+      primaryColor: row.primaryColor ?? DEFAULT_ACADEMY_COLOR,
+    };
   }
 
   private async deliver(
@@ -229,6 +242,7 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
         // B21: with a Reply-To the footer invites to reply (it reaches the academy).
         canReply: academy.canReply,
         academyName: academyName(this.config),
+        primaryColor: academy.primaryColor,
       });
       const { messageId } = await this.provider.send({
         outboxId: row.id,

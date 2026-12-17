@@ -129,6 +129,10 @@ export const ERROR_CODES = [
   'GUARDIAN_WITHOUT_WHATSAPP',
   // B40 · multitenant: no academy at this subdomain
   'ACADEMY_NOT_FOUND',
+  // F41 · instant trial (server to server: the site turns them into its own messages)
+  'SUBDOMAIN_TAKEN',
+  'TRIAL_NOT_AVAILABLE',
+  'INVALID_SIGNUP_TOKEN',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
