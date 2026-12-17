@@ -79,6 +79,7 @@
 | `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
 | `OPS_DATABASE_URL` | **B41**: no definir en `api`. Solo en la terminal del operador para `scripts/academy.mjs` (rol `alq_ops`, activo con `OPS_DB_PASSWORD`) |
 | `TENANCY_MODE` | **B40**: no definir (= `dedicated`). `pool` solo en el entorno compartido de B42. `deploy-db.mjs` pone el `INSTANCE_ID` como slug de la academia |
+| `PROVISIONING_PUBLIC_KEY` | **PB14**: solo en un pool. Clave pública que imprime `pool:keygen` del Panel Acadexy (no es secreta); sin ella el Panel no puede administrar las academias |
 | `LICENSE_PUBLIC_KEY` | **B17**, obligatoria: clave pública de licencias de GafdaTec (la imprime `scripts/license/keygen.mjs`; la misma en todas las instalaciones) |
 | `LICENSE_TOKEN` | **B17**, opcional: licencia firmada; se activa al arrancar si es más nueva que la vigente (renovar sin entrar a "Mi plan") |
 | `LICENSE_DELIVERY_TOKEN` | **B32**, recomendada: token de entrega de esta instalación (Panel Acadexy → Cobros → Licencia → "Token de entrega"; **secreto**). Con él la tarea diaria recoge y activa sola cada licencia nueva |

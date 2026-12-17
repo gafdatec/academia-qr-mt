@@ -8,7 +8,7 @@
 - **Marca:** `GET /academy/brand` (pública) sale de la fila de `academies`; lo que falte se deduce del nombre (`academyBrandOf`). La web la guarda 60 s en memoria (404: 5 s); con la API caída usa la última conocida. Todo lo que llega se valida (`AcademyBrandSchema`): el color termina en un `<style>`. En pantallas: **`useBrand()`**, nunca `BRAND`.
 - **Copia sin conexión:** las pantallas guardadas por el service worker conservan la marca del día en que se guardaron; con Internet la piden de nuevo y se corrigen solas.
 - **Íconos y manifiesto:** `/icon`, `/apple-icon` y `/pwa/*` van a `/marca/[file]` por una reescritura de `next.config.ts` (solo pool), con iniciales y color de la academia.
-- **Logo:** `GET /academy/logo` → 302 a una dirección firmada del bucket privado. `academies.logo_path` solo acepta `academies/<id>/brand/<archivo>.(jpg|png|webp)` (CHECK). **Todavía nadie lo sube: PB14.**
+- **Logo:** `GET /academy/logo` → 302 a una dirección firmada del bucket privado. `academies.logo_path` solo acepta `academies/<id>/brand/<archivo>.(jpg|png|webp)` (CHECK). Lo sube el Panel (PB14, `pb14-provisioning.md`).
 - **"Mi plan" y suspensión en pool:** sin "Activar licencia" ni historial; textos de "contratar un plan", dirección de la academia en vez del código de instalación, y sin decir que el sistema se apaga (las familias siguen entrando hasta el borrado).
 - **Escáner:** `checkQrForAcademy` (mismas reglas que la API), aviso "Es el QR de otra academia" y lector USB con `ALQR2`.
 - **Correos:** cabecera y botones con el color de la academia.
@@ -36,6 +36,6 @@
 `apps/api/.env`: `TENANCY_MODE=pool`, `APP_URL=http://localhost:3000`. `apps/web/.env.local`: `NEXT_PUBLIC_POOL_BASE_HOST=localhost:3000`. `pnpm dev` y abrir `http://academia.localhost:3000`. Prueba completa y automática: `node scripts/pool-smoke.mjs` (base `*_test` o `*_e2e`; deja `.next` compilado en modo pool).
 
 ## Límites (siguientes tareas)
-- **PB14:** subir el logo, editar marca y nombre; al cambiar algo, la web lo muestra en ≤ 60 s. Las pruebas automáticas llegan al Panel como un registro más: debe reconocer que ya tienen academia y no crear otra instalación. Borrado de pruebas no pagadas.
+- **PB14 (hecho, `pb14-provisioning.md`):** subir el logo, editar marca y nombre; al cambiar algo, la web lo muestra en ≤ 60 s. Las pruebas automáticas llegan al Panel como un registro más: debe reconocer que ya tienen academia y no crear otra instalación. Borrado de pruebas no pagadas.
 - **B42, antes de poner `POOL_SIGNUP_TOKEN` en producción:** el aviso de privacidad del registro (`registro-1.0`) debe decir que los datos también se guardan en el sistema (24 h sin confirmar), y el abogado debe aprobarlo; las preguntas frecuentes del sitio aún dicen "su propia instalación y base de datos" y "apagamos tu sistema"; DNS `*.acadexy.app` (incluye `app`); ampliar la regla de límite de Cloudflare a `/api/registro/confirmar`.
 - El nombre de la academia que escribe el visitante viaja en el correo de confirmación (texto escapado, 80 caracteres).

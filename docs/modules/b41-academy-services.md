@@ -42,5 +42,5 @@ node scripts/academy.mjs delete --slug <slug> --confirm <slug> --file a.ndjson.g
 ## Límites (siguientes tareas)
 - **F40 (hecho, `f40-f41-pool-web.md`):** el escáner debe usar `checkQrForAcademy(qr, key)` de `@alq/shared` (`ok` / `other-academy` / `invalid`) y aceptar `ALQR2` en el lector USB (`keyboard-wedge.ts` solo reconoce `ALQR1`). Hasta entonces la web valida ALQR2 con cámara, pero rechaza en local los ALQR1 heredados.
 - **F40 (hecho):** el color de los correos sigue siendo el de la marca del build.
-- **PB14:** cambiar `academies.name` cambia el texto de los documentos legales y por lo tanto pide aceptarlos otra vez (14 días): avisarlo en el Panel. Al importar una dedicada, usar `--name` igual a su `BRAND.name` para conservar las aceptaciones.
+- **PB14 (hecho, `pb14-provisioning.md`; el Panel avisa):** cambiar `academies.name` cambia el texto de los documentos legales y por lo tanto pide aceptarlos otra vez (14 días): avisarlo en el Panel. Al importar una dedicada, usar `--name` igual a su `BRAND.name` para conservar las aceptaciones.
 - **B42:** los cron del pool; cuota de correos por plan; borrado de fotos y cifrado del archivo automatizados. Cambiar `QR_SIGNING_PRIVATE_KEY` del pool invalida los QR de todas las academias.
