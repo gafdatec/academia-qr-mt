@@ -35,4 +35,4 @@ Cada cambio limpia la caché del plan y del subdominio: se ve al instante en la 
 ## Límites
 - La copia no incluye las fotos de los alumnos ni el logo: se borran con la academia.
 - Cambiar el nombre de la academia hace que sus usuarios acepten otra vez los documentos legales (el Panel lo avisa).
-- **B42:** `RESERVED_SUBDOMAINS` es más larga aquí que en `academia-qr` y el contrato del Panel; un subdominio reservado solo aquí responde "ocupado". Unificar al unir con `main`.
+- **B42 (hecho):** el contrato 1.7.0 del Panel tiene la misma lista `RESERVED_SUBDOMAINS`; `academia-qr` la recibe con la unión.

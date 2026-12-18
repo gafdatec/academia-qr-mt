@@ -22,4 +22,5 @@ One summary file per task/module (10–20 lines): endpoints, decisions, gotchas.
 - `f37-prices-with-igv.md` — site and "Mi plan" say the prices are final with IGV (line under the plans, plan select of `/registro`, FAQ), F37.
 - `f38-loading-install.md` — loading skeletons (`components/loading`), the CSS sports loading animation (`BRAND.sport`) and the "Instalar app" button (`lib/pwa/install.ts`), F38.
 - `b37-whatsapp-reminders.md` — debt reminders by WhatsApp with `wa.me` (template per academy, `charge_reminders` counter per charge, `GET /debtors`, preview and record endpoints), B37.
+- `b42-pool-release.md` — release of the multitenant line: pool guides (`docs/deploy/pool.md`, `mover-a-pool.md`), emails per plan, encrypted academy file, legal 1.2, B42.
 - `f39-whatsapp-reminders.md` — "Recordar por WhatsApp" (record and "Deudores"), the template editor and the counter badge, F39.

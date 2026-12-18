@@ -20,7 +20,7 @@
 - Deploy (`railway.md` §3, §5): one Resend account of Gafda (plan Pro, US$20/month, 50 000 emails, no daily cap), domain `notificaciones.acadexy.app` verified once in Cloudflare DNS, a *Sending access* key limited to that domain in every installation. Alianza Lima stays on Mailtrap (another repo and account).
 
 ## 3. Legal documents version 1.1 (decision 54)
-- Version 1.0 of every document is untouched (same SHA-256). 1.1 is a new entry in `LEGAL_VERSIONS`, effective **2027-01-01** (`V1_1_EFFECTIVE_FROM`): until then 1.0 stays in force and 1.1 shows as "próxima versión". From that date the academies have 14 days to accept terms and DPA 1.1 and `/cron/reminders` emails each guardian once about the new privacy policy (B18).
+- Version 1.0 of every document is untouched (same SHA-256). 1.1 is a new entry in `LEGAL_VERSIONS`, effective **2026-12-16** since B42 (planned for 2027-01-01; `V1_1_EFFECTIVE_FROM`): until then 1.0 stays in force and 1.1 shows as "próxima versión". From that date the academies have 14 days to accept terms and DPA 1.1 and `/cron/reminders` emails each guardian once about the new privacy policy (B18).
 - `packages/shared/src/legal/v1-1.ts`: each 1.1 body = the frozen 1.0 body + exact replacements (a replacement whose text is not found exactly once throws at import).
 - Terms: intro (**Acadexy**, the platform Gafda provides), 1.3 (subdomain of `acadexy.app`), 2.3 (trial of 7 days with at most 80 students, the Básico limit), 4.3 (no deletion "salvo lo dispuesto en la cláusula 4.5"), new **4.5 "Prueba no contratada"** (deletion of the installation, database and photos 15 calendar days after the suspension, backups at the end of their 30-day cycle, copy of the data on request until then, 9.3's 60 days do not apply), 7.1 (the Acadexy brand belongs to Gafda), 9.3 (only for hired plans).
 - DPA: 1 (the Acadexy platform), 4.1 (**Resend — Plus Five Five, Inc., United States** instead of Mailtrap), 6 (a trial that was not hired: 15 days, copy until then).
@@ -35,4 +35,4 @@
 
 ## Lawyer
 - PDF: `documentos-legales-v1.1-revision.pdf` (summary, questions, 1.0 vs 1.1 table, full 1.1 texts with the changes highlighted; academy data as «fields»). Not in the repo.
-- If the lawyer asks for changes before 2027-01-01: edit `v1-1.ts` and the 1.1 hashes in a new task (no installation will have accepted it). After that date, any change is a 1.2.
+- Closed: 1.2 (B42) replaced it. Any change is a new version.

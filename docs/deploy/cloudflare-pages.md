@@ -187,7 +187,7 @@ Con esto los registros llegan solos al **Panel Acadexy** (sin abrir el correo, q
 
 ## Prueba inmediata (F41): `/api/registro` + `/api/registro/confirmar`
 
-**No configurar hasta B42** (pool desplegado, DNS `*.acadexy.app` y aviso de privacidad del registro aprobado). Sin estas variables el registro funciona como siempre.
+**Es el último paso de `pool.md`** (pool comprobado, documentos 1.2 vigentes y aviso `registro-1.1` aprobado). Sin estas variables el registro funciona como siempre.
 
 1. Pages → *Settings* → *Variables and Secrets* (Producción): `POOL_API_URL=https://app.acadexy.app` (texto) y `POOL_SIGNUP_TOKEN` (**secreto**, el mismo valor que `TRIAL_SIGNUP_TOKEN` de la API del pool). Retry deployment.
 2. **Límite por IP:** agrega a la regla `registro` la ruta `/api/registro/confirmar`.

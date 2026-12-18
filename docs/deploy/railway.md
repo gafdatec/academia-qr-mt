@@ -78,7 +78,7 @@
 | `SEED_ADMIN_PASSWORD` | **temporal**, la pega el usuario; se **borra** después del primer ingreso |
 | `INSTANCE_ID` | **B17**, obligatoria: id de esta instalación (`academia-x`, minúsculas, números y guiones); la licencia debe nombrarla |
 | `OPS_DATABASE_URL` | **B41**: no definir en `api`. Solo en la terminal del operador para `scripts/academy.mjs` (rol `alq_ops`, activo con `OPS_DB_PASSWORD`) |
-| `TENANCY_MODE` | **B40**: no definir (= `dedicated`). `pool` solo en el entorno compartido de B42. `deploy-db.mjs` pone el `INSTANCE_ID` como slug de la academia |
+| `TENANCY_MODE` | **B40**: no definir (= `dedicated`). `pool` solo en el despliegue compartido (`pool.md`). `deploy-db.mjs` pone el `INSTANCE_ID` como slug de la academia |
 | `PROVISIONING_PUBLIC_KEY` | **PB14**: solo en un pool. Clave pública que imprime `pool:keygen` del Panel Acadexy (no es secreta); sin ella el Panel no puede administrar las academias |
 | `LICENSE_PUBLIC_KEY` | **B17**, obligatoria: clave pública de licencias de GafdaTec (la imprime `scripts/license/keygen.mjs`; la misma en todas las instalaciones) |
 | `LICENSE_TOKEN` | **B17**, opcional: licencia firmada; se activa al arrancar si es más nueva que la vigente (renovar sin entrar a "Mi plan") |
@@ -200,6 +200,6 @@ El sitio de venta (`apps/site`, `@alq/site`) **se mudó a Cloudflare Pages** (F3
 - **Demo pública**: no hay deployment de `demo.acadexy.app` (F28). Las demos son videollamadas en vivo; el botón del sitio abre WhatsApp. `NEXT_PUBLIC_DEMO_URL` queda vacío. El subdominio `demo.acadexy.app` queda reservado en Cloudflare DNS.
 - **DNS**: `acadexy.app` y `www.acadexy.app` son *Custom Domains* en Cloudflare Pages (no ALIAS/CNAME a Railway). La redirección `www → apex` es una **Redirect Rule 308 de zona Cloudflare**. Ver `cloudflare-pages.md`.
 
-## Web de un pool (F40, se usa en B42)
+## Pool (B42)
 
-Servicio `web`: variable de compilación `NEXT_PUBLIC_POOL_BASE_HOST=acadexy.app` (además de `API_INTERNAL_URL` y `PHOTO_STORAGE_ORIGIN`) y dominio `*.acadexy.app`. Servicio `api`: `TENANCY_MODE=pool`, `APP_URL=https://acadexy.app`, `TRIAL_SIGNUP_TOKEN`. En una instalación dedicada ninguna de estas variables existe.
+Un solo despliegue para muchas academias: `docs/deploy/pool.md`. Pasar una instalación dedicada al pool: `docs/deploy/mover-a-pool.md`. En una dedicada no existen `TENANCY_MODE`, `TRIAL_SIGNUP_TOKEN`, `PROVISIONING_PUBLIC_KEY` ni `NEXT_PUBLIC_POOL_BASE_HOST`.

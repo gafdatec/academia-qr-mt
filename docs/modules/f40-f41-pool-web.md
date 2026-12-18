@@ -37,5 +37,5 @@
 
 ## Límites (siguientes tareas)
 - **PB14 (hecho, `pb14-provisioning.md`):** subir el logo, editar marca y nombre; al cambiar algo, la web lo muestra en ≤ 60 s. Las pruebas automáticas llegan al Panel como un registro más: debe reconocer que ya tienen academia y no crear otra instalación. Borrado de pruebas no pagadas.
-- **B42, antes de poner `POOL_SIGNUP_TOKEN` en producción:** el aviso de privacidad del registro (`registro-1.0`) debe decir que los datos también se guardan en el sistema (24 h sin confirmar), y el abogado debe aprobarlo; las preguntas frecuentes del sitio aún dicen "su propia instalación y base de datos" y "apagamos tu sistema"; DNS `*.acadexy.app` (incluye `app`); ampliar la regla de límite de Cloudflare a `/api/registro/confirmar`.
+- **B42 (hecho, `b42-pool-release.md`):** aviso `registro-1.1`, preguntas frecuentes y guía de publicación (`docs/deploy/pool.md`).
 - El nombre de la academia que escribe el visitante viaja en el correo de confirmación (texto escapado, 80 caracteres).

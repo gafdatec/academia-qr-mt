@@ -33,7 +33,7 @@ node scripts/academy.mjs delete --slug <slug> --confirm <slug> --file a.ndjson.g
 - Al exportar una dedicada con `QR_SIGNING_PRIVATE_KEY` en el entorno se incluye su clave **pública** de QR. La última licencia ALQL1 llena `plan`, `student_limit` y `paid_until`.
 - `delete` exige `DELETING` y un archivo que coincida exactamente con lo que hay (si algo cambió: exportar otra vez). Esperar 1 minuto tras `mark-deleting` (caché del subdominio).
 - `--redact` quita los hashes de contraseña: sirve para entregar, no para importar ni como respaldo.
-- **El archivo contiene datos personales de menores** (modo 0600): guardarlo cifrado y borrarlo al terminar.
+- **El archivo contiene datos personales de menores** (modo 0600): desde B42 sale cifrado con `ACADEMY_FILE_KEY`; borrarlo al terminar.
 
 **Fotos** (el comando no las toca), con `rclone` y las variables del bucket como en `ops.sh`:
 - dedicada → pool: `rclone copy src:<bucket>/students dst:<bucket>/academies/<id>/students` y `rclone copy src:<bucket>/academies/<id> dst:<bucket>/academies/<id>`.
@@ -43,4 +43,4 @@ node scripts/academy.mjs delete --slug <slug> --confirm <slug> --file a.ndjson.g
 - **F40 (hecho, `f40-f41-pool-web.md`):** el escáner debe usar `checkQrForAcademy(qr, key)` de `@alq/shared` (`ok` / `other-academy` / `invalid`) y aceptar `ALQR2` en el lector USB (`keyboard-wedge.ts` solo reconoce `ALQR1`). Hasta entonces la web valida ALQR2 con cámara, pero rechaza en local los ALQR1 heredados.
 - **F40 (hecho):** el color de los correos sigue siendo el de la marca del build.
 - **PB14 (hecho, `pb14-provisioning.md`; el Panel avisa):** cambiar `academies.name` cambia el texto de los documentos legales y por lo tanto pide aceptarlos otra vez (14 días): avisarlo en el Panel. Al importar una dedicada, usar `--name` igual a su `BRAND.name` para conservar las aceptaciones.
-- **B42:** los cron del pool; cuota de correos por plan; borrado de fotos y cifrado del archivo automatizados. Cambiar `QR_SIGNING_PRIVATE_KEY` del pool invalida los QR de todas las academias.
+- **B42 (hecho, `b42-pool-release.md`):** cuota de correos por plan, archivo cifrado y copia de fotos (`ops.sh photos-copy`). Cambiar `QR_SIGNING_PRIVATE_KEY` del pool invalida los QR de todas las academias.
