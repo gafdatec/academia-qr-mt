@@ -14,6 +14,7 @@ const STATS: EmailStatsDto = {
   today: '2026-11-11',
   sentToday: 37,
   sentThisMonth: 412,
+  monthlyQuota: null as number | null,
   pending: 2,
   failed: 1,
   enabledTemplates: ['ATTENDANCE_CONFIRMATION', 'PASSWORD_RESET'],

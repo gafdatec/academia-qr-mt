@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { emailQuotaOf } from '../email-quota.js';
 import { legalMarkdownToHtml } from './markdown.js';
 import { LEGAL_PARAMS, type LegalParams } from './params.js';
 import {
@@ -10,8 +12,10 @@ import {
 } from './render.js';
 import { LEGAL_DOCUMENT_IDS } from './types.js';
 import { V1_1_EFFECTIVE_FROM } from './v1-1.js';
+import { V1_2_EFFECTIVE_FROM } from './v1-2.js';
 import {
   currentLegalTemplate,
+  findLegalVersion,
   LEGAL_TEMPLATES,
   LEGAL_VERSIONS,
   upcomingLegalTemplate,
@@ -63,8 +67,8 @@ describe('legal templates (decision 37)', () => {
         const doc = renderLegal(LEGAL_TEMPLATES[id], legalVariables(profile, params, 'Academia'));
         expect(doc.content).not.toMatch(/\{\{|\}\}|\[|\]/);
         expect(doc.content).toContain('Gafda E.I.R.L.');
-        expect(doc.content).toContain(`Vigente desde ${legalDate(V1_1_EFFECTIVE_FROM)}`);
-        expect(doc.version).toBe('1.1');
+        expect(doc.content).toContain(`Vigente desde ${legalDate(V1_2_EFFECTIVE_FROM)}`);
+        expect(doc.version).toBe('1.2');
       }
     }
   });
@@ -143,7 +147,10 @@ describe('legal templates (decision 37)', () => {
 /** B25 · version 1.1: free-trial limit (decision 52) and deletion of unpaid trials (decision 53). */
 describe('legal version 1.1 (B25)', () => {
   const render = (id: 'terms' | 'dpa' | 'privacy') =>
-    renderLegal(LEGAL_TEMPLATES[id], legalVariables(company, LEGAL_PARAMS, 'Academia')).content;
+    renderLegal(
+      findLegalVersion(LEGAL_VERSIONS, id, '1.1') as never,
+      legalVariables(company, LEGAL_PARAMS, 'Academia'),
+    ).content;
 
   it('terms: 80 students in the trial, deletion 15 days after the suspension, 9.3 only for paid plans', () => {
     const terms = render('terms');
@@ -193,11 +200,78 @@ describe('legal version 1.1 (B25)', () => {
     expect(dpa10.content).toContain('| Mailtrap (Railsware) |');
   });
 
-  it('1.1 is published ahead: 1.0 stays in force until its date', () => {
+  it('1.1 replaced 1.0 on its date', () => {
     for (const id of LEGAL_DOCUMENT_IDS) {
-      expect(currentLegalTemplate(LEGAL_VERSIONS, id, '2026-12-31').version).toBe('1.0');
-      expect(upcomingLegalTemplate(LEGAL_VERSIONS, id, '2026-12-31')?.version).toBe('1.1');
+      expect(currentLegalTemplate(LEGAL_VERSIONS, id, '2026-12-15').version).toBe('1.0');
+      expect(upcomingLegalTemplate(LEGAL_VERSIONS, id, '2026-12-15')?.version).toBe('1.1');
       expect(currentLegalTemplate(LEGAL_VERSIONS, id, V1_1_EFFECTIVE_FROM).version).toBe('1.1');
+    }
+  });
+});
+
+/** SHA-256 of the template bodies (without title, date or list of changes). */
+const APPROVED_BODIES = {
+  'terms@1.1': 'dfd2dbf9b02a2be867523c2865b8b27dbbfae58942c4c2dbcca197f8fe3cc8c0',
+  'dpa@1.1': '37f8f2edff34afcae771143774639994ac7ef96d0eb6087af29d066d5a20f4ca',
+  'privacy@1.1': 'a8043ece618a952d6d3866dca239f3a52078544ef46f273f1347267771f25e40',
+  'terms@1.2': '350c8473f67b0663cd4478dfc6f5b1c70ce3121d9e6fa6ae717dd966ec85bedf',
+  'dpa@1.2': '097939d6dcaa6c5e8ce6bf9dca50c23e82f8edd7b8f495a91b01989079cd4361',
+  'privacy@1.2': '0937a68ea439d92dd8940d28444a0c316cefa32359c81b9b593831f069084992',
+} as const;
+
+/** B42 · version 1.2: shared system, emails per plan, unpaid trial in a pool, encrypted copy. */
+describe('legal version 1.2 (B42)', () => {
+  const render = (id: 'terms' | 'dpa' | 'privacy', profile = company) =>
+    renderLegal(
+      findLegalVersion(LEGAL_VERSIONS, id, '1.2') as never,
+      legalVariables(profile, LEGAL_PARAMS, 'Academia'),
+    ).content;
+
+  it('terms: shared system, dedicated only by agreement, and no promise of the old model left', () => {
+    const terms = render('terms');
+    expect(terms).toContain('1.3. La Plataforma funciona en un sistema compartido');
+    expect(terms).toContain('en una instalación y una base de datos dedicadas a la Academia');
+    expect(terms).not.toContain('tiene su propia instalación y base de datos');
+    expect(terms).not.toContain('dentro de su instalación');
+    expect(terms).toContain('Luego Gafda elimina los datos de la Academia, las fotos y las copias');
+    expect(terms).toContain('pueden seguir viendo el código QR y el horario');
+    expect(terms).toContain('dentro de los **15 días calendario** siguientes a la suspensión');
+  });
+
+  it('terms 2.5 shows the quotas the API applies', () => {
+    const terms = render('terms');
+    expect(terms).toContain('3 000 en el plan Básico, 10 000 en el plan Estándar, 40 000');
+    expect(terms).toContain('1 000 durante la prueba gratuita');
+    expect([emailQuotaOf('BASIC'), emailQuotaOf('STANDARD'), emailQuotaOf('MULTISITE')]).toEqual([
+      3000, 10_000, 40_000,
+    ]);
+    expect(emailQuotaOf(null)).toBe(1000);
+  });
+
+  it('DPA and privacy: separation, copies and Google; a person and a company render', () => {
+    for (const profile of [company, person]) {
+      const dpa = render('dpa', profile);
+      expect(dpa).toContain('reglas de acceso por academia');
+      expect(dpa).toContain('| Google LLC (Google Drive) |');
+      expect(dpa).toContain('por un máximo de **60 días** después de la baja');
+      expect(dpa).toContain('| Resend (Plus Five Five, Inc.) |');
+    }
+    expect(render('privacy')).toContain('ninguna otra academia puede verlos');
+  });
+
+  it('is in force since 17-dic-2026 and nothing newer is announced', () => {
+    expect(V1_2_EFFECTIVE_FROM).toBe('2026-12-17');
+    for (const id of LEGAL_DOCUMENT_IDS) {
+      expect(currentLegalTemplate(LEGAL_VERSIONS, id, V1_2_EFFECTIVE_FROM).version).toBe('1.2');
+      expect(upcomingLegalTemplate(LEGAL_VERSIONS, id, V1_2_EFFECTIVE_FROM)).toBeNull();
+    }
+  });
+
+  it('the texts are exactly the ones the lawyer approved (only the dates moved)', () => {
+    for (const [key, sha256] of Object.entries(APPROVED_BODIES)) {
+      const [id, version] = key.split('@') as ['terms' | 'dpa' | 'privacy', string];
+      const body = findLegalVersion(LEGAL_VERSIONS, id, version)?.body ?? '';
+      expect(createHash('sha256').update(body).digest('hex'), key).toBe(sha256);
     }
   });
 });

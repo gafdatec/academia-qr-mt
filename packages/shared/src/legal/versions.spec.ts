@@ -23,9 +23,14 @@ const PUBLISHED: Record<string, string> = {
   'privacy@1.0': 'f38c1599416335d533d2fc300a3959e85b60ab6bcc4034bff79b290769fdce17',
   // B25 · version 1.1 (trial limit, deletion of unpaid trials, Acadexy, Resend), draft for the lawyer.
   // B29: 4.5 says the unpaid trial is powered off (1.1 not in force yet, no acceptances).
-  'terms@1.1': '0295fc4469224ca6a8d0f97705271a293d1b1f85b2bef38aae21458edf47a4f0',
-  'dpa@1.1': '28a5976164b828cca504f677ac38616568e8a68d095c8b9028feed5dc26bcd06',
-  'privacy@1.1': 'c4ff7c6f6cb719f384ba775953feb578a73c733818f37b026fadcfe3684223da',
+  // B42: 1.1 brought forward to 16-dic-2026 (no clients, no acceptances): only its date changed.
+  'terms@1.1': '60b6d0dfcea33666859c4d673fb814a1d6dbb523b58c4cf1e8395113b520362c',
+  'dpa@1.1': '5e7b239f6368e8d60794eb79759d190dd6183bcab6823010f180d10b4ad37b31',
+  'privacy@1.1': '88994faab39d43750c431d18425d48db1d6f9a9ee8bee5eaa88784b600b090b2',
+  // B42 · version 1.2 (shared system), approved by the lawyer and in force since 17-dic-2026.
+  'terms@1.2': '4da04d610b679c393a9b2134ab41d02e56ca9e957abb34e396db093313eda967',
+  'dpa@1.2': '8a520a5516868fdbc5f2ab9e5e278338880172dd17be5694f12d1799fea96896',
+  'privacy@1.2': 'ade102aa8ee59ddc05b2580183b22837b64abfcdb03f1d0c580facd08d2298eb',
 };
 
 const fingerprint = (t: LegalTemplate) => {

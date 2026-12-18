@@ -146,12 +146,16 @@ describe('B24 · student limit of the free trial', () => {
   });
 });
 
+/** B42: the email quota only exists in a pool. */
+const DEDICATED = { TENANCY_MODE: 'dedicated' } as AppConfig;
+
 describe('B24 · 90 % / 100 % notices of the free trial', () => {
   const run = async (students: number, today = '2026-11-25', trialStartedOn = '2026-11-24') => {
     const { db, notifications } = fakeDb(null, students);
     const notices = new SubscriptionNotices(
       { client: db } as unknown as PrismaService,
       service(db, { trialStartedOn }),
+      DEDICATED,
     );
     const count = await notices.run(today);
     return { count, notifications: notifications as { title: string; dedupeKey: string }[] };
@@ -188,6 +192,7 @@ describe('B24 · 90 % / 100 % notices of the free trial', () => {
     const notices = new SubscriptionNotices(
       { client: db } as unknown as PrismaService,
       service(db, { license: LICENSE }),
+      DEDICATED,
     );
     await notices.run('2026-11-25');
     expect(notifications.map((n) => (n as { dedupeKey: string }).dedupeKey)).toEqual([

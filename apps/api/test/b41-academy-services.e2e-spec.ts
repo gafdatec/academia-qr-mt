@@ -325,6 +325,95 @@ describe('B41 · services per academy (pool mode, e2e)', () => {
       expect((await cron('email')).body).toMatchObject({ claimed: 2, sent: 2 });
       expect((await cron('email', B.slug)).body).toMatchObject({ claimed: 0 });
     });
+
+    describe('B42 · emails of the plan per month', () => {
+      const sent = (p: Pool, count: number, at = 'now()') =>
+        owner.query(
+          `INSERT INTO email_outbox (id, academy_id, template, status, to_email, subject, payload, idempotency_key, sent_at, updated_at)
+           SELECT gen_random_uuid(), $1, 'ATTENDANCE_CONFIRMATION', 'SENT', 'x@test.local', 'Asunto', '{}', 'q' || gen_random_uuid(), ${at}, now()
+             FROM generate_series(1, $2::int)`,
+          [p.id, count],
+        );
+      const notice = (p: Pool, key: string) =>
+        owner.query(
+          `INSERT INTO email_outbox (id, academy_id, template, to_email, subject, payload, idempotency_key, updated_at)
+           VALUES (gen_random_uuid(), $1, 'ATTENDANCE_CONFIRMATION', $2, 'Asunto', '{}', $2, now())`,
+          [p.id, `${key}@test.local`],
+        );
+      const errors = async (p: Pool) =>
+        (
+          await owner.query(
+            `SELECT last_error FROM email_outbox WHERE academy_id = $1 AND template = 'ATTENDANCE_CONFIRMATION' AND status <> 'SENT'`,
+            [p.id],
+          )
+        ).rows.map((r) => String(r.last_error).split(':')[0]);
+
+      it('used up: family notices stop, access emails leave, the others are not affected', async () => {
+        await sent(B, 1_000);
+        await notice(B, 'b1');
+        await queue(B, 'b2');
+        await notice(C, 'c1');
+        await dispatcher.sweep();
+        expect(provider.sent.map((m) => m.to.email)).toEqual(['b2@test.local']);
+        expect(await errors(B)).toEqual(['QUOTA_EXCEEDED']);
+        // C was tried (the test payload is empty on purpose): its own count is zero.
+        expect(await errors(C)).toEqual(['PAYLOAD_INVALID']);
+      });
+
+      it('last month does not count, and a paid plan has more', async () => {
+        await sent(B, 1_000, "now() - interval '40 days'");
+        await notice(B, 'b1');
+        await dispatcher.sweep();
+        expect(await errors(B)).toEqual(['PAYLOAD_INVALID']);
+        await owner.query(
+          `DELETE FROM email_outbox WHERE academy_id = $1 AND template = 'ATTENDANCE_CONFIRMATION' AND status <> 'SENT'`,
+          [B.id],
+        );
+        await sent(B, 1_000);
+        await owner.query(
+          `UPDATE academies SET status = 'ACTIVE', plan = 'BASIC', paid_until = now() + interval '20 days' WHERE id = $1`,
+          [B.id],
+        );
+        try {
+          await notice(B, 'b2');
+          await dispatcher.sweep();
+          expect(await errors(B)).toEqual(['PAYLOAD_INVALID']);
+        } finally {
+          await owner.query(
+            `UPDATE academies SET status = 'TRIAL', plan = NULL, paid_until = NULL WHERE id = $1`,
+            [B.id],
+          );
+        }
+      });
+
+      it('the administrators are told once at 80 % and once at 100 %', async () => {
+        await owner.query(
+          `INSERT INTO users (id, academy_id, username, role, password_hash, first_name, last_name, updated_at)
+           VALUES (gen_random_uuid(), $1, 'b42-admin', 'SYSTEM_ADMIN', 'x', 'E2E', 'B42', now())`,
+          [B.id],
+        );
+        const titles = async () =>
+          (
+            await owner.query(
+              `SELECT title FROM notifications WHERE academy_id = $1 AND dedupe_key LIKE 'email-quota-%' ORDER BY created_at`,
+              [B.id],
+            )
+          ).rows.map((r) => r.title);
+        await sent(B, 799);
+        await cron('reminders', B.slug).expect(200);
+        expect(await titles()).toEqual([]);
+        await sent(B, 1);
+        await cron('reminders', B.slug).expect(200);
+        await cron('reminders', B.slug).expect(200);
+        expect(await titles()).toEqual(['Usaste el 80 % de los correos del mes']);
+        await sent(B, 200);
+        await cron('reminders', B.slug).expect(200);
+        expect(await titles()).toEqual([
+          'Usaste el 80 % de los correos del mes',
+          'Se agotaron los correos del mes',
+        ]);
+      });
+    });
   });
 
   it('the limit of reset emails for an address is counted in each academy', async () => {

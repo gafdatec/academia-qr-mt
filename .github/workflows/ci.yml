@@ -62,6 +62,7 @@ jobs:
       - run: pnpm biome ci .
       - run: pnpm typecheck
       - run: pnpm test
+      - run: node --test scripts/deploy/check-pool.test.mjs scripts/deploy/trial-power.test.mjs
       # B2: real migrations with the native engine, then drift check (schema.prisma == migrations).
       # Prisma can exit 0 on engine errors, so the expected success text is required too.
       - run: |

@@ -7,7 +7,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript deploy script without types
-import { setDeploymentSlug } from '../scripts/deployment-slug.mjs';
+import { reservePoolAcademy, setDeploymentSlug } from '../scripts/deployment-slug.mjs';
 import { createTenantPrismaClient, type TenantPrismaClient } from '../src/client.js';
 import { AcademyContextError, runGlobal, runInAcademy } from '../src/tenant-context.js';
 import { ensureAppRole, expectSqlError, inRollback, pgForTests } from './helpers.js';
@@ -221,6 +221,36 @@ describe('B40 · slug of a dedicated installation (deploy-db.mjs)', () => {
       await newAcademy(owner, 'rls-slug');
       expect(await setDeploymentSlug(owner, 'academia-x')).toBe('unchanged');
       expect(await slugOf()).toBe('academia');
+    });
+  });
+
+  it('B42 · a new pool closes the empty academy of the migration; one with people stays', async () => {
+    const read = async () =>
+      (
+        await owner.query(`SELECT slug, status::text AS status FROM academies WHERE id = $1`, [
+          academyA,
+        ])
+      ).rows[0];
+    await inRollback(owner, async () => {
+      // As new: without the people of the other test files (no triggers: only in this rollback).
+      await owner.query('SET LOCAL session_replication_role = replica');
+      await owner.query('DELETE FROM students');
+      await owner.query('DELETE FROM users');
+      await owner.query('SET LOCAL session_replication_role = origin');
+      expect(await reservePoolAcademy(owner)).toBe('set');
+      expect(await read()).toEqual({ slug: 'pool-interno', status: 'DELETING' });
+      expect(await reservePoolAcademy(owner)).toBe('unchanged');
+      // With the first customer, a query without its academy fails instead of guessing.
+      await newAcademy(owner, 'rls-first');
+      await expect(owner.query(`SELECT alq_current_academy()`)).rejects.toThrow(/no academy/);
+    });
+    await inRollback(owner, async () => {
+      await owner.query(
+        `INSERT INTO users (id, username, role, password_hash, first_name, last_name, updated_at)
+         VALUES (gen_random_uuid(), 'b42-persona', 'SYSTEM_ADMIN', 'x', 'B', '42', now())`,
+      );
+      expect(await reservePoolAcademy(owner)).toBe('unchanged');
+      expect(await read()).toEqual({ slug: 'academia', status: 'ACTIVE' });
     });
   });
 });

@@ -259,6 +259,13 @@ async function scenario() {
   check('base host reaches no API', (await call(BASE, '/api/v1/health')).status === 404);
   check('service host: only the trial routes', (await call(service, '/ingresar')).status === 404);
   check('health check with any host', (await call('healthcheck.local', '/healthz')).status === 200);
+  // B42: what scripts/deploy/check-pool.mjs looks at in production.
+  const forged = await call(`nadie-${tag}.${BASE}`, '/api/v1/academy/brand', {
+    headers: { 'x-academy': 'academia' },
+  });
+  check('no academy: 404 whatever X-Academy says', forged.status === 404, String(forged.status));
+  const private_ = await call(service, '/api/v1/students');
+  check('service host serves no academy route', private_.status === 404, String(private_.status));
 
   const path = '/api/v1/trial-signups';
   const denied = await call(service, path, { method: 'POST', body: { signup } });
@@ -289,6 +296,11 @@ async function scenario() {
     headers: { 'x-academy': 'academia' },
   });
   check('the browser cannot choose the academy', spoofed.json?.slug === slug, spoofed.text);
+  const cron = await call(academy, '/api/v1/cron/maintenance', { method: 'POST' });
+  check('scheduled jobs need their secret', cron.status === 401, String(cron.status));
+  const legal = await call(academy, '/api/v1/legal');
+  const terms = legal.json?.find?.((d) => d.documentId === 'terms');
+  check('the academy publishes its terms', Boolean(terms?.version), legal.text);
   const manifest = await call(academy, '/manifest.webmanifest');
   check('manifest of the academy', manifest.json?.short_name === 'Asistencia HU', manifest.text);
   const icon = await call(academy, manifest.json?.icons?.[0]?.src ?? '/');
@@ -352,6 +364,7 @@ try {
     DATABASE_URL: appUrl.toString(),
     REDIS_KEY_PREFIX: `smoke${tag}:`,
     TRIAL_SIGNUP_TOKEN: token,
+    CRON_SECRET: randomBytes(32).toString('hex'),
     PROVISIONING_PUBLIC_KEY: panelKey.publicKey
       .export({ format: 'der', type: 'spki' })
       .subarray(-32)

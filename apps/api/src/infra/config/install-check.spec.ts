@@ -18,6 +18,9 @@ interface CheckLib {
   RESERVED_IDS: string[];
   checkInstanceId(id: string): { level: string };
 }
+interface CheckPool {
+  POOL_REQUIRED_KEYS: string[];
+}
 interface CheckVars {
   API_REQUIRED_KEYS: string[];
 }
@@ -75,5 +78,20 @@ describe('B26 install check scripts', () => {
     expect(Object.values(env).every((v) => typeof v === 'string')).toBe(true);
     // A new key required in production (a later task) makes this throw: add it to the script.
     expect(() => loadConfig(env)).not.toThrow();
+  });
+
+  it('B42 · the keys check-pool.mjs requires are enough to boot a pool in production', async () => {
+    const { POOL_REQUIRED_KEYS } = await load<CheckPool>('check-pool-lib.mjs');
+    const values: RawEnv = {
+      ...VALUES,
+      APP_URL: 'https://acadexy.app',
+      INSTANCE_ID: 'acadexy-pool',
+      TENANCY_MODE: 'pool',
+      TRIAL_SIGNUP_TOKEN: 'trial-signup-token-0123456789abcdefghij',
+      PROVISIONING_PUBLIC_KEY: 'Lc8m1Vz3x0bYb2l9Kc4Qf7Rr6Ss5Tt4Uu3Vv2Ww1Xx0',
+    };
+    const env = Object.fromEntries(POOL_REQUIRED_KEYS.map((k) => [k, values[k]]));
+    expect(Object.values(env).every((v) => typeof v === 'string')).toBe(true);
+    expect(loadConfig(env).TENANCY_MODE).toBe('pool');
   });
 });

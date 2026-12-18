@@ -158,6 +158,27 @@ describe('PB14 · provisioning by the Panel (pool, e2e)', () => {
     }
   });
 
+  it('B42 · the closed internal academy of a pool is never shown to the Panel', async () => {
+    const { rowCount } = await owner.query(
+      `INSERT INTO academies (id, slug, name, status, updated_at)
+       VALUES (gen_random_uuid(), 'pool-interno', 'Reserva', 'DELETING', now())`,
+    );
+    expect(rowCount).toBe(1);
+    try {
+      const list = (await panel.send('GET', '')).body.items as { slug: string }[];
+      expect(list.length).toBeGreaterThan(0);
+      expect(list.map((a) => a.slug)).not.toContain('pool-interno');
+    } finally {
+      await owner.query(
+        `DELETE FROM subscription_state WHERE academy_id IN (SELECT id FROM academies WHERE slug = 'pool-interno')`,
+      );
+      await owner.query(
+        `DELETE FROM whatsapp_settings WHERE academy_id IN (SELECT id FROM academies WHERE slug = 'pool-interno')`,
+      );
+      await owner.query(`DELETE FROM academies WHERE slug = 'pool-interno'`);
+    }
+  });
+
   it('off without the key, and a dedicated installation refuses to have it', async () => {
     const off = await createTestApp({ TENANCY_MODE: 'pool' });
     try {
