@@ -8,6 +8,7 @@ import {
   type LegalVersionDto,
 } from './types.js';
 import { DPA_TEMPLATE_1_1, PRIVACY_TEMPLATE_1_1, TERMS_TEMPLATE_1_1 } from './v1-1.js';
+import { DPA_TEMPLATE_1_2, PRIVACY_TEMPLATE_1_2, TERMS_TEMPLATE_1_2 } from './v1-2.js';
 
 /** Every version of every document, oldest first (B18). Never edit or remove a published one. */
 export type LegalCatalog = Readonly<Record<LegalDocumentId, readonly LegalTemplate[]>>;
@@ -18,9 +19,9 @@ export type LegalCatalog = Readonly<Record<LegalDocumentId, readonly LegalTempla
  * are frozen by `versions.spec.ts` (SHA-256 per version). The lawyer reviews each new entry.
  */
 export const LEGAL_VERSIONS: LegalCatalog = {
-  terms: [TERMS_TEMPLATE, TERMS_TEMPLATE_1_1],
-  dpa: [DPA_TEMPLATE, DPA_TEMPLATE_1_1],
-  privacy: [PRIVACY_TEMPLATE, PRIVACY_TEMPLATE_1_1],
+  terms: [TERMS_TEMPLATE, TERMS_TEMPLATE_1_1, TERMS_TEMPLATE_1_2],
+  dpa: [DPA_TEMPLATE, DPA_TEMPLATE_1_1, DPA_TEMPLATE_1_2],
+  privacy: [PRIVACY_TEMPLATE, PRIVACY_TEMPLATE_1_1, PRIVACY_TEMPLATE_1_2],
 };
 
 /** Newest version of each document in the catalog (titles, `required`; not "in force"). */

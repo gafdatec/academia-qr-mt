@@ -1,12 +1,16 @@
 import {
   addDaysIso,
   computeSubscriptionState,
+  EMAIL_QUOTA_NOTICE_PERCENT,
   isAtLimit,
   isNearLimit,
   legalDate,
   NEAR_LIMIT_PERCENT,
 } from '@alq/shared';
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { APP_CONFIG } from '../../infra/config/config.module.js';
+import type { AppConfig } from '../../infra/config/env.schema.js';
+import { readEmailQuota } from '../../infra/mail/email-quota.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { countPlanStudents, SubscriptionService } from './subscription.service.js';
 
@@ -23,7 +27,8 @@ interface Notice {
  * In-app notices for every SYSTEM_ADMIN, run by `/cron/reminders` (B17): 5 and 1 days before
  * `paidUntil`, every day of the grace period, and once at 90 % and once at 100 % of the limit
  * (per license, so an upgrade warns again). B24: without a license the 90 % / 100 % notices
- * use the free trial's limit, once per trial and only while the trial lasts. Idempotent through
+ * use the free trial's limit, once per trial and only while the trial lasts. B42: in a pool, once
+ * a month at 80 % and at 100 % of the emails of the plan. Idempotent through
  * `notifications.dedupe_key`.
  */
 @Injectable()
@@ -33,6 +38,7 @@ export class SubscriptionNotices {
   constructor(
     private readonly prisma: PrismaService,
     private readonly subscription: SubscriptionService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async run(today: string): Promise<number> {
@@ -59,6 +65,8 @@ export class SubscriptionNotices {
       ? this.planLimit(license.licenseId, used, limit)
       : this.trialLimit(used, limit);
     if (limitNotice) notices.push(limitNotice);
+    const emailNotice = await this.emailQuota();
+    if (emailNotice) notices.push(emailNotice);
     if (notices.length === 0) return 0;
     const admins = await this.prisma.client.user.findMany({
       where: { role: 'SYSTEM_ADMIN', status: 'ACTIVE', deletedAt: null },
@@ -82,6 +90,26 @@ export class SubscriptionNotices {
     });
     if (count > 0) this.logger.log(`subscription notices: ${count} notification(s)`);
     return count;
+  }
+
+  private async emailQuota(): Promise<Notice | null> {
+    if (this.config.TENANCY_MODE !== 'pool') return null;
+    const { used, limit, month } = await readEmailQuota(this.prisma.client, new Date());
+    if (used >= limit) {
+      return {
+        key: `email-quota-100:${month}:${limit}`,
+        title: 'Se agotaron los correos del mes',
+        body: `Tu academia ya envió los ${limit} correos que incluye tu plan este mes. Los avisos a las familias se ven solo en el portal hasta el próximo mes. Para tener más correos, mejora tu plan en "Mi plan".`,
+      };
+    }
+    if (used * 100 >= limit * EMAIL_QUOTA_NOTICE_PERCENT) {
+      return {
+        key: `email-quota-80:${month}:${limit}`,
+        title: `Usaste el ${EMAIL_QUOTA_NOTICE_PERCENT} % de los correos del mes`,
+        body: `Tu academia envió ${used} de los ${limit} correos que incluye tu plan este mes. Si se agotan, los avisos a las familias se verán solo en el portal hasta el próximo mes.`,
+      };
+    }
+    return null;
   }
 
   private expiry(today: string, licenseId: string, paidUntil: string, graceDays: number): Notice[] {

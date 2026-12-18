@@ -1,3 +1,4 @@
+import { amendLegal, type LegalEdit } from './amend.js';
 import { DPA_TEMPLATE } from './dpa.js';
 import { PRIVACY_TEMPLATE } from './privacy.js';
 import { TERMS_TEMPLATE } from './terms.js';
@@ -10,20 +11,13 @@ import type { LegalTemplate } from './types.js';
  * emails go through Resend instead of Mailtrap. Draft for the lawyer's review, like 1.0. Each 1.1 body is the frozen 1.0
  * body with the exact replacements below, so the lawyer reads only what changed; a replacement
  * whose text is not found throws at import (and the unit tests fail).
+ * B42: its date was 2027-01-01; nobody had accepted it and Acadexy had no clients, so the user
+ * brought 1.1 and 1.2 forward (17-dic-2026). The text did not change (`APPROVED_BODIES`).
  */
-export const V1_1_EFFECTIVE_FROM = '2027-01-01';
+export const V1_1_EFFECTIVE_FROM = '2026-12-16';
 
-function amend(base: LegalTemplate, changes: string[], edits: [string, string][]): LegalTemplate {
-  let body = base.body;
-  for (const [from, to] of edits) {
-    const at = body.indexOf(from);
-    if (at < 0 || body.indexOf(from, at + 1) >= 0) {
-      throw new Error(`${base.id} 1.1: the text to replace must appear once: ${from.slice(0, 60)}`);
-    }
-    body = body.replace(from, to);
-  }
-  return { ...base, version: '1.1', effectiveFrom: V1_1_EFFECTIVE_FROM, changes, body };
-}
+const amend = (base: LegalTemplate, changes: string[], edits: LegalEdit[]) =>
+  amendLegal(base, '1.1', V1_1_EFFECTIVE_FROM, changes, edits);
 
 export const TERMS_TEMPLATE_1_1 = amend(
   TERMS_TEMPLATE,

@@ -13,7 +13,7 @@ import { planEntry } from './subscription.js';
  */
 export const SIGNUP_SCHEMA_VERSION = 'acadexy.signup/1';
 /** Version of the privacy notice of the signup (`/legal/registro` of the site). */
-export const SIGNUP_PRIVACY_VERSION = 'registro-1.0';
+export const SIGNUP_PRIVACY_VERSION = 'registro-1.1';
 export const SIGNUP_SOURCE = `${PRODUCT.domain}/registro`;
 /** Max request body accepted by the function (a real signup is ~2 KB). */
 export const SIGNUP_MAX_BYTES = 16 * 1024;

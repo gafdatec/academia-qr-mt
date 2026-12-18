@@ -6,10 +6,6 @@
 //   node scripts/deploy/check-install.mjs mail      <INSTANCE_ID> [--to <address>]
 // Common: --domain <acadexy.app>. Exit 0 = no FAIL (WARN allowed), 1 = some FAIL, 2 = usage.
 // Read-only: it never changes Railway, DNS or Resend, and never prints a secret value.
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import {
   CRON_SERVICES,
   checkInstanceId,
@@ -19,11 +15,10 @@ import {
   summarize,
 } from './check-lib.mjs';
 import { preflight } from './check-preflight.mjs';
-import { checkVariables, normalizeVariables } from './check-vars.mjs';
+import { checkVariables } from './check-vars.mjs';
 import { mail, verify } from './check-verify.mjs';
+import { readService } from './railway-vars.mjs';
 
-const run = promisify(execFile);
-const ROOT = resolve(import.meta.dirname, '../..');
 const COMMANDS = ['preflight', 'vars', 'verify', 'mail'];
 const FLAGS = {
   '--domain': 1,
@@ -58,26 +53,6 @@ function parse(argv) {
     }
   }
   return { command, id, domain: opts.domain ?? DEFAULT_DOMAIN, opts };
-}
-
-async function readService(name, opts) {
-  if (opts['from-dir']) {
-    const file = join(opts['from-dir'], `${name}.json`);
-    return existsSync(file) ? normalizeVariables(JSON.parse(readFileSync(file, 'utf8'))) : null;
-  }
-  for (const args of [['variable', 'list'], ['variables']]) {
-    try {
-      const { stdout } = await run('railway', [...args, '--service', name, '--json'], {
-        cwd: ROOT,
-        timeout: 30_000,
-        maxBuffer: 4 << 20,
-      });
-      return normalizeVariables(JSON.parse(stdout));
-    } catch {
-      // Older/newer CLI syntax, or the service does not exist: try the next form. Never print stdout (values).
-    }
-  }
-  return null;
 }
 
 async function vars(id, domain, opts) {

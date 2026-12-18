@@ -1,6 +1,11 @@
 import { currentAcademyScope, requireAcademyId } from '@alq/database';
 import { EmailPayloadError, renderEmail } from '@alq/email';
-import { DEFAULT_ACADEMY_COLOR, type EmailDispatchResultDto } from '@alq/shared';
+import {
+  DEFAULT_ACADEMY_COLOR,
+  EMAIL_QUOTA_EXEMPT,
+  type EmailDispatchResultDto,
+  type EmailTemplateName,
+} from '@alq/shared';
 import {
   Inject,
   Injectable,
@@ -16,6 +21,7 @@ import { academyUrl } from '../prisma/academy-url.js';
 import { DeploymentAcademy } from '../prisma/deployment-academy.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { academySender } from './academy-sender.js';
+import { readEmailQuota } from './email-quota.js';
 import {
   MAIL_PROVIDER,
   type MailProvider,
@@ -25,6 +31,7 @@ import {
 import {
   type ClaimedEmail,
   cancelDisabled,
+  cancelOverQuota,
   claim,
   failAbandoned,
   markFailed,
@@ -193,11 +200,18 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
     const db = this.prisma.client;
     const academy = await this.academyMail();
     // B41: emails switched off for this academy = no template enabled (what is queued: CANCELLED).
-    const enabled = academy.enabled ? this.config.EMAIL_ENABLED_TEMPLATES : [];
+    let enabled: readonly EmailTemplateName[] = academy.enabled
+      ? this.config.EMAIL_ENABLED_TEMPLATES
+      : [];
     const out = emptyResult();
     out.cancelled = await cancelDisabled(db, enabled, only);
     out.failed += await failAbandoned(db, only);
     if (enabled.length === 0) return out;
+    if (await this.overQuota()) {
+      out.cancelled += await cancelOverQuota(db, EMAIL_QUOTA_EXEMPT, only);
+      const exempt: readonly string[] = EMAIL_QUOTA_EXEMPT;
+      enabled = enabled.filter((template) => exempt.includes(template));
+    }
     const rows = await claim(db, enabled, limit, only);
     out.claimed = rows.length;
     for (const row of rows) {
@@ -205,6 +219,16 @@ export class MailDispatcher implements OnApplicationBootstrap, OnModuleDestroy {
       out[result]++;
     }
     return out;
+  }
+
+  /**
+   * B42 · pool: the plan has no emails left this month. Checked once per batch, so an academy can
+   * go over by less than one batch.
+   */
+  private async overQuota(): Promise<boolean> {
+    if (this.config.TENANCY_MODE !== 'pool') return false;
+    const quota = await readEmailQuota(this.prisma.client, new Date());
+    return quota.used >= quota.limit;
   }
 
   /** Dedicated: the settings of the installation. Pool: the row of the current academy. */

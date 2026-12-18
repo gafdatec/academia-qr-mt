@@ -37,7 +37,11 @@ export function StatsPanel({
   const s: EmailStatsDto = stats.data;
   const tiles: { label: string; value: number; hint?: string }[] = [
     { label: 'Enviados hoy', value: s.sentToday },
-    { label: 'Enviados este mes', value: s.sentThisMonth },
+    {
+      label: 'Enviados este mes',
+      value: s.sentThisMonth,
+      hint: s.monthlyQuota === null ? undefined : `De ${formatCount(s.monthlyQuota)} de tu plan`,
+    },
     { label: 'En cola', value: s.pending, hint: 'Pendientes y enviándose' },
   ];
   return (
@@ -91,8 +95,10 @@ export function StatsPanel({
         </p>
         <p className="text-muted">
           Los demás avisos (recibos, recordatorios, clases canceladas) solo se ven en la campana de
-          notificaciones. Si los envíos del día o del mes se acercan al límite del plan del
-          proveedor de correo, conviene subir de plan.
+          notificaciones.{' '}
+          {s.monthlyQuota === null
+            ? 'Si los envíos del día o del mes se acercan al límite del plan del proveedor de correo, conviene subir de plan.'
+            : 'Si se agotan los correos del mes, los avisos a las familias quedan solo en el portal hasta el mes siguiente. Los correos para recuperar la contraseña siempre salen.'}
         </p>
       </div>
     </section>

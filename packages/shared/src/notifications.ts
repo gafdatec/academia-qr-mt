@@ -121,6 +121,8 @@ export interface EmailStatsDto {
   today: string;
   sentToday: number;
   sentThisMonth: number;
+  /** B42: emails of the plan per month (pool); null = no quota (dedicated installation). */
+  monthlyQuota: number | null;
   pending: number;
   failed: number;
   enabledTemplates: EmailTemplateName[];

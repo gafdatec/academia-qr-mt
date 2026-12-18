@@ -24,6 +24,7 @@ import {
   tableRows,
 } from './tables.js';
 
+export { parseFileKey } from './cipher.js';
 export { type AcademyFileInfo, verifyAcademyFile } from './file.js';
 export { AcademyTransferError } from './tables.js';
 
@@ -89,6 +90,8 @@ export interface ExportOptions {
   redact?: boolean;
   /** Dedicated installation: public key of its QR codes, so the pool keeps accepting them. */
   qrPublicKey?: string | null;
+  /** B42: encrypts the file (`parseFileKey`). */
+  key?: Buffer | null;
 }
 
 /** One consistent snapshot (REPEATABLE READ, read only) of an academy into a file. */
@@ -126,7 +129,7 @@ export async function exportAcademy(db: Db, options: ExportOptions): Promise<Aca
         digests[table.name] = { rows, sha256: hash.digest('hex') };
       }
     }
-    const trailer = await writeAcademyFile(options.path, lines(), () => digests);
+    const trailer = await writeAcademyFile(options.path, lines(), () => digests, options.key);
     return { header, trailer };
   });
 }
@@ -136,6 +139,8 @@ export interface ImportOptions {
   /** New subdomain / commercial name (a dedicated installation may have a provisional one). */
   slug?: string;
   name?: string;
+  /** Key of an encrypted file. */
+  key?: Buffer | null;
 }
 
 export interface ImportResult {
@@ -151,7 +156,8 @@ export interface ImportResult {
  * commit it reads everything back: each table must hash exactly like in the file.
  */
 export async function importAcademy(db: Db, options: ImportOptions): Promise<ImportResult> {
-  const { header, trailer } = await verifyAcademyFile(options.path);
+  const key = options.key ?? null;
+  const { header, trailer } = await verifyAcademyFile(options.path, key);
   if (header.redacted) {
     throw new AcademyTransferError('REDACTED', 'a copy without credentials cannot be imported');
   }
@@ -189,7 +195,7 @@ export async function importAcademy(db: Db, options: ImportOptions): Promise<Imp
     for (const table of ['subscription_state', 'whatsapp_settings']) {
       await db.query(`DELETE FROM public.${table} WHERE academy_id = $1`, [academy.id]);
     }
-    await insertRows(db, options.path, known);
+    await insertRows(db, options.path, known, key);
     const counts: Record<string, number> = {};
     for (const table of tables) {
       const digest = await digestTable(db, table, academy.id);
@@ -223,7 +229,12 @@ function academyOverrides(header: FileHeader, options: ImportOptions): Record<st
   };
 }
 
-async function insertRows(db: Db, path: string, known: ReadonlySet<string>): Promise<void> {
+async function insertRows(
+  db: Db,
+  path: string,
+  known: ReadonlySet<string>,
+  key: Buffer | null,
+): Promise<void> {
   let table = '';
   let batch: string[] = [];
   const flush = async () => {
@@ -236,7 +247,7 @@ async function insertRows(db: Db, path: string, known: ReadonlySet<string>): Pro
     );
     batch = [];
   };
-  for await (const item of fileRows(path)) {
+  for await (const item of fileRows(path, key)) {
     if (item.table !== table || batch.length >= INSERT_BATCH) await flush();
     if (!known.has(item.table)) throw new AcademyTransferError('SCHEMA', 'unknown table');
     table = item.table;
@@ -282,6 +293,8 @@ export interface DeleteOptions {
   slug: string;
   /** File of this academy, or null to delete without a copy (a trial that was never paid). */
   exportPath: string | null;
+  /** Key of an encrypted file. */
+  key?: Buffer | null;
 }
 
 export interface DeleteResult {
@@ -348,7 +361,7 @@ export async function deleteScopedAcademy(db: Db, options: ScopedDeleteOptions):
  * transaction, with the academy row locked: nothing can be written meanwhile.
  */
 export async function deleteAcademy(db: Db, options: DeleteOptions): Promise<DeleteResult> {
-  const file = options.exportPath ? await verifyAcademyFile(options.exportPath) : null;
+  const file = options.exportPath ? await verifyAcademyFile(options.exportPath, options.key) : null;
   if (file?.header.redacted) {
     throw new AcademyTransferError('REDACTED', 'a copy without credentials is not a backup');
   }

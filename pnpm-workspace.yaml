@@ -20,4 +20,6 @@ allowBuilds:
 overrides:
   "@serwist/build>zod": 4.6.7
   "@serwist/turbopack>zod": 4.6.7
-  "@serwist/build>glob": 14.0.4
+  "@serwist/build>glob": 14.0.6
+  "@serwist/turbopack>semver": 7.8.6
+  "glob>minimatch": 11.0.10

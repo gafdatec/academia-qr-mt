@@ -5,6 +5,7 @@ import {
   type Prisma,
 } from '@alq/database';
 import {
+  POOL_RESERVED_SLUG,
   type ProvisionAcademy,
   type ProvisionedAcademyDto,
   ProvisionedAcademySchema,
@@ -38,7 +39,9 @@ export class ProvisioningStore {
   async list(): Promise<ProvisionedAcademyDto[]> {
     const rows = await this.prisma.client.$queryRaw<{ a: unknown }[]>`
       SELECT a FROM public.alq_provision_read() AS a`;
-    return rows.map((row) => ProvisionedAcademySchema.parse(row.a));
+    return rows
+      .map((row) => ProvisionedAcademySchema.parse(row.a))
+      .filter((academy) => academy.slug !== POOL_RESERVED_SLUG);
   }
 
   async get(id: string, db: Db = this.prisma.client): Promise<ProvisionedAcademyDto> {

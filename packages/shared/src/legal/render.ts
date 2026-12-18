@@ -1,5 +1,6 @@
 import type { CustomerType } from '../academy-profile.js';
 import { documentLabel } from '../academy-profile.js';
+import { EMAIL_MONTHLY_QUOTA } from '../email-quota.js';
 import { LICENSE_GRACE_DAYS_DEFAULT } from '../license.js';
 import {
   ANNUAL_MONTHS_CHARGED,
@@ -48,6 +49,9 @@ export function legalDate(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
+/** 3000 → "3 000" (Peruvian usage), the same in every runtime. */
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+
 const planKey = { BASIC: 'basic', STANDARD: 'standard', MULTISITE: 'multisite' } as const;
 
 /** Every variable of the templates: academy profile (null = no profile yet), Gafda, plans. */
@@ -78,6 +82,8 @@ export function legalVariables(
     // B25 (version 1.1): trial limit (B24) and deletion of unpaid trials (F29).
     'plan.trialStudents': String(TRIAL_STUDENT_LIMIT),
     'plan.trialDeleteDays': String(UNPAID_TRIAL_DELETE_DAYS),
+    // B42 (version 1.2): emails of a pool academy.
+    'plan.trialEmails': thousands(EMAIL_MONTHLY_QUOTA.TRIAL),
     'plan.graceDays': String(LICENSE_GRACE_DAYS_DEFAULT),
   };
   for (const [group, entries] of Object.entries(params) as [string, Record<string, unknown>][]) {
@@ -90,6 +96,7 @@ export function legalVariables(
     values[`plan.${k}.name`] = p.name;
     values[`plan.${k}.students`] =
       p.studentLimit === null ? 'sin límite' : `hasta ${p.studentLimit}`;
+    values[`plan.${k}.emails`] = thousands(EMAIL_MONTHLY_QUOTA[p.plan]);
     values[`plan.${k}.price`] = `S/ ${p.monthlyPrice.replace(/\.00$/, '')}`;
   }
   return { company: profile?.customerType === 'COMPANY', values };

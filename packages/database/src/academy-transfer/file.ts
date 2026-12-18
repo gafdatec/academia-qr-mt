@@ -2,14 +2,15 @@
 //   1            {"kind":"acadexy.academy","version":1,"schema":…,"academy":{…}}
 //   2 … n        {"t":"<table>","r":<row as PostgreSQL wrote it>}
 //   last         {"end":{"tables":{"<table>":{"rows":…,"sha256":…}},"sha256":"<all lines above>"}}
-// It holds personal data of minors and password hashes: created with mode 0600, never logged.
+// It holds personal data of minors and password hashes: created with mode 0600, never logged, and
+// encrypted (cipher.ts) when a key is given.
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { open, rename, rm } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
+import { encryptStream, openAcademyStreams } from './cipher.js';
 import { AcademyTransferError, type TableDigest } from './tables.js';
 
 export const FILE_KIND = 'acadexy.academy';
@@ -50,6 +51,7 @@ export async function writeAcademyFile(
   path: string,
   lines: AsyncIterable<string>,
   tables: () => Record<string, TableDigest>,
+  key: Buffer | null = null,
 ): Promise<FileTrailer> {
   const partial = `${path}.partial`;
   const handle = await open(partial, 'wx', 0o600);
@@ -65,7 +67,8 @@ export async function writeAcademyFile(
     yield `${JSON.stringify({ end: trailer })}\n`;
   }
   try {
-    await pipeline(Readable.from(content()), createGzip(), handle.createWriteStream());
+    const steps = key ? [createGzip(), encryptStream(key)] : [createGzip()];
+    await pipeline([Readable.from(content()), ...steps, handle.createWriteStream()]);
     await rename(partial, path);
   } catch (error) {
     await rm(partial, { force: true });
@@ -97,28 +100,37 @@ function headerOf(line: string): FileHeader {
   return header;
 }
 
-async function* textLines(path: string): AsyncGenerator<string> {
-  const source = createReadStream(path);
+async function* textLines(path: string, key: Buffer | null): AsyncGenerator<string> {
+  const streams = await openAcademyStreams(path, key);
   const gunzip = createGunzip();
   // pipeline() forwards read and gzip errors to the reader of `gunzip`.
-  const done = pipeline(source, gunzip).catch(() => undefined);
+  let failure: unknown;
+  const done = pipeline([...streams, gunzip]).catch((error: unknown) => {
+    failure = error;
+  });
   try {
     yield* createInterface({ input: gunzip, crlfDelay: Number.POSITIVE_INFINITY });
+    await done;
+    // The text is only good when the whole file (and the tag of an encrypted one) was.
+    if (failure) throw failure;
   } finally {
     gunzip.destroy();
-    source.destroy();
+    streams[0].destroy();
     await done;
   }
 }
 
 /** Reads the whole file and checks its hash, its structure and the count of every table. */
-export async function verifyAcademyFile(path: string): Promise<AcademyFileInfo> {
+export async function verifyAcademyFile(
+  path: string,
+  key: Buffer | null = null,
+): Promise<AcademyFileInfo> {
   const hash = createHash('sha256');
   const perTable = new Map<string, { rows: number; hash: ReturnType<typeof createHash> }>();
   let header: FileHeader | undefined;
   let trailer: FileTrailer | undefined;
   try {
-    for await (const line of textLines(path)) {
+    for await (const line of textLines(path, key)) {
       if (trailer) throw damaged('text after the end');
       if (!header) {
         header = headerOf(line);
@@ -154,8 +166,11 @@ export async function verifyAcademyFile(path: string): Promise<AcademyFileInfo> 
 }
 
 /** Rows of a file already checked with {@link verifyAcademyFile}, in file order. */
-export async function* fileRows(path: string): AsyncGenerator<{ table: string; row: string }> {
-  for await (const line of textLines(path)) {
+export async function* fileRows(
+  path: string,
+  key: Buffer | null = null,
+): AsyncGenerator<{ table: string; row: string }> {
+  for await (const line of textLines(path, key)) {
     const match = ROW.exec(line);
     if (match) yield { table: match[1] ?? '', row: match[2] ?? '' };
   }

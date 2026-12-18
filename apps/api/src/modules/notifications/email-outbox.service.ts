@@ -9,11 +9,14 @@ import {
   limaInstant,
   type Page,
 } from '@alq/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { AccessContext } from '../../common/auth/access-context.js';
 import type { RequestMeta } from '../../common/auth/request-meta.js';
 import { AppException } from '../../common/errors/app.exception.js';
 import { Clock } from '../../infra/clock/clock.js';
+import { APP_CONFIG } from '../../infra/config/config.module.js';
+import type { AppConfig } from '../../infra/config/env.schema.js';
+import { readEmailQuota } from '../../infra/mail/email-quota.js';
 import { MailService } from '../../infra/mail/mail.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -90,6 +93,7 @@ export class EmailOutboxService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async list(query: EmailOutboxListQuery): Promise<Page<EmailOutboxItemDto>> {
@@ -134,10 +138,13 @@ export class EmailOutboxService {
       db.emailOutbox.count({ where: { status: { in: ['PENDING', 'PROCESSING'] } } }),
       db.emailOutbox.count({ where: { status: 'FAILED' } }),
     ]);
+    const pool = this.config.TENANCY_MODE === 'pool';
+    const quota = pool ? await readEmailQuota(db, this.clock.now()) : null;
     return {
       today,
       sentToday,
       sentThisMonth,
+      monthlyQuota: quota?.limit ?? null,
       pending,
       failed,
       enabledTemplates: this.mail.enabledTemplates,

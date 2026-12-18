@@ -1,16 +1,17 @@
 // B41 · one academy: export, import and delete (operator's tool; the Panel gets its API in PB14).
 // Connects with OPS_DATABASE_URL (alq_ops) or DIRECT_URL (database owner). Prints counts and ids
-// only, never personal data. The file holds personal data of minors and password hashes: keep it
-// encrypted and delete it when the work is done. Photos are copied apart (the tool says which
+// only, never personal data. The file holds personal data of minors and password hashes: it is
+// encrypted with ACADEMY_FILE_KEY (B42; `keygen` makes one) and deleted when the work is done. Photos are copied apart (the tool says which
 // prefix): docs/modules/b41-academy-services.md.
 //
+//   node scripts/academy.mjs keygen
 //   node scripts/academy.mjs list
-//   node scripts/academy.mjs export --slug <slug> --file <path> [--redact]
+//   node scripts/academy.mjs export --slug <slug> --file <path> [--redact] [--plain]
 //   node scripts/academy.mjs verify --file <path>
 //   node scripts/academy.mjs import --file <path> [--slug <new>] [--name "<commercial name>"]
 //   node scripts/academy.mjs mark-deleting --slug <slug> --confirm <slug>
 //   node scripts/academy.mjs delete --slug <slug> --confirm <slug> (--file <path> | --without-copy)
-import { createPrivateKey, createPublicKey } from 'node:crypto';
+import { createPrivateKey, createPublicKey, randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import pg from 'pg';
 import {
@@ -19,6 +20,7 @@ import {
   exportAcademy,
   importAcademy,
   markDeleting,
+  parseFileKey,
   verifyAcademyFile,
 } from '../dist/academy-transfer/index.js';
 
@@ -50,9 +52,15 @@ function qrPublicKey() {
     .toString('base64url');
 }
 
+/** Key of the encrypted files; null when the environment has none. */
+const fileKey = () => (env.ACADEMY_FILE_KEY ? parseFileKey(env.ACADEMY_FILE_KEY) : null);
+
 const total = (tables) => Object.values(tables).reduce((sum, t) => sum + t.rows, 0);
 
 const commands = {
+  async keygen() {
+    return { ACADEMY_FILE_KEY: randomBytes(32).toString('base64url') };
+  },
   async list(db) {
     const { rows } = await db.query(
       `SELECT slug, id::text AS id, status::text AS status, plan::text AS plan, paid_until::text AS paid_until
@@ -62,16 +70,22 @@ const commands = {
   },
   async export(db, v) {
     need(v, 'slug', 'file');
+    const encryption = v.plain ? null : fileKey();
+    if (!encryption && !v.plain) {
+      fail('ACADEMY_FILE_KEY is not set (academy.mjs keygen), or use --plain on purpose');
+    }
     const key = qrPublicKey();
     const { header, trailer } = await exportAcademy(db, {
       slug: v.slug,
       path: v.file,
       redact: v.redact,
       qrPublicKey: key,
+      key: encryption,
     });
     return {
       academyId: header.academyId,
       rows: total(trailer.tables),
+      encrypted: encryption !== null,
       redacted: header.redacted,
       qrPublicKey: key ? 'included' : 'not included',
       copyPhotosTo: academyFilesPrefix(header.academyId),
@@ -79,7 +93,7 @@ const commands = {
   },
   async verify(_db, v) {
     need(v, 'file');
-    const { header, trailer } = await verifyAcademyFile(v.file);
+    const { header, trailer } = await verifyAcademyFile(v.file, fileKey());
     return {
       academyId: header.academyId,
       slug: header.slug,
@@ -90,7 +104,12 @@ const commands = {
   },
   async import(db, v) {
     need(v, 'file');
-    const result = await importAcademy(db, { path: v.file, slug: v.slug, name: v.name });
+    const result = await importAcademy(db, {
+      path: v.file,
+      slug: v.slug,
+      name: v.name,
+      key: fileKey(),
+    });
     return { ...result, photosExpectedAt: academyFilesPrefix(result.academyId) };
   },
   async 'mark-deleting'(db, v) {
@@ -104,7 +123,7 @@ const commands = {
     if (Boolean(v.file) === Boolean(v['without-copy'])) {
       fail('use --file <export of this academy> or --without-copy');
     }
-    return deleteAcademy(db, { slug: v.slug, exportPath: v.file ?? null });
+    return deleteAcademy(db, { slug: v.slug, exportPath: v.file ?? null, key: fileKey() });
   },
 };
 
@@ -121,6 +140,7 @@ try {
       name: { type: 'string' },
       confirm: { type: 'string' },
       redact: { type: 'boolean', default: false },
+      plain: { type: 'boolean', default: false },
       'without-copy': { type: 'boolean', default: false },
     },
   }));
@@ -129,7 +149,9 @@ try {
 }
 
 const url = env.OPS_DATABASE_URL || env.DIRECT_URL;
-const client = name === 'verify' ? null : new pg.Client({ connectionString: url });
+const client = ['verify', 'keygen'].includes(name)
+  ? null
+  : new pg.Client({ connectionString: url });
 if (client && !url) fail('OPS_DATABASE_URL or DIRECT_URL is not set');
 try {
   await client?.connect();

@@ -142,7 +142,7 @@ export const FAQS: readonly { q: string; a: string }[] = [
   },
   {
     q: '¿Qué pasa cuando termina la prueba?',
-    a: `Si eliges un plan, activas tu licencia y sigues usando el mismo sistema con todos tus datos. Si no, al día siguiente apagamos tu sistema (nadie podrá ingresar) y tus datos se guardan ${UNPAID_TRIAL_DELETE_DAYS} días más por si decides contratar: si lo haces, lo volvemos a encender con todo. Después, la instalación y sus datos se borran.`,
+    a: `Si eliges un plan, lo activamos y sigues usando el mismo sistema con todos tus datos. Si no, al día siguiente tu personal deja de tener acceso y tus datos se guardan ${UNPAID_TRIAL_DELETE_DAYS} días más por si decides contratar: si lo haces, sigues con todo como lo dejaste. Después, se borran.`,
   },
   {
     q: '¿Cuántos alumnos puedo cargar en la prueba?',
@@ -150,7 +150,7 @@ export const FAQS: readonly { q: string; a: string }[] = [
   },
   {
     q: '¿Mis datos y los de los alumnos están protegidos?',
-    a: 'Cada academia tiene su propia instalación y base de datos, con accesos por rol y documentos de tratamiento de datos según la Ley 29733 de Protección de Datos Personales del Perú.',
+    a: 'Los datos de cada academia están separados y ninguna otra academia puede verlos. Cada persona entra con su rol y trabajamos con documentos de tratamiento de datos según la Ley 29733 de Protección de Datos Personales del Perú.',
   },
   {
     q: '¿Los precios incluyen IGV?',

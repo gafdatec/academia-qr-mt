@@ -142,7 +142,7 @@ function apiRules(id, domain, api, opts) {
   return out;
 }
 
-function webRules(web) {
+export function webRules(web) {
   const out = [];
   expect(
     out,
@@ -158,7 +158,7 @@ function webRules(web) {
   return out;
 }
 
-function cronRules(name, vars, apiSecret) {
+export function cronRules(name, vars, apiSecret) {
   const out = [];
   expect(out, vars?.API_INTERNAL_URL === API_INTERNAL_URL, `${name}: API_INTERNAL_URL`);
   const same =
@@ -172,7 +172,7 @@ function cronRules(name, vars, apiSecret) {
   return out;
 }
 
-function backupRules(vars) {
+export function backupRules(vars) {
   const out = [];
   for (const key of [
     'DIRECT_URL',

@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { setDeploymentSlug } from './deployment-slug.mjs';
+import { reservePoolAcademy, setDeploymentSlug } from './deployment-slug.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(join(root, 'package.json'));
@@ -100,6 +100,22 @@ if (env.INSTANCE_ID && env.TENANCY_MODE !== 'pool') {
     console.log(`deploy-db: academy slug ${result} (INSTANCE_ID)`);
   } catch (error) {
     fail(`academy slug: ${error instanceof Error ? error.message : 'unknown error'}`);
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
+// 3b · B42: a new pool has no academy of its own (deployment-slug.mjs)
+if (env.TENANCY_MODE === 'pool') {
+  if (env.SEED_ADMIN_EMAIL || env.SEED_ADMIN_PASSWORD) {
+    fail('SEED_ADMIN_* is only for a dedicated installation (TENANCY_MODE=pool)');
+  }
+  const client = new pg.Client({ connectionString: env.DIRECT_URL });
+  try {
+    await client.connect();
+    console.log(`deploy-db: internal academy of the pool ${await reservePoolAcademy(client)}`);
+  } catch (error) {
+    fail(`internal academy: ${error instanceof Error ? error.message : 'unknown error'}`);
   } finally {
     await client.end().catch(() => undefined);
   }

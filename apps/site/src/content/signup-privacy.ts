@@ -3,14 +3,15 @@ import { PRODUCT, SIGNUP_PRIVACY_VERSION } from '@alq/shared';
 /**
  * F32 · privacy notice of the signup form (Ley 29733 and DS 016-2024-JUS). Here Gafda is the
  * controller of the data of whoever registers an academy (in the system it is the processor of
- * the academy). Version = `SIGNUP_PRIVACY_VERSION`, sent with every signup. Text pending review
- * by the lawyer together with the legal documents 1.1.
+ * the academy). Version = `SIGNUP_PRIVACY_VERSION`, sent with every signup. B42 (`registro-1.1`): the
+ * instant trial (24 h until the email is confirmed, Railway). Approved by the lawyer on
+ * 17-dic-2026 together with the legal documents 1.2.
  */
 const c = PRODUCT.company;
 
 export const SIGNUP_PRIVACY = {
   version: SIGNUP_PRIVACY_VERSION,
-  updated: 'noviembre de 2026',
+  updated: 'diciembre de 2026',
   sections: [
     {
       title: 'Quién es responsable',
@@ -36,7 +37,7 @@ export const SIGNUP_PRIVACY = {
     {
       title: 'Quién más los trata',
       body: [
-        'Para recibir el formulario usamos proveedores que los tratan por nuestro encargo: Cloudflare, Inc. (alojamiento del sitio y verificación contra robots), Plus Five Five, Inc. (Resend, envío del correo con tus datos) y Google LLC (buzón de correo de Gafda). Están en Estados Unidos, por lo que hay transferencia internacional de datos.',
+        'Para recibir el formulario usamos proveedores que los tratan por nuestro encargo: Cloudflare, Inc. (alojamiento del sitio y verificación contra robots), Plus Five Five, Inc. (Resend, envío de los correos del registro), Railway Corporation (servidores del sistema, cuando la prueba gratis se crea en línea) y Google LLC (buzón de correo de Gafda). Están en Estados Unidos, por lo que hay transferencia internacional de datos.',
       ],
     },
     {
@@ -49,6 +50,7 @@ export const SIGNUP_PRIVACY = {
     {
       title: 'Cuánto tiempo los guardamos',
       body: [
+        'Si pides la prueba gratis en línea, el sistema guarda tu registro hasta 24 horas mientras confirmas tu correo. Al confirmarlo se crea tu academia con esos datos; si no lo confirmas, se borran del sistema.',
         'Si contratas, mientras dure el servicio y luego los plazos de los documentos del servicio y las obligaciones tributarias.',
         'Si no llegas a contratar, hasta 1 año desde el registro; después los eliminamos.',
       ],

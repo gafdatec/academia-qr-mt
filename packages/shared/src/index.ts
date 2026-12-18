@@ -13,6 +13,7 @@ export * from './constants.js';
 export * from './dashboard.js';
 export * from './dates.js';
 export * from './debt-reminders.js';
+export * from './email-quota.js';
 export * from './enrollments.js';
 export * from './errors.js';
 export * from './fee-plans.js';

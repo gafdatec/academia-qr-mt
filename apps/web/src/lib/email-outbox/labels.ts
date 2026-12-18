@@ -46,6 +46,7 @@ export function providerLabel(provider: string): string {
 /** `last_error` of the outbox (B11 `safeReason`: codes, never addresses) in Spanish. */
 export function lastErrorLabel(error: string): string {
   if (error.startsWith('TEMPLATE_DISABLED')) return 'Plantilla desactivada';
+  if (error.startsWith('QUOTA_EXCEEDED')) return 'Se agotaron los correos del mes de tu plan';
   if (error.startsWith('SEND_INTERRUPTED')) return 'Envío interrumpido';
   return error;
 }

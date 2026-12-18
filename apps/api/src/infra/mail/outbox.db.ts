@@ -39,6 +39,19 @@ export function cancelDisabled(
        AND (${ids(only)}::uuid[] IS NULL OR id = ANY(${ids(only)}::uuid[]))`;
 }
 
+/** B42 · the quota of the month is used up: what is waiting (except `exempt`) never leaves. */
+export function cancelOverQuota(
+  db: Db,
+  exempt: readonly string[],
+  only: readonly string[] | null = null,
+): Promise<number> {
+  return db.$executeRaw`
+    UPDATE email_outbox
+       SET status = 'CANCELLED', last_error = 'QUOTA_EXCEEDED', updated_at = now()
+     WHERE status = 'PENDING' AND NOT (template::text = ANY(${[...exempt]}::text[]))
+       AND (${ids(only)}::uuid[] IS NULL OR id = ANY(${ids(only)}::uuid[]))`;
+}
+
 /** A claim that expired on its last attempt (process died while sending): FAILED. */
 export function failAbandoned(db: Db, only: readonly string[] | null = null): Promise<number> {
   return db.$executeRaw`
